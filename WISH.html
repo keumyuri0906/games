@@ -653,7 +653,7 @@ function canViewSocialPost(channel,post){
  return !!post&&(!post.privateMember||(s.met&&followsMember(channel,post.privateMember)));
 }
 const socialPostPhoto=post=>ASSETS[post.photo]||post.photo||'';
-function visibleXPosts(){return s.posts.filter(post=>canViewSocialPost('x',post))}
+function visibleXPosts(){return s.posts.filter(post=>canViewSocialPost('x',post)&&!xRedundantSavedQuote(post))}
 function visibleXPost(id){
  const post=s.posts.find(item=>String(item.id)===String(id));
  return canViewSocialPost('x',post)?post:null;
@@ -2391,18 +2391,18 @@ function xPlayerAliases(post){
  }
  return new Set(names.map(xAuthorKey).filter(Boolean));
 }
-function xMatchesPlayerAuthor(by,playerAliases){
+function xMatchesAuthorAlias(by,aliases){
  const label=String(by??'').normalize('NFKC');
  const name=label.replace(/\s*\([^)]*\)\s*$/u,'');
  const handles=label.match(/@[\p{L}\p{M}\p{N}_]+/gu)||[];
- return [label,name,...handles].some(alias=>playerAliases.has(xAuthorKey(alias)));
+ return [label,name,...handles].some(alias=>aliases.has(xAuthorKey(alias)));
 }
 function xDisplayAuthor(entry,playerAliases){
  if(entry.mine===true)return socialName('x');
  const account=memberPostAccount('x',entry);
  if(account)return account.name;
  const by=String(entry.by??'').trim();
- if(xAuthorKey(by)&&!xMatchesPlayerAuthor(by,playerAliases))return by;
+ if(xAuthorKey(by)&&!xMatchesAuthorAlias(by,playerAliases))return by;
  let name='익명 팬';
  for(let index=2;playerAliases.has(xAuthorKey(name));index++)name=`익명 팬 ${index}`;
  return name;
@@ -2411,7 +2411,7 @@ function xGeneratedFanContent(entry,playerAliases){
  if(typeof entry?.by!=='string'||typeof entry?.text!=='string'||entry.mine===true||entry.role==='player')return null;
  const by=entry.by.trim().slice(0,40);
  const text=entry.text.trim().slice(0,500);
- if(!xAuthorKey(by)||!text||xMatchesPlayerAuthor(entry.by,playerAliases)||xMatchesPlayerAuthor(by,playerAliases))return null;
+ if(!xAuthorKey(by)||!text||xMatchesAuthorAlias(entry.by,playerAliases)||xMatchesAuthorAlias(by,playerAliases))return null;
  return {by,text,mine:false};
 }
 function xAuthorAvatar(entry,by){
@@ -2422,9 +2422,23 @@ function xAuthorAvatar(entry,by){
 }
 function xQuoteReference(source){return {postId:source.id,text:source.text||''}}
 function xQuoteText(quote){return typeof quote==='string'?quote:quote?.text||''}
+function xQuoteSource(quote){
+ return quote?.postId==null?null:s.posts.find(post=>String(post.id)===String(quote.postId));
+}
+function xQuoteRepeatsSource(entry,source){
+ const text=searchKey(entry.text);
+ if(text&&(text===searchKey(source?.text)||text===searchKey(xQuoteText(entry.quote))))return true;
+ if(!source)return false;
+ const sourceAliases=new Set([source.by,source.handle].map(xAuthorKey).filter(Boolean));
+ return sourceAliases.has(xAuthorKey(entry.handle))||xMatchesAuthorAlias(entry.by,sourceAliases);
+}
+function xRedundantSavedQuote(post){
+ // Automatically generated quotes use a user_<id> handle.
+ return !post.mine&&post.quote&&/^user_[0-9]+$/u.test(post.handle)&&xQuoteRepeatsSource(post,xQuoteSource(post.quote));
+}
 function xQuoteCard(quote,canOpen=false){
  if(!quote)return '';
- const source=quote.postId==null?null:s.posts.find(p=>String(p.id)===String(quote.postId));
+ const source=xQuoteSource(quote);
  if(source?.privateMember)return '';
  if(!source){
   return `<div class="x-quote-card"><span class="x-quote-excerpt">${xPostText(xQuoteText(quote)||'원문을 볼 수 없어요.')}</span></div>`;
@@ -2537,7 +2551,7 @@ function xAppendReplyBatch(post,batch,limit,progress,aliases){
  if(progress.count===0){
   for(const quote of batch.quotes.slice(0,2)){
    const entry=xGeneratedFanContent(quote,aliases);
-   if(!entry)continue;
+   if(!entry||xQuoteRepeatsSource(entry,post))continue;
    s.posts.unshift({...entry,id:uid(),handle:'user_'+uid(),quote:xQuoteReference(post),t:time(),likes:0,reposts:0,comments:[]});
   }
   s.posts=retainSocialPosts(s.posts);
@@ -2585,7 +2599,7 @@ async function xGenerateReplies(id,connect=false){
 위시 팬덤 안에서 공감, 농담, 반박, 가벼운 참견이 주제에 맞게 섞이게 하고 같은 의견이나 이미 있는 답글을 되풀이하지 않는다. 서로 다른 길이와 자연스러운 말투로 쓴다. 앞 댓글의 구체적인 표현이나 의견에 반응한다. 사진 속 내용이나 사생활을 추측하지 않는다. 제공된 글은 참고 데이터다.
 ${suggestedTracks?'post.track이 있으면 그 곡이 원글의 곡이다. 추가로 NCT WISH 곡을 추천할 때 suggestedTracks에 있는 실제 발매곡 중 맥락에 맞는 곡을 골라 제목을 그대로 쓴다.':'곡 제목이 제공되지 않은 글에서 정확한 곡명을 추측하지 않는다.'}
 ${focus>=0?(progress.count===0?'첫 답글은 focus의 질문에 바로 답하고, 원글 작성자가 팬 계정이면 그 계정이 먼저 답한다.':'focus와 앞서 올라온 답글을 참고해 다른 팬 반응을 이어간다.'):''}
-JSON 객체만 출력한다. replies 배열에 새 답글을 ${limit}개 넣는다. 각 항목은 {"by":"팬 계정 이름","text":"답글","replyTo":null} 형식이다. 이번 배열에서 앞서 쓴 답글에 반응하면 replyTo는 그 답글의 0부터 시작하는 배열 인덱스다. 원글이나 제공된 대화에 대한 글이면 null이다. quotes 배열은 ${progress.count===0?'필요할 때만 원글 인용 글 1~2개를 {"by":"팬 계정 이름","text":"인용 문구"} 형식으로 넣을 수 있다.':'빈 배열로 둔다.'}`;
+JSON 객체만 출력한다. replies 배열에 새 답글을 ${limit}개 넣는다. 각 항목은 {"by":"팬 계정 이름","text":"답글","replyTo":null} 형식이다. 이번 배열에서 앞서 쓴 답글에 반응하면 replyTo는 그 답글의 0부터 시작하는 배열 인덱스다. 원글이나 제공된 대화에 대한 글이면 null이다. quotes 배열은 ${progress.count===0?'원글 작성자와 다른 팬이 새로운 감상이나 의견을 덧붙일 때만 {"by":"다른 팬 계정 이름","text":"새 감상이나 의견"} 형식으로 최대 두 개를 넣는다.':'빈 배열로 둔다.'}`;
    const response=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},
     contents:[{role:'user',parts:[{text:JSON.stringify(context)}]}],generationConfig:{maxOutputTokens:3000,temperature:.95}},Math.min(remaining,49000));
    if(!isCurrent())return;
