@@ -604,15 +604,16 @@ body,button,input,textarea,select{font-family:inherit}
  .hardware-key:is([data-key=up],[data-key=down]){left:calc(-1 * var(--case-margin))}
  .hardware-key[data-key=power]{right:calc(-1 * var(--case-margin))}
  .hardware-key::after{
-  inset:11% calc(var(--case-rim) - 1px) 8% auto;width:8px;
-  border-radius:4px 1px 1px 4px;background:linear-gradient(90deg,#a5aab0,#d1d5d8 32%,#989da4 72%,#686d75);
-  box-shadow:inset 0 1px 0 #e1e4e6,inset 0 -1px 0 #6b7077,-1px 1px 2px #0009;transform-origin:right
+  --key-light:90deg;
+  inset:11% calc(var(--case-rim) - 1px) 8% auto;width:6px;border-radius:3px;
+  background:linear-gradient(var(--key-light),#767c83,#a5aab0 38%,#92979e 75%,#626870);
+  box-shadow:inset 0 1px 0 #b6bbc0,inset 0 -1px 0 #575d65;transform-origin:right
  }
  .hardware-key[data-key=power]::after{
-  inset:14% auto 14% calc(var(--case-rim) - 1px);border-radius:1px 4px 4px 1px;
-  background:linear-gradient(270deg,#a5aab0,#d1d5d8 32%,#989da4 72%,#686d75);transform-origin:left
+  --key-light:270deg;
+  inset:14% auto 14% calc(var(--case-rim) - 1px);transform-origin:left
  }
- .hardware-key:active::after{width:8px;transform:scaleX(.76)}
+ .hardware-key:active::after{width:6px;transform:scaleX(.8)}
 }
 #phone.hardware-asleep::after{content:"";position:absolute;inset:0;background:#000;z-index:99999}
 #phone.capture-flash::after{content:"";position:absolute;inset:0;background:#fff;opacity:.7;pointer-events:none;z-index:99998;animation:capture-fade .18s ease-out forwards}
