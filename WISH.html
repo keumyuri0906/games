@@ -590,12 +590,29 @@ body,button,input,textarea,select{font-family:inherit}
 .hardware-key:focus-visible{outline:2px solid #0a84ff;outline-offset:-2px}
 @media(max-width:520px){
  .kit-device{
-  --case-edge:clamp(8px,2.3vw,10px);
-  grid-template-columns:var(--case-edge) minmax(0,1fr) var(--case-edge);
-  background:#252629
+  --case-margin:clamp(13px,3.8vw,18px);
+  --case-rim:4px;
+  --case-radius:clamp(17px,5vw,26px);
+  left:var(--case-margin);top:calc(var(--phone-viewport-top,0px) + 4px);
+  width:calc(100% - 2 * var(--case-margin));height:calc(var(--phone-viewport-height,100dvh) - 8px);
+  box-sizing:border-box;padding:var(--case-rim);grid-template:minmax(0,1fr) / minmax(0,1fr);
+  border-radius:var(--case-radius);background:#25272c;box-shadow:inset 0 0 0 1px #65696e;
+  overflow:visible
  }
- .kit-device .phone{grid-column:2;min-width:0}
- .hardware-key{width:var(--case-edge)}
+ .kit-device .phone{min-width:0;min-height:0;border-radius:calc(var(--case-radius) - var(--case-rim))}
+ .hardware-key{width:calc(var(--case-margin) + var(--case-rim))}
+ .hardware-key:is([data-key=up],[data-key=down]){left:calc(-1 * var(--case-margin))}
+ .hardware-key[data-key=power]{right:calc(-1 * var(--case-margin))}
+ .hardware-key::after{
+  inset:11% calc(var(--case-rim) - 1px) 8% auto;width:8px;
+  border-radius:4px 1px 1px 4px;background:linear-gradient(90deg,#a5aab0,#d1d5d8 32%,#989da4 72%,#686d75);
+  box-shadow:inset 0 1px 0 #e1e4e6,inset 0 -1px 0 #6b7077,-1px 1px 2px #0009;transform-origin:right
+ }
+ .hardware-key[data-key=power]::after{
+  inset:14% auto 14% calc(var(--case-rim) - 1px);border-radius:1px 4px 4px 1px;
+  background:linear-gradient(270deg,#a5aab0,#d1d5d8 32%,#989da4 72%,#686d75);transform-origin:left
+ }
+ .hardware-key:active::after{width:8px;transform:scaleX(.76)}
 }
 #phone.hardware-asleep::after{content:"";position:absolute;inset:0;background:#000;z-index:99999}
 #phone.capture-flash::after{content:"";position:absolute;inset:0;background:#fff;opacity:.7;pointer-events:none;z-index:99998;animation:capture-fade .18s ease-out forwards}
