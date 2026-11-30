@@ -624,7 +624,7 @@ function cloudConnect(){if(!cloudToken)cloudGate('서버 저장 및 AI 연결은
 function cloudBackup(){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.href=u;a.download='wish-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function cloudConflictChoice(remote){cloudConflict=true;cloudMessage='저장 기록 충돌 · 선택 필요';const p=cloudPanel();p.innerHTML='<div style="width:min(100%,390px);background:white;color:#171717;padding:22px;border-radius:18px;box-sizing:border-box;font:15px/1.5 system-ui"><h2>저장 기록 선택</h2><p>이 기기의 기록과 서버의 기록이 다릅니다. 자동으로 덮어쓰지 않습니다.</p><p>기기: DAY '+esc(s.day)+' '+esc(time())+'<br>서버: DAY '+esc(remote.data.day)+' '+esc(time(remote.data.min))+'</p><button id="cloudBackup" style="display:block;padding:10px;margin:8px 0">기기 기록 파일로 백업</button><button id="cloudUseRemote" style="display:block;padding:10px;margin:8px 0">서버 기록 불러오기</button><button id="cloudUseLocal" style="display:block;padding:10px;margin:8px 0">기기 기록으로 서버 교체</button></div>';p.querySelector('#cloudBackup').onclick=cloudBackup;p.querySelector('#cloudUseRemote').onclick=()=>{if(!confirm('기기 기록 대신 서버 기록을 불러올까요? 필요한 경우 먼저 백업하세요.'))return;cloudAccept(remote)};p.querySelector('#cloudUseLocal').onclick=()=>{if(!confirm('서버 기록을 현재 기기 기록으로 교체할까요?'))return;cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudDirty=true;cacheState(true);cloudClose();render();cloudFlush()}}
 function cloudResumeClock(){const elapsed=Date.now()-(s.lastWall||Date.now());if(s.mode!=='manual'&&elapsed>60000){const unit=s.mode==='fast'?6000:60000;advance(Math.min(1440,Math.floor(elapsed/unit)),false)}}
-function cloudAccept(remote){cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudDirty=false;cloudRetry=0;cloudMessage='서버 저장 완료';s={...initial(),...remote.data};if(!Object.prototype.hasOwnProperty.call(remote.data,'playerName'))s.playerName='유리';if(iosUI.mode==='name-setup'&&s.playerName){iosUI.mode='';closeSheet();app='home'}cacheState(false);cloudClose();cloudResumeClock();render()}
+function cloudAccept(remote){cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudDirty=false;cloudRetry=0;cloudMessage='서버 저장 완료';s={...initial(),...remote.data};if(!Object.prototype.hasOwnProperty.call(remote.data,'playerName'))s.playerName='유리';if(iosUI.mode==='name-setup'&&s.playerName){iosUI.mode='';closeSheet();app='home'}cacheState(false);cloudClose();cloudResumeClock();if(repairSavedPhotoThreads(app))save();render()}
 async function cloudStart(){
  if(cloudBooting)return;
  cloudBooting=true;
@@ -687,6 +687,10 @@ function canViewSocialPost(channel,post){
  return !!post&&(!post.privateMember||(s.met&&followsMember(channel,post.privateMember)));
 }
 const socialPostPhoto=post=>ASSETS[post.photo]||post.photo||'';
+function memberInPhoto(post){
+ const id=/^([a-z]+)-\d+$/u.exec(post.photo)?.[1];
+ return id&&ASSETS[post.photo]?M.find(member=>member.id===id):undefined;
+}
 const commentCount=post=>(post.comments||[]).filter(comment=>!comment.deleted).length;
 function liveComment(post,index){
  const comment=post?.comments?.[index];
@@ -836,6 +840,7 @@ function go(a,v='',id=''){
  if(app!==a||view!==v||selected!==id)history.push([app,view,selected,{key:screenViewKey(),positions:captureScreenScroll()}]);
  app=a;view=v;selected=id;search='';
  markAppNotificationsRead(a,v,id);
+ repairSavedPhotoThreads(a);
  save();render();
  resumeSocialReplies(a,v,id);
  if(a==='x'&&v==='thread'){
@@ -1577,7 +1582,7 @@ const memberActivityCopy={
   practice:'연습 전에 같은 노래 계속 듣고 있어요',
   weverse:['요즘 이 노래 자주 들어요. 밤에 들으면 더 좋아요.','사진을 다시 봤어요. 생각보다 좋았어'],
   privateX:['좀 졸려요','이 곡 또 듣는 중'],
-  publicPhotos:[[4,'이 색 좋았어요'],[6,'여기 색이 예뻤어'],[9,'이 사진 마음에 들어요']],
+  publicPhotos:[[4,'분홍 배경에서 윙크한 거예요'],[6,'여기 색이 예뻤어'],[9,'이 사진 마음에 들어요']],
   privatePhotos:[[2,'팔 올리고 찍었어요'],[5,'그냥 여기 누워 있었어'],[8,'이 사진 있었네']]
  },
  jaehee:{
@@ -1638,6 +1643,23 @@ function officialActivityText(scene,day){
  const lines=messages[scene]||messages.일상;
  return lines[(day-1)%lines.length];
 }
+function officialMemberPhotoCaption(member,day,index){
+ const captions=[member.n+' 촬영 비하인드 📸 #NCTWISH','오늘의 한 컷 | '+member.n,'카메라 뒤에서 만난 '+member.n+' ➳✩'];
+ return captions[(day+index)%captions.length];
+}
+function photoCaptionCopy(post,member){
+ const choices=memberActivityCopy[member.id];
+ const photos=post.privateMember?choices.privatePhotos:choices.publicPhotos;
+ return photos.find(([number])=>post.photo===member.id+'-'+number)?.[1];
+}
+function scheduledPhotoCaption(channel,post,member=memberInPhoto(post)){
+ if(post.mine||!post.activityId||!member)return;
+ if(post.official){
+  const slot=/^member-activity-(\d+)-(\d+)$/u.exec(post.activityId);
+  if(slot)return officialMemberPhotoCaption(member,Number(slot[1]),Number(slot[2]));
+ }
+ if(channel==='weverse'&&post.kind==='artist'&&post.id===member.id)return photoCaptionCopy(post,member);
+}
 function publishMemberActivity(previous){
  const now=s.day*1440+s.min;
  if(!s.playerName||now<=previous)return;
@@ -1668,10 +1690,7 @@ function publishMemberActivity(previous){
   const [number,caption]=photos[needsPhoto&&member.id+'-'+photos[firstPhoto][0]===latestPhoto?(firstPhoto+1)%photos.length:firstPhoto];
   const photo=needsPhoto?member.id+'-'+number:'';
   let text=caption;
-  if(photo&&official){
-   const captions=[member.n+' 촬영 비하인드 📸 #NCTWISH','오늘의 한 컷 | '+member.n,'카메라 뒤에서 만난 '+member.n+' ➳✩'];
-   text=captions[(day+index)%captions.length];
-  }
+  if(photo&&official)text=officialMemberPhotoCaption(member,day,index);
   if(!photo&&official)text=officialActivityText(scene,day);
   if(!photo&&!official){
    const lines=channel==='bubble'?bubbleFallbackLines[member.id]:privateAccount?copy.privateX:copy.weverse;
@@ -1710,6 +1729,8 @@ function queueMemberActivityNotifications(entries){
  if(entries.length)s.notifs=s.notifs.slice(0,80);
 }
 async function generateMemberActivity(entries){
+ // Keep the asset's reviewed caption for scheduled public photo posts.
+ entries=entries.filter(({post,channel})=>!scheduledPhotoCaption(channel,post));
  if(!entries.length||!aiReady())return;
  const currentState=s;
  const channelStyles={
@@ -3189,7 +3210,7 @@ function renderSocialComments(channel,post){
  for(const [i,comment] of (post.comments||[]).entries()){
   const parent=comment.replyTo;
   const parentComment=post.comments[parent];
-  const legacyReaction=comment.mine===false&&!comment.member&&(parentComment?.mine||parentComment?.deleted)
+  const legacyReaction=comment.mine===false&&!comment.member&&!comment.photoCorrection&&(parentComment?.mine||parentComment?.deleted)
    &&isOfficialInstagramPostReaction(channel,post,parentComment);
   const root=!legacyReaction&&Number.isInteger(parent)&&parent>=0&&parent<i?roots[parent]:i;
   roots[i]=root;
@@ -3259,6 +3280,71 @@ function commentReplySpeaker(channel,post,index){
  const fans=names.filter(name=>!playerAliases.includes(xAuthorKey(name)));
  return {by:fans[(s.day+index)%fans.length]};
 }
+const photoMemberNames=new RegExp('(?:^|[^\\p{L}\\p{N}_])('+M.map(member=>member.n).join('|')+')','gu');
+function namesAnotherPhotoMember(text,memberName){
+ return !!memberName&&Array.from(text.matchAll(photoMemberNames),match=>match[1]).some(name=>name!==memberName);
+}
+function photoCorrectionReply(channel,post,text,subject=memberInPhoto(post)){
+ if(typeof text!=='string'||!text||!subject)return '';
+ const compact=text.replace(/\s+/gu,'').replace(/[.!?！？…~ㅋㅎ]+$/u,'');
+ const clauses=compact.split(/아니라|아니고|말고/u);
+ const statement=clauses.at(-1).replace(/^(?:아니[,!]?|잠깐[,!]?)/u,'')
+  .replace(/^(?:이거|이건|그거|그건|[이그]?사진(?:속)?[은이]?|[이그]컷[은이]?)/u,'');
+ const question=/[?？]\s*$/u.test(text);
+ const named=M.find(member=>{
+  if(!statement.startsWith(member.n))return false;
+  const ending=statement.slice(member.n.length);
+  return /^(?:인데(?:요)?|이?잖아(?:요)?|이야|예요|이죠|맞(?:아(?:요)?|지|는데)|(?:의)?사진(?:이야|이에요|인데))$/u.test(ending)
+   ||(question&&/^아니(?:야|에요)$/u.test(ending));
+ });
+ if(channel==='instagram'&&post.official&&named){
+  return named===subject?`응 ${subject.n} 맞아 ㅋㅋ`:`사진 속 멤버는 ${subject.n} 맞아`;
+ }
+ if(channel==='weverse'&&!socialOwn(post)&&post.id===subject.id&&(named===subject
+  ||/^(?:니|네|너|본인|오빠|형)(?:의)?(?:사진|셀카)(?:인데(?:요)?|이(?:야|에요|잖아(?:요)?)|맞(?:아(?:요)?|는데))$/u.test(statement))){
+  const caption=clauses.length>1&&photoCaptionCopy(post,subject);
+  if(caption)return '아 맞아요 저예요 ㅋㅋ '+caption;
+  return subject.id==='yushi'?'아 맞아요 저예요 ㅋㅋ':'맞아요 제 사진이에요 ㅎㅎ';
+ }
+ return '';
+}
+function officialInstagramFanComment(hasPhoto,index,subject){
+ if(!hasPhoto)return ['오늘 글 보고 또 생각남','이 소식 기다리고 있었음','이거 올라온 거 이제 봤네'][index%3];
+ const prefix=subject?subject.n+' ':'',lines=['이 사진 분위기 좋다','사진 저장함','이 컷 또 보게 됨'];
+ return prefix+lines[index%3];
+}
+function repairSavedPhotoThreads(channel){
+ const posts=channel==='x'?s.posts:channel==='instagram'?s.ig:channel==='weverse'?s.weverse:[];
+ let changed=false;
+ for(const post of posts){
+  const subject=memberInPhoto(post);
+  const official=channel==='instagram'&&post.official;
+  const artist=channel==='weverse'&&!socialOwn(post)&&post.id===subject?.id;
+  const caption=scheduledPhotoCaption(channel,post,subject);
+  if(caption&&post.text!==caption){post.text=caption;changed=true}
+  if(!subject||(!official&&!artist)||!post.comments?.length)continue;
+  for(const [index,comment] of post.comments.entries()){
+   if(comment.mine!==false||comment.deleted||comment.photoCorrection)continue;
+   const parent=liveComment(post,comment.replyTo);
+   const correction=parent?.mine&&artist&&comment.member===subject.id&&photoCorrectionReply(channel,post,parent.text,subject);
+   if(correction){comment.text=correction;comment.photoCorrection=true;changed=true}
+   else if(official&&namesAnotherPhotoMember(comment.text||'',subject.n)){
+    comment.text=officialInstagramFanComment(true,index,subject);
+    changed=true;
+   }
+  }
+  if(!official||post.comments.some(comment=>comment.photoCorrection))continue;
+  // Older builds added an independent reaction even when the player pointed out a caption error.
+  const index=post.comments.findLastIndex(comment=>comment.mine===true&&comment.fanReactionAdded&&!comment.replyPending&&photoCorrectionReply(channel,post,comment.text,subject));
+  if(index<0)continue;
+  const by=commentReplySpeaker(channel,post,index)?.by;
+  if(by){
+   post.comments.push({by,text:photoCorrectionReply(channel,post,post.comments[index].text,subject),mine:false,replyTo:index,photoCorrection:true});
+   changed=true;
+  }
+ }
+ return changed;
+}
 function commentReplyFallback(member,source,text,channel,index,hasPhoto){
  const topic=socialReplyTopic(text,source);
  if(member){
@@ -3285,7 +3371,8 @@ async function requestSocialReplyLines(channel,member,input,fallback){
  const reference=[input.text,input.post,input.parent].filter(Boolean).join('\n');
  const japanese=!!member&&wantsJapaneseReply(input.text);
  const missingWeversePhoto=channel==='weverse'&&!input.hasPhoto;
- const attachment=missingWeversePhoto?'원글에 첨부 사진이 없다. 본문에 나온 소재나 댓글에 답한다. 사진을 봤다는 반응이나 사진 평가를 묻는 말은 하지 않는다.':'';
+ const attachment=missingWeversePhoto?'원글에 첨부 사진이 없다. 본문에 나온 소재나 댓글에 답한다. 사진을 봤다는 반응이나 사진 평가를 묻는 말은 하지 않는다.'
+  :input.photo?'photo는 첨부 사진의 확인된 정보다. 사진에 관해서는 photo의 인물과 설명만 근거로 쓰고 사진의 배경이나 촬영 상황을 지어내지 않는다. 댓글에서 내용을 바로잡으면 그 부분을 먼저 받아준다.':'';
  const voice=member?memberVoiceGuide(member,false):'앞 말에서 구체적인 부분 하나를 짚고 바로 받아친다. 한국어 팬 역할극의 짧은 맞장구, 직설적인 감상, 가벼운 농담처럼 말한다. “아 나도 여기서 멈춤 ㅋㅋ”, “난 그다음 부분이 더 좋던데”처럼 앞 댓글에 따라 길이와 말끝을 바꾼다.';
  const format=channel==='bubble'?'팬의 마지막 답장에 먼저 반응하고 그 얘기를 이어서 보낸다. 새로 덧붙이는 생각을 톡 한 개에 하나씩 끊어 쓴다. '+bubbleAudienceGuide
   :input.postComment?'공식 게시물의 사진이나 글에 대한 감상을 독립적인 팬 댓글 한 개로 쓴다. 다른 댓글이나 플레이어를 대상으로 삼지 않는다.'
@@ -3303,7 +3390,8 @@ async function requestSocialReplyLines(channel,member,input,fallback){
    const text=member&&!japanese?koreanizeFiller(raw,reference):raw;
    return channel==='bubble'?normalizeBubbleSpeech(text,member?.id):normalizeMemberSpeech(normalizeFanName(text),member?.id);
   }).filter(line=>line&&line.length<=220&&searchKey(line)!==original&&!/(?:https?:\/\/|실제 주소|열애 중|비밀 계정)/u.test(line));
-  const relevant=lines.filter(line=>(!member||japanese||!hasUnexpectedJapanese(line,reference))&&(!missingWeversePhoto||!refersToAttachedPhoto(line)));
+  const relevant=lines.filter(line=>(!member||japanese||!hasUnexpectedJapanese(line,reference))&&(!missingWeversePhoto||!refersToAttachedPhoto(line))
+   &&(!input.postComment||!namesAnotherPhotoMember(line,input.photo?.member)));
   const unique=[...new Map(relevant.map(line=>[searchKey(line),line])).values()];
   return unique.length>=count?unique.slice(0,count):fallback;
  }catch{return fallback}
@@ -3336,22 +3424,25 @@ async function deliverSocialCommentReply(channel,post,comment){
  const {member,by}=speaker;
  const source=socialClean(post);
  const original=comment.text;
- const postComment=isOfficialInstagramPostReaction(channel,post,comment);
+ const subject=memberInPhoto(post);
+ const correction=photoCorrectionReply(channel,post,original,subject);
+ const postComment=!correction&&isOfficialInstagramPostReaction(channel,post,comment);
  const hasPhoto=!!(channel==='weverse'?weversePostPhoto(post):socialPostPhoto(post));
- const fallback=postComment
-  ?[hasPhoto?['이 사진 분위기 좋다','오늘 사진 저장함','이 컷 또 보게 됨'][index%3]:['오늘 글 보고 또 생각남','이 소식 기다리고 있었음','이거 올라온 거 이제 봤네'][index%3]]
-  :[commentReplyFallback(member,source,comment.text,channel,index,hasPhoto)];
+ const fallback=postComment?[officialInstagramFanComment(hasPhoto,index,subject)]:[commentReplyFallback(member,source,original,channel,index,hasPhoto)];
  const input=postComment?{post:source,hasPhoto,postComment:true}:{post:source,text:original,parent:liveComment(post,comment.replyTo)?.text,hasPhoto};
+ if(subject&&(post.official||(channel==='weverse'&&!socialOwn(post)))){
+  input.photo={member:subject.n,caption:photoCaptionCopy(post,subject)};
+ }
  socialReplyRequests.add(comment);
- const lines=aiReady()?await requestSocialReplyLines(channel,member,input,fallback):fallback;
+ const lines=correction?[correction]:aiReady()?await requestSocialReplyLines(channel,member,input,fallback):fallback;
  socialReplyRequests.delete(comment);
  const list=channel==='instagram'?s.ig:s.weverse;
  if(s!==state||!list.includes(post)||!post.comments.includes(comment))return;
- if(!postComment&&comment.text!==original){deliverSocialCommentReply(channel,post,comment);return}
+ if(comment.text!==original&&(!postComment||photoCorrectionReply(channel,post,comment.text,subject))){deliverSocialCommentReply(channel,post,comment);return}
  delete comment.replyPending;
  if(commentReplySpeaker(channel,post,index)){
   if(postComment)comment.fanReactionAdded=true;
-  post.comments.push({by,text:lines[0],mine:false,...(postComment?{}:{replyTo:index}),...(member?{member:member.id}:{})});
+  post.comments.push({by,text:lines[0],mine:false,...(postComment?{}:{replyTo:index}),...(member?{member:member.id}:{}),...(correction?{photoCorrection:true}:{})});
  }
  save();
  refresh();
