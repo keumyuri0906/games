@@ -1238,7 +1238,7 @@ function addPost(by,handle,text){
  if(handle.startsWith('wishday_'))generateFanPosts([post],s.day);
  else publishXPosts([post]);
 }
-function meet(text){if(s.met)return;s.met=true;s.loc='본사';s.scene=1;for(let m of M){s.chats[m.id]=[];s.rel[m.id].trust=1;s.rel[m.id].memory.push('첫 만남에서 '+playerName()+'이(가) '+text+'라고 인사했다.');s.contacts[m.id]={name:m.n,favorite:false}}s.chats.group=[];addChat('group','staff','오늘부터 '+playerName()+'님도 함께 일합니다. 일정 변경이나 요청사항은 이 방에 남겨 주세요.');addChat('group','sion','안녕하세요. 오늘부터 잘 부탁드려요.');addChat('group','riku','잘 부탁드려요!');complete(1);s.flags.meetDay=s.day;advance(15,false);s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'업무방 안내',body:'멤버 연락처와 업무방을 등록했습니다. 개인 연락은 서로 필요한 경우 진행하세요.',read:false});save();go('kakao')}
+function meet(text){if(s.met)return;s.met=true;s.loc='본사';s.scene=1;for(let m of M){s.chats[m.id]=[];s.rel[m.id].trust=1;s.rel[m.id].memory.push('첫 만남에서 '+playerName()+'이(가) '+text+'라고 인사했다.');s.contacts[m.id]={name:m.n,favorite:false}}s.chats.group=[];addChat('group','staff','오늘부터 '+playerName()+'님도 함께 일합니다. 일정 변경이나 요청사항은 이 방에 남겨 주세요.');addChat('group','sion','안녕하세요. 오늘부터 잘 부탁드려요.');addChat('group','riku','잘 부탁드려요!');complete(1);s.flags.meetDay=s.day;advance(15,false,false,'work');s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'업무방 안내',body:'멤버 연락처와 업무방을 등록했습니다. 개인 연락은 서로 필요한 경우 진행하세요.',read:false});save();go('kakao')}
 // A short-lived reaction belongs to the member who experienced it, in game time.
 const memberFeelings={
  awkward:{offset:-15,label:'조금 어색함',reason:'함께하고 싶은 속도가 달라 잠시 어색해졌어요.',hours:3},
@@ -1275,6 +1275,10 @@ function memberCondition(member){
  for(const d of s.romance?.dates||[]){
   const age=clock-(d.day*1440+d.min);
   if(d.member===member.id&&age>=0&&age<240)energy+=(d.place==='공원'?-8:6)*(1-age/240);
+ }
+ for(const day of [s.day-1,s.day]){
+  const shift=s.fieldDecisions?.[day],age=shift?clock-shift.at:Infinity;
+  if(shift?.member===member.id&&age>=0&&age<360)energy+=shift.energy*(1-age/360);
  }
  const tired=energy<52,drained=energy<43;
  const body=drained?'기력이 떨어짐':tired?'피곤함':energy>=74?'활기참':'무난함';
@@ -1314,6 +1318,7 @@ function memberScores(member,status=memberCondition(member)){
  const contact=Math.max(r.last||0,last?last.day*1440+(last.min||0):0);
  const daysApart=contact?Math.max(0,(s.day*1440+s.min-contact)/1440):0;
  let satisfaction=50;
+ if(last?.decision==='route')satisfaction=90;
  if(last?.decision==='tastes')satisfaction=85;
  if(last?.decision==='stay')satisfaction=last.needsRest?30:80;
  if(last?.decision==='leave')satisfaction=last.needsRest?80:58;
@@ -1331,7 +1336,7 @@ function memberScores(member,status=memberCondition(member)){
 }
 function needsSpace(feeling){return feeling==='pressure'||feeling==='hurt'||feeling==='breakup'}
 function readyToConfess(r){
- return r?.stage===3&&r.interest>=35&&r.trust>=8&&bondTraits(r).suspicion<55&&!needsSpace(currentFeeling(r))&&currentFeeling(r)!=='mending';
+ return r?.stage===3&&r.interest>=(r.routeMemory?32:35)&&r.trust>=8&&bondTraits(r).suspicion<55&&!needsSpace(currentFeeling(r))&&currentFeeling(r)!=='mending';
 }
 function memberDateHesitation(member,choice){
  const status=memberCondition(member);
@@ -1341,44 +1346,84 @@ function memberDateHesitation(member,choice){
  if(status.drained&&choice.id==='walk')return member.n+'는 오늘 걸을 기운이 부족해서 산책을 미루고 싶어 해요.';
  return '';
 }
-function relation(id,text,delta){
- const r=s.rel[id];if(!r)return;
- const prior=currentFeeling(r);
- const upset=['pressure','hurt','breakup','mending'].includes(prior);
- const breakup=r.stage===4&&/헤어지자|헤어져|헤어지고 싶|그만\s*만나/.test(text);
- const push=/답장.{0,7}왜\s*안|왜\s*(?:답장|연락)\s*안|당장.{0,6}(답장|대답|나와)|지금.{0,4}당장\s*와/.test(text);
- const space=/기다릴게|천천히.{0,6}(답|해)|푹\s*쉬|무리하지\s*마|쉬어도\s*돼/.test(text);
- const apology=/미안|사과할게/.test(text);
- const harsh=/꺼져|꼴도\s*보기\s*싫|너(?:가|랑|는|를)?\s*싫어|짜증\s*나게|그만\s*연락/.test(text)||text.trim()==='싫어';
- const positive=space||apology||/고마|수고|고생|괜찮|잘 부탁|챙겨|좋아|같이|걱정/.test(text);
- const admittedLie=/(?:내가|제가|아까|사실).{0,12}거짓말(?:을?\s*했|이었|이었어)/u.test(text);
- const negative=breakup||push||harsh||admittedLie;
- const repairing=upset&&positive;
- const feeling=breakup?'breakup':push?'pressure':(harsh||admittedLie)?'hurt':repairing?'mending':space?'relief':positive?'warmth':'';
- if(feeling&&!(repairing&&(prior==='mending'||prior==='breakup')))rememberFeeling(r,feeling);
- // Count personal disclosures and questions once per repeated line. Respecting space
- // and taking responsibility can repair suspicion even after a temporary feeling expires.
- const line=text.trim();
- const repeated=r.lastBondLine===line;
- if(negative||!repeated){
-  if(negative)shiftBond(r,{charm:-3,curiosity:-2,suspicion:admittedLie?16:push?9:6});
-  else if(apology||space)shiftBond(r,{suspicion:-5,charm:space?2:0});
-  else if(/취미|요즘.{0,12}(빠져|배우)|내가.{0,12}좋아하는|추천해|취향/.test(line))shiftBond(r,{curiosity:5,charm:1});
-  else if(positive)shiftBond(r,{charm:2,suspicion:-1});
-  r.lastBondLine=line;
+// These are routes for the fictional characters in this game.
+const privateRoutes={
+ sion:{place:'walk',gesture:'space',repair:'다음에',invite:'연습 끝나고 조금 걸을래요? 오늘은 천천히 가고 싶어요.',scene:'신호가 바뀌었는데도 걸음을 늦추고 오늘 연습에서 막혔던 부분을 꺼내요.',choice:'걸음을 맞추고 끝까지 듣기',memory:'산책하면서 조급했던 마음을 털어놓은 날',confess:'그날 얘기 끝까지 들어준 거, 집에 가서도 생각났어요.',later:'어제 산책하니까 말이 좀 정리되더라고요. 오늘 연습에선 거기 한 번 더 해 보려고요.'},
+ riku:{place:'cafe',gesture:'curiosity',repair:'들어',invite:'카페에서 각자 웃긴 사진 한 장씩 보여주기 어때요?',scene:'휴대폰에서 사진 두 장을 골라 놓고 어느 쪽이 더 웃긴지 묻고 있어요.',choice:'내 사진도 한 장 꺼내기',memory:'카페에서 서로 웃긴 사진을 보여 준 날',confess:'재밌는 거 보면 이제 누구한테 먼저 보여줄지 딱 떠올라요.',later:'아까 또 웃긴 거 찍었어요ㅋㅋ 다음에 사진 대결 한 번 더 해요.'},
+ yushi:{place:'walk',gesture:'space',repair:'천천히',invite:'내일 이어폰 챙겨 올래요? 걷다가 들려주고 싶은 곡 있어요.',scene:'말없이 이어폰 한쪽을 건네고 노래가 끝날 때까지 옆에서 걸어요.',choice:'끝까지 듣고 좋아한 부분 말하기',memory:'산책길에 이어폰을 나눠 낀 날',confess:'그날 같이 들은 곡, 지금도 자주 들어요.',later:'그때 걷다가 들었던 곡, 오늘 출근길에도 들었어요. 다음엔 뭐 들을까요?'},
+ jaehee:{place:'quiet',gesture:'thanks',repair:'미안',invite:'밥 먹다가 이번에 연습한 얘기 좀 해도 돼요?',scene:'식사를 마치고 연습 녹음을 살짝 들려주며 첫 소절이 어땠는지 물어요.',choice:'다시 듣고 기억에 남은 소절 짚어 주기',memory:'식당에서 첫 소절의 녹음을 같이 들은 날',confess:'좋은 일 생겼을 때 제일 먼저 말하고 싶더라고요.',later:'그때 같이 들은 첫 소절 다시 녹음했어요. 다음에 들려줄게요!'},
+ ryo:{place:'cafe',gesture:'curiosity',repair:'얘기',invite:'새로 찾은 카페가 있어요! 같이 가 볼래요?',scene:'메뉴 뒤에 그려진 그림을 발견하고 둘만의 작은 엽서를 만들어 보자고 해요.',choice:'엽서에 오늘 날짜와 한 줄 남기기',memory:'카페에서 날짜를 적은 엽서를 나눈 날',confess:'그날 적어 준 한 줄 아직도 가지고 있어요.',later:'카페에서 만든 엽서 책 사이에 끼워 뒀어요. 펴다가 또 봤어요ㅎㅎ'},
+ sakuya:{place:'quiet',gesture:'care',repair:'기다릴',invite:'같이 먹어 보고 싶은 게 생겼어요. 내일 저녁 어때요?',scene:'마지막 한 입을 남겨 놓고 둘이 고른 메뉴 중 뭐가 제일 좋았냐고 물어요.',choice:'마지막 한 입을 나누고 다음 메뉴 고르기',memory:'마지막 한 입을 나누고 다음 메뉴를 정한 날',confess:'맛있는 거 찾으면 같이 갈 생각부터 하게 돼요.',later:'그때 다음에 먹자고 했던 메뉴 생각났어요. 저 아직 기억해요.'}
+};
+function previousMemberLine(id,channel){
+ if(channel==='sms')return srcSmsThread(id).filter(m=>!m.out).at(-1)?.text||'';
+ if(channel==='call')return activeCall?.turns?.filter(m=>m.role==='model').at(-1)?.parts?.[0]?.text||'';
+ return chatMessages(id,channel).filter(m=>m.from===id).at(-1)?.text||'';
+}
+function rememberPersonalDetail(r,line){
+ if(/[?？]|라고\s*했|냐고|말하|물어/.test(line))return '';
+ const like=line.match(/^(?:저는|전|나는|난|나|저)\s+(.{1,22}?)\s*(안\s*좋아해(?:요)?|좋아해(?:요)?|싫어해(?:요)?)[.!~ㅎㅋ\s]*$/u);
+ if(like){
+  const topic=like[1].replace(/(?:을|를|이랑|랑)$/u,'').trim();
+  if(!topic||/너|당신|매니저|그런\s*말|사귀/.test(topic))return '';
+  const likes=like[2].startsWith('좋');
+  r.preferences=[...(r.preferences||[]).filter(x=>x.topic!==topic),{topic,likes}].slice(-5);
+  return 'preference';
  }
- const gain=negative?-3:repairing?1:positive?3:upset?0:1;
- r.trust=Math.max(-30,Math.min(100,r.trust+gain+(delta||0)));
- if(negative)r.interest=Math.max(0,r.interest-2);
- else if(s.day>1&&r.trust>8&&!upset)r.interest=Math.min(100,r.interest+(positive?3:1));
- if(!negative&&!upset){
+ const event=line.match(/(내일|모레|[일월화수목금토]요일).{0,14}?(시험|면접|발표|검진)(?:이|을|를|이라|이라서|이에요|이야|이거든|이거든요|이요|이래|\s|$)/u);
+ if(event)r.followUp={topic:event[2],day:planDay(event[1]),asked:false};
+ return '';
+}
+function relation(id,text,delta=0,channel='kakao'){
+ const r=s.rel[id];if(!r||!privateRoutes[id])return;
+ const now=s.day*1440+s.min,prior=currentFeeling(r),route=privateRoutes[id];
+ const line=text.normalize('NFKC').trim(),key=line.replace(/[\s.!?~ㅋㅎㅠㅜ]/gu,'').toLowerCase();
+ const detail=rememberPersonalDetail(r,line),prev=previousMemberLine(id,channel);
+ const breakup=r.stage===4&&/^(?:우리\s*)?(?:이제\s*)?(?:헤어지자|헤어지고 싶어|그만\s*만나자)(?:요)?[.!…\s]*$/u.test(line);
+ const push=/답장.{0,7}왜\s*안|왜\s*(?:답장|연락)\s*안|당장.{0,6}(답장|대답|나와)|지금.{0,4}당장\s*와/.test(line);
+ const harsh=/꺼져|꼴도\s*보기\s*싫|너(?:가|랑|는|를)?\s*싫어|짜증\s*나게|그만\s*연락해/.test(line);
+ const lie=/(?:내가|제가|아까|사실).{0,12}거짓말(?:을?\s*했|이었)/u.test(line);
+ const boundary=/안\s*(?:좋아|괜찮|만나|갈래)|좋아하?지\s*(?:않|못)|별로|싫|불편|못\s*(?:가|만나)|부담|오늘은.{0,10}(?:힘들|어려|힘드)|다음에\s*(?:보|봐|만나)/u.test(line);
+ const upset=needsSpace(prior)||prior==='mending'||prior==='awkward';
+ let intent='',gain=0,feeling='';
+ if(breakup||push||harsh||lie){intent='negative';gain=-3;feeling=breakup?'breakup':push?'pressure':'hurt'}
+ else if(/안\s*미안|미안하?지\s*않|고맙지\s*않|안\s*고마|보고\s*싶지\s*않|좋아하는\s*건\s*아니/.test(line)){intent='boundary'}
+ else if(/미안|사과할게/.test(line)&&!/안\s*미안|미안하?지\s*않/.test(line)){intent='apology';gain=upset?2:0;feeling=upset?'mending':''}
+ else if(/푹\s*쉬|무리하지\s*마|쉬어도\s*돼|기다릴게|천천히.{0,6}(답|해)/.test(line)||(boundary&&/피곤|쉬고 싶|졸려|지쳤/.test(prev))){intent='space';gain=2;feeling=upset?'mending':'relief'}
+ else if(upset&&line.includes(route.repair)&&!boundary){intent='repair';gain=2;feeling='mending'}
+ else if(boundary){intent='boundary';feeling=/같이|볼래|갈래|만날|만나|어때/.test(prev)?'lingering':''}
+ else if(detail==='preference'){intent='curiosity';gain=1}
+ else if(/고마|감사|수고|고생/.test(line)){intent='thanks';gain=2;feeling='warmth'}
+ else if(/취미|요즘.{0,12}(빠져|배우)|내가.{0,12}좋아하는|추천해|취향/.test(line)){intent='curiosity';gain=1}
+ else if(/밥.{0,5}챙겨|걱정돼|챙겨\s*줄|다친 데|잘\s*잤/.test(line)){intent='care';gain=2;feeling='warmth'}
+ else if(/좋아해|보고\s*싶|같이\s*(?:가|보|먹|놀)/.test(line)){intent='affection';gain=1;feeling='warmth'}
+ const history=(r.recentSignals||[]).filter(x=>now-x.at<1440&&now>=x.at);
+ const repeated=history.some(x=>x.key===key||x.intent===intent&&now-x.at<60);
+ if(intent&&gain>=0&&repeated){r.last=now;return}
+ if(intent){history.push({key,intent,at:now});r.recentSignals=history.slice(-32)}
+ if(intent==='negative')shiftBond(r,{charm:-3,curiosity:-2,suspicion:lie?16:push?9:6});
+ else if(intent==='apology'||intent==='space')shiftBond(r,{suspicion:-5,charm:intent==='space'?2:0});
+ else if(intent==='curiosity')shiftBond(r,{curiosity:5,charm:1});
+ else if(gain>0)shiftBond(r,{charm:2,suspicion:-1});
+ if(upset&&gain>0){
+  if(intent==='apology'||intent==='space'||line.includes(route.repair)){gain=2;feeling='mending'}
+  else{gain=0;feeling=''}
+ }else if(intent===route.gesture)gain++;
+ if(feeling&&!(prior==='breakup'&&feeling==='mending'))rememberFeeling(r,feeling);
+ r.trust=Math.max(-30,Math.min(100,r.trust+gain+delta));
+ if(gain<0)r.interest=bondScore(r.interest-2);
+ else if(gain>0&&s.day>1&&r.trust>8&&!upset)r.interest=bondScore(r.interest+gain);
+ if(gain>0&&!upset){
   if(r.stage===0&&r.trust>=8)r.stage=1;
   else if(r.stage===1&&r.interest>=18&&s.day>=3)r.stage=2;
-  else if(r.stage===2&&r.interest>=35&&s.day>=5)r.stage=3;
+  else if(r.stage===2&&r.interest>=(r.routeMemory?32:35)&&s.day>=5)r.stage=3;
  }
- r.last=s.day*1440+s.min;
- if(r.stage===3&&s.day>=5&&/좋아해|고백|사귀/.test(text)&&!negative)r.pending=true;
- if(breakup){r.stage=1;r.pending=false;r.memory.push(playerName()+'와(과) 연애 관계가 끝났다.')}
+ r.last=now;
+ if(breakup){
+  r.stage=1;r.pending=false;delete r.coupleDay;delete r.privacy;delete r.offer;delete r.routeMemory;delete r.routeDay;delete r.routeRecalled;delete r.anniversary;delete r.leadKnows;
+  for(const event of s.events.filter(e=>e.plan===id&&e.state==='booked'))finishPlan(event,'취소');
+  r.memory.push(playerName()+'와(과) 연애 관계가 끝났다.');
+ }
 }
 const stageNames=['첫 만남','친분','호감','썸','연애'];
 // Fictional in-game dialogue styles, not quotations from real people.
@@ -1696,8 +1741,10 @@ async function reply(id,text,channel='kakao'){
  let out,quickReplies;
  try{
   if(isOpenChat(id,channel))render();
-  needAI();
-  const result=await characterGem(target,text,id==='group'?'group':channel);
+  const scripted=id==='group'?'':planDialogue(target,text,channel);
+  if(!scripted)needAI();
+  const result=scripted||await characterGem(target,text,id==='group'?'group':channel);
+  if(scripted&&s.rel[target]?.offer)quickReplies=['좋아요','다음에 봐요'];
   if(typeof result==='string')out=result;
   else ({text:out,quickReplies}=result);
  }catch(e){
@@ -1721,13 +1768,14 @@ async function reply(id,text,channel='kakao'){
  }
 }
 function send(id,text){if(!text.trim()||busy.has(id))return;addChat(id,'me',text.trim());relation(id,text);if(s.rel[id]?.pending&&s.rel[id].stage===3){s.rel[id].pending=false;openSheet(`<h2>${esc(name(id))}와의 관계</h2><p>게임 속에서 서로의 마음을 확인할까요?</p><div class="gap">${btn('연애 시작',`data-act="dating" data-id="${id}"`)}${btn('아직은 아니야','data-close','secondary')}</div>`)}save();render();reply(id,text)}
-function advance(amount,draw=true,background=false){
+function advance(amount,draw=true,background=false,activity='normal'){
+ amount=Number.isFinite(amount)?Math.max(0,Math.floor(amount)):0;
+ accrueFatigue(amount,activity);
  const previous=s.day*1440+s.min;
- s.min+=Math.max(0,Math.floor(amount));
+ s.min+=amount;
  while(s.min>=1440){
   s.min-=1440;
   s.day++;
-  s.fatigue=Math.max(0,s.fatigue-25);
   s.tasks=[...(!s.met?[{id:1,t:'첫 출근 및 멤버 인사',done:false}]:[]),
    {id:2,t:'오늘 스케줄 확인',done:false},{id:3,t:'점심 식사 주문',done:false},
    {id:4,t:'차량 배차 확인',done:false},{id:5,t:'일일 업무 보고',done:false}];
@@ -1788,7 +1836,7 @@ function advance(amount,draw=true,background=false){
   }
  }
  publishMemberActivity(previous);
- s.fatigue=Math.min(100,s.fatigue+Math.ceil(amount/120));
+ routeTick();
  romanceTick();
  save();
  if(draw&&!document.activeElement?.matches('input,textarea,select')&&!activeCall&&!busy.size){
@@ -1880,15 +1928,15 @@ async function action(b){let a=b.dataset.act,id=b.dataset.id,t=b.dataset.text;sw
   if(enteredHandle){p.handle=enteredHandle;p.customHandle=true}
   else{delete p.handle;delete p.customHandle}
  }
- p.bio=value('profileBio');p.private=value('profilePrivate')==='yes';save();toast('내 프로필 저장');render();break}case 'uploadpick':{const kind=b.dataset.kind,wallpaper=kind==='wall'||kind==='lock-wall',sheet=b.closest('.sheet'),state=s;photoUpload(src=>{if(s===state&&(!wallpaper||sheet?.isConnected))applyPhoto(kind,id,src)});break}case 'pickphoto':{let src=photoSource(id);if(src)applyPhoto(b.dataset.kind,b.dataset.owner,src);break}case 'restorecontact':delete (s.contacts[id]??={}).photo;save();closeSheet();render();break;case 'startwork':s.loc='본사';advance(30,false);go('life','meet');break;case 'meet':meet(t);break;case 'chooseperson':openSheet(`<h2>대면 대화</h2>${M.map(m=>row(m.n,'',`data-act="talkperson" data-id="${m.id}"`,av(m.id))).join('')}`);break;case 'talkperson':closeSheet();go('life','talk',id);break;case 'rest':s.fatigue=Math.max(0,s.fatigue-20);advance(60);toast('휴식을 취했어요.');break;case 'sleep':advance(1440-s.min+480,false);s.fatigue=5;s.loc='집';save();closeSheet();go('life');break;case 'advance':advance(Number(id));closeSheet();break;case 'task':{let x=Number(id);if(x===1&&!s.met){go('life');break}if(x===2){complete(2);go('calendar');break}if(x===3){go('delivery');break}if(x===4){action({dataset:{act:'vehicle'}});break}if(x===5){action({dataset:{act:'report'}});break}break}case 'vehicle':inputSheet('차량 배차',field('차량','<select id="vehicle"><option>회사 밴 A</option><option>회사 밴 B</option></select>')+field('이동 장소','<select id="vehicleDest">'+places.map(p=>`<option>${p}</option>`).join('')+'</select>'),'vehicleok');break;case 'vehicleok':s.files.push({t:'차량 배차',body:value('vehicle')+' → '+value('vehicleDest')});if(s.met)addChat('group','staff','차량 배차 확인했습니다.');complete(4);save();closeSheet();render();break;case 'leave':inputSheet('연차 신청',field('게임 날짜','<input id="leaveDay" type="number" min="1" value="'+(s.day+1)+'">')+field('사유','<input id="leaveReason" placeholder="개인 일정">'),'leaveok');break;case 'leaveok':{let d=Number(value('leaveDay'));if(!Number.isInteger(d)||d<s.day){toast('날짜를 확인하세요.');break}s.events.push({day:d,min:540,t:'연차 신청 (접수)',where:'개인'});s.files.push({t:'연차 신청',body:value('leaveReason')||'개인 일정'});s.mail.unshift({id:uid(),from:'인사팀',subject:'연차 신청 접수',body:`DAY ${d} 연차 신청이 접수되었습니다.`,read:false});save();closeSheet();render();break}case 'expense':openSheet(`<h2>경비 정산</h2>${s.ledger.filter(x=>x.amount<0).map((x,i)=>row(x.t,won(-x.amount),`data-act="claim" data-id="${s.ledger.indexOf(x)}"`)).join('')||empty('정산할 결제 내역 없음')}`);break;case 'claim':{let l=s.ledger[Number(id)];if(!l||l.claimed||l.amount>=0){toast('이미 정산했거나 유효하지 않습니다.');break}if(!/도시락|회사|업무/.test(l.t)){toast('업무용 경비가 아닙니다.');break}l.claimed=true;s.balance-=l.amount;s.ledger.push({t:'회사 경비 환급',amount:-l.amount,day:s.day});save();closeSheet();render();break}case 'report':inputSheet('일일 업무 보고',field('보고 내용','<textarea id="reportText" rows="5" placeholder="오늘 업무 결과"></textarea>'),'reportok');break;case 'reportok':if(!value('reportText')){toast('보고 내용을 작성하세요.');break}s.files.push({t:'일일 업무 보고',body:value('reportText')});complete(5);save();closeSheet();render();break;case 'travel':inputSheet('출장 일정',field('목적지','<input id="dest" placeholder="도시 이름">')+field('날짜','<input id="travelDay" type="number" min="1" value="'+(s.day+2)+'">'),'travelok');break;case 'travelok':{let d=Number(value('travelDay'));if(!value('dest')||!Number.isInteger(d)||d<s.day){toast('목적지와 날짜를 확인하세요.');break}s.events.push({day:d,min:600,t:'출장 · '+value('dest'),where:'공항'});save();closeSheet();render();break}case 'addevent':inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('DAY','<input id="eventDay" type="number" min="1" value="'+s.day+'">')+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');break;case 'eventok':{let d=Number(value('eventDay')),parts=value('eventTime').split(':').map(Number);if(!value('eventTitle')||!Number.isInteger(d)||d<1||parts.length!==2||!Number.isFinite(parts[0]+parts[1])){toast('일정 정보를 확인하세요.');break}s.events.push({day:d,min:parts[0]*60+parts[1],t:value('eventTitle'),where:value('eventPlace')});save();closeSheet();render();break}case 'eventdetail':{let e=s.events[Number(id)];if(e)openSheet(`<h2>${esc(e.t)}</h2><p>DAY ${e.day} · ${time(e.min)} · ${esc(e.where)}</p>${btn('삭제',`data-act="delevent" data-id="${id}"`,'danger')}`);break}case 'delevent':s.events.splice(Number(id),1);save();closeSheet();render();break;case 'openmail':{let m=s.mail.find(x=>String(x.id)===id);if(m)m.read=true;save();go('mail','detail',id);break}case 'mailreply':inputSheet('메일 답장','<textarea id="mailText" rows="5" placeholder="내용 작성"></textarea>','mailreplyok');break;case 'mailreplyok':if(value('mailText')){s.files.push({t:'보낸 메일',body:value('mailText')});closeSheet();toast('메일을 보냈습니다.');save()}break;case 'newnote':go('notes','edit',String(uid()));break;case 'savenote':{let n=s.notes.find(x=>String(x.id)===selected);if(!n){n={id:Number(selected)};s.notes.push(n)}n.t=value('noteTitle')||'제목 없음';n.body=value('noteBody');save();back();break}case 'delnote':s.notes=s.notes.filter(x=>String(x.id)!==selected);save();back();break;case 'viewphoto':if(ASSETS[id]){if(!s.received.includes(id))s.received.push(id);go('photos','photo',id)}else openSheet(`<img src="${esc(id)}" style="width:100%;object-fit:contain">`);break;case 'uploadphoto':photoUpload(src=>{s.photos.push({id:'p'+uid(),src});save();go('photos')});break;case 'capture':{let c=document.createElement('canvas');c.width=720;c.height=960;let ctx=c.getContext('2d');let g=ctx.createLinearGradient(0,0,720,960);g.addColorStop(0,'#b6cdbd');g.addColorStop(1,'#e6e1cb');ctx.fillStyle=g;ctx.fillRect(0,0,720,960);ctx.fillStyle='#43584f';ctx.font='bold 54px sans-serif';ctx.fillText(s.loc,45,790);ctx.font='28px sans-serif';ctx.fillText('DAY '+s.day+' · '+time()+' · 게임 장면 카드',45,845);s.photos.push({id:'p'+uid(),src:c.toDataURL('image/jpeg',.85)});save();go('photos');break}case 'photomenu':openSheet(`<h2>사진</h2>${btn('배경화면으로 설정','data-act="photowall"')}${btn('보관함에서 삭제','data-act="deletephoto"','danger')}`);break;case 'photowall':{const src=photoSource(selected);if(src)applyPhoto('wall','me',src);break}case 'reset-home-wallpaper':applyPhoto('wall','me','default');break;case 'deletephoto':s.photos=s.photos.filter(p=>String(p.id)!==String(selected));s.received=s.received.filter(x=>x!==selected);save();closeSheet();go('photos');break;case 'xcompose':go('x','compose');break;case 'post':{let text=value('postText');if(!text&&!xDraft.photo){toast('내용이나 사진을 추가하세요.');break}s.posts.unshift({id:uid(),by:playerName(),handle:socialHandle('x'),text,t:time(),likes:0,reposts:0,comments:[],mine:true,...(xDraft.photo?{photo:xDraft.photo}:{}),...(s.flags.quote?{quote:s.flags.quote}:{})});delete s.flags.quote;fanReaction(text);xReadingSessions.delete(s);save();go('x');break}case 'like':case 'repost':{let p=visibleXPost(id);if(p&&(a==='like'||!p.privateMember)){let k=a==='like'?'liked':'reposted',c=a==='like'?'likes':'reposts';p[k]=!p[k];p[c]=Math.max(0,(Number(p[c])||0)+(p[k]?1:-1));save();render()}break}case 'quote':{let p=visibleXPost(id);if(p&&!p.privateMember){s.flags.quote=xQuoteReference(p);go('x','compose')}break}case 'delpost':s.posts=s.posts.filter(x=>String(x.id)!==id||!x.mine);save();go('x');break;case 'follow':toggleSocialFollow(app,id);break;case 'igpost':inputSheet('게시물 작성','<textarea id="igText" rows="5" placeholder="문구"></textarea>','igpostok');break;case 'igpostok':if(value('igText')){s.ig.unshift({text:value('igText'),t:time()});save();closeSheet();render()}break;case 'transfer':inputSheet('송금',field('받는 사람','<input id="transferTo">')+field('금액','<input id="transferAmount" type="number" min="1">'),'transferok');break;case 'transferok':if(value('transferTo')&&debit(Number(value('transferAmount')),'송금 · '+value('transferTo'))){save();closeSheet();render()}break;case 'buy':{let g=GOODS[app]?.[Number(id)];if(g)openSheet(`<h2>${esc(g[0])}</h2><p>${won(g[1])}</p>${btn('주문하기',`data-act="buyok" data-id="${id}"`)}`);break}case 'buyok':{let g=GOODS[app]?.[Number(id)];if(g&&debit(g[1],g[0])){s.orders.push({app,t:g[0],price:g[1],status:'배송 중',eta:s.day*1440+s.min+(app==='delivery'?30:1440)});if(app==='delivery'&&g[0]==='도시락 7인분')complete(3);save();closeSheet();go(app,'orders')}break}case 'move':{let p=places[Number(id)];if(p){s.loc=p;advance(20,false);if(!s.met&&p==='본사')go('life','meet');else{if(s.met&&['촬영장','공항','방송국','공연장'].includes(p)&&!s.flags['sighting'+s.day+p]){s.flags['sighting'+s.day+p]=true;addPost('위시 목격계','wish_sight','오늘 '+p+'에서 위시랑 스태프 봤다는 목격담이 올라옴.');}save();go('life')}}break}case 'showtext':openSheet(`<h2>상세</h2><p style="white-space:pre-wrap">${esc(t)}</p>`);break;case 'export':{let blob=new Blob([JSON.stringify(s)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='wish-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('저장 파일 내보내기');break}case 'import':pickFile('.json,application/json',async f=>{try{let data=JSON.parse(await f.text());if(data.v!==1||!Array.isArray(data.posts)||!data.rel||!data.settings||!data.chats||!data.contacts||!data.profile||!Array.isArray(data.tasks))throw Error();s={...initial(),...data};save();go('home');toast('저장 데이터 불러오기 완료')}catch{toast('올바른 게임 저장 파일이 아닙니다.')}});break;case 'addalarm':inputSheet('새 알람','<input id="alarmTime" type="time" value="09:00">','alarmok');break;case 'alarmok':if(value('alarmTime')){s.alarms.push({t:value('alarmTime'),on:true});save();closeSheet();render()}break;case 'togglealarm':s.alarms[Number(id)].on=!s.alarms[Number(id)].on;save();render();break;case 'translate':{let text=value('transText');if(!text)break;if(!aiReady()){toast('AI 미연결 · 설정에서 서버 연결');break}let el=$('transResult');el.textContent='번역 중…';try{el.textContent=await gem(value('lang')+' 번역. 번역문만: '+text)}catch(e){el.textContent=e.message}break}case 'websearch':{let q=value('webSearch');if(!q)break;go('x','search');search=q;render();break}case 'guide':openSheet(`<h2>WISH · 게임 안내</h2><p>첫 출근부터 시작합니다.</p><p>일상 → 본사 → 첫 인사로 시작하세요. 회사 업무와 카카오톡, SNS, 생활 앱을 함께 사용합니다.</p><p>AI 연결 전에는 제한된 기본 대사 모드입니다. 시간 모드는 설정에서 조절합니다.</p><p>사진 일부 및 영상·실제 음성은 아직 미확보입니다. 비어 있는 사진은 다른 멤버 사진으로 대체하지 않습니다.</p>`);break;case 'timemode':openSheet(`<h2>시간 진행</h2><div class="gap">${[['manual','수동 · 직접 시간 이동'],['real','실시간 · 현실 1분 = 게임 1분'],['fast','가속 · 현실 1분 = 게임 10분']].map(([k,t])=>btn(t,`data-act="setmode" data-id="${k}"`,s.mode===k?'':'secondary')).join('')}</div>`);break;case 'setmode':s.mode=id;save();closeSheet();render();break;case 'togglealerts':s.settings.notifications=!s.settings.notifications;save();closeSheet();render();break;case 'wallpaper':photoPicker('wall','me');break;case 'leaveaisetup':{const u=new URL(location.href);u.searchParams.delete('ai');location.replace(u.href);break}case 'retryreply':{const ch=b.dataset.channel||'kakao',err=replyErrors.get(ch+':'+id);if(err&&!busy.has(replyBusyKey(id,ch))){if(restoreAI())reply(id,err.text,ch);else recoverySheet(id,ch)}break}case 'recoverai':recoverySheet(id,b.dataset.channel||'kakao');break;case 'cloudstatus':showSaveSettings();break;
+ p.bio=value('profileBio');p.private=value('profilePrivate')==='yes';save();toast('내 프로필 저장');render();break}case 'uploadpick':{const kind=b.dataset.kind,wallpaper=kind==='wall'||kind==='lock-wall',sheet=b.closest('.sheet'),state=s;photoUpload(src=>{if(s===state&&(!wallpaper||sheet?.isConnected))applyPhoto(kind,id,src)});break}case 'pickphoto':{let src=photoSource(id);if(src)applyPhoto(b.dataset.kind,b.dataset.owner,src);break}case 'restorecontact':delete (s.contacts[id]??={}).photo;save();closeSheet();render();break;case 'startwork':s.loc='본사';advance(30,false,false,'work');go('life','meet');break;case 'meet':meet(t);break;case 'chooseperson':openSheet(`<h2>대면 대화</h2>${M.map(m=>row(m.n,'',`data-act="talkperson" data-id="${m.id}"`,av(m.id))).join('')}`);break;case 'talkperson':closeSheet();go('life','talk',id);break;case 'rest':s.fatigue=Math.max(0,s.fatigue-20);if(!s.fatigue)s.fatigueCarry=0;advance(60,true,false,'rest');toast('휴식을 취했어요.');break;case 'sleep':advance(1440-s.min+480,false,false,'sleep');s.fatigue=5;s.fatigueCarry=0;s.loc='집';save();closeSheet();go('life');break;case 'advance':advance(Number(id));closeSheet();break;case 'task':{let x=Number(id);if(x===1&&!s.met){go('life');break}if(x===2){complete(2);go('calendar');break}if(x===3){go('delivery');break}if(x===4){action({dataset:{act:'vehicle'}});break}if(x===5){action({dataset:{act:'report'}});break}break}case 'vehicle':inputSheet('차량 배차',field('차량','<select id="vehicle"><option>회사 밴 A</option><option>회사 밴 B</option></select>')+field('이동 장소','<select id="vehicleDest">'+places.map(p=>`<option>${p}</option>`).join('')+'</select>'),'vehicleok');break;case 'vehicleok':s.files.push({t:'차량 배차',body:value('vehicle')+' → '+value('vehicleDest')});if(s.met)addChat('group','staff','차량 배차 확인했습니다.');complete(4);save();closeSheet();render();break;case 'leave':inputSheet('연차 신청',field('게임 날짜','<input id="leaveDay" type="number" min="1" value="'+(s.day+1)+'">')+field('사유','<input id="leaveReason" placeholder="개인 일정">'),'leaveok');break;case 'leaveok':{let d=Number(value('leaveDay'));if(!Number.isInteger(d)||d<s.day){toast('날짜를 확인하세요.');break}s.events.push({day:d,min:540,t:'연차 신청 (접수)',where:'개인'});s.files.push({t:'연차 신청',body:value('leaveReason')||'개인 일정'});s.mail.unshift({id:uid(),from:'인사팀',subject:'연차 신청 접수',body:`DAY ${d} 연차 신청이 접수되었습니다.`,read:false});save();closeSheet();render();break}case 'expense':openSheet(`<h2>경비 정산</h2>${s.ledger.filter(x=>x.amount<0).map((x,i)=>row(x.t,won(-x.amount),`data-act="claim" data-id="${s.ledger.indexOf(x)}"`)).join('')||empty('정산할 결제 내역 없음')}`);break;case 'claim':{let l=s.ledger[Number(id)];if(!l||l.claimed||l.amount>=0){toast('이미 정산했거나 유효하지 않습니다.');break}if(!/도시락|회사|업무/.test(l.t)){toast('업무용 경비가 아닙니다.');break}l.claimed=true;s.balance-=l.amount;s.ledger.push({t:'회사 경비 환급',amount:-l.amount,day:s.day});save();closeSheet();render();break}case 'report':inputSheet('일일 업무 보고',field('보고 내용','<textarea id="reportText" rows="5" placeholder="오늘 업무 결과"></textarea>'),'reportok');break;case 'reportok':if(!value('reportText')){toast('보고 내용을 작성하세요.');break}s.files.push({t:'일일 업무 보고',body:value('reportText')});complete(5);save();closeSheet();render();break;case 'travel':inputSheet('출장 일정',field('목적지','<input id="dest" placeholder="도시 이름">')+field('날짜','<input id="travelDay" type="number" min="1" value="'+(s.day+2)+'">'),'travelok');break;case 'travelok':{let d=Number(value('travelDay'));if(!value('dest')||!Number.isInteger(d)||d<s.day){toast('목적지와 날짜를 확인하세요.');break}s.events.push({day:d,min:600,t:'출장 · '+value('dest'),where:'공항'});save();closeSheet();render();break}case 'addevent':inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('DAY','<input id="eventDay" type="number" min="1" value="'+s.day+'">')+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');break;case 'eventok':{let d=Number(value('eventDay')),parts=value('eventTime').split(':').map(Number);if(!value('eventTitle')||!Number.isInteger(d)||d<1||parts.length!==2||!Number.isFinite(parts[0]+parts[1])){toast('일정 정보를 확인하세요.');break}s.events.push({day:d,min:parts[0]*60+parts[1],t:value('eventTitle'),where:value('eventPlace')});save();closeSheet();render();break}case 'eventdetail':{let e=s.events[Number(id)];if(e)openSheet(`<h2>${esc(e.t)}</h2><p>DAY ${e.day} · ${time(e.min)} · ${esc(e.where)}</p>${btn('삭제',`data-act="delevent" data-id="${id}"`,'danger')}`);break}case 'delevent':s.events.splice(Number(id),1);save();closeSheet();render();break;case 'openmail':{let m=s.mail.find(x=>String(x.id)===id);if(m)m.read=true;save();go('mail','detail',id);break}case 'mailreply':inputSheet('메일 답장','<textarea id="mailText" rows="5" placeholder="내용 작성"></textarea>','mailreplyok');break;case 'mailreplyok':if(value('mailText')){s.files.push({t:'보낸 메일',body:value('mailText')});closeSheet();toast('메일을 보냈습니다.');save()}break;case 'newnote':go('notes','edit',String(uid()));break;case 'savenote':{let n=s.notes.find(x=>String(x.id)===selected);if(!n){n={id:Number(selected)};s.notes.push(n)}n.t=value('noteTitle')||'제목 없음';n.body=value('noteBody');save();back();break}case 'delnote':s.notes=s.notes.filter(x=>String(x.id)!==selected);save();back();break;case 'viewphoto':if(ASSETS[id]){if(!s.received.includes(id))s.received.push(id);go('photos','photo',id)}else openSheet(`<img src="${esc(id)}" style="width:100%;object-fit:contain">`);break;case 'uploadphoto':photoUpload(src=>{s.photos.push({id:'p'+uid(),src});save();go('photos')});break;case 'capture':{let c=document.createElement('canvas');c.width=720;c.height=960;let ctx=c.getContext('2d');let g=ctx.createLinearGradient(0,0,720,960);g.addColorStop(0,'#b6cdbd');g.addColorStop(1,'#e6e1cb');ctx.fillStyle=g;ctx.fillRect(0,0,720,960);ctx.fillStyle='#43584f';ctx.font='bold 54px sans-serif';ctx.fillText(s.loc,45,790);ctx.font='28px sans-serif';ctx.fillText('DAY '+s.day+' · '+time()+' · 게임 장면 카드',45,845);s.photos.push({id:'p'+uid(),src:c.toDataURL('image/jpeg',.85)});save();go('photos');break}case 'photomenu':openSheet(`<h2>사진</h2>${btn('배경화면으로 설정','data-act="photowall"')}${btn('보관함에서 삭제','data-act="deletephoto"','danger')}`);break;case 'photowall':{const src=photoSource(selected);if(src)applyPhoto('wall','me',src);break}case 'reset-home-wallpaper':applyPhoto('wall','me','default');break;case 'deletephoto':s.photos=s.photos.filter(p=>String(p.id)!==String(selected));s.received=s.received.filter(x=>x!==selected);save();closeSheet();go('photos');break;case 'xcompose':go('x','compose');break;case 'post':{let text=value('postText');if(!text&&!xDraft.photo){toast('내용이나 사진을 추가하세요.');break}s.posts.unshift({id:uid(),by:playerName(),handle:socialHandle('x'),text,t:time(),likes:0,reposts:0,comments:[],mine:true,...(xDraft.photo?{photo:xDraft.photo}:{}),...(s.flags.quote?{quote:s.flags.quote}:{})});delete s.flags.quote;fanReaction(text);xReadingSessions.delete(s);save();go('x');break}case 'like':case 'repost':{let p=visibleXPost(id);if(p&&(a==='like'||!p.privateMember)){let k=a==='like'?'liked':'reposted',c=a==='like'?'likes':'reposts';p[k]=!p[k];p[c]=Math.max(0,(Number(p[c])||0)+(p[k]?1:-1));save();render()}break}case 'quote':{let p=visibleXPost(id);if(p&&!p.privateMember){s.flags.quote=xQuoteReference(p);go('x','compose')}break}case 'delpost':s.posts=s.posts.filter(x=>String(x.id)!==id||!x.mine);save();go('x');break;case 'follow':toggleSocialFollow(app,id);break;case 'igpost':inputSheet('게시물 작성','<textarea id="igText" rows="5" placeholder="문구"></textarea>','igpostok');break;case 'igpostok':if(value('igText')){s.ig.unshift({text:value('igText'),t:time()});save();closeSheet();render()}break;case 'transfer':inputSheet('송금',field('받는 사람','<input id="transferTo">')+field('금액','<input id="transferAmount" type="number" min="1">'),'transferok');break;case 'transferok':if(value('transferTo')&&debit(Number(value('transferAmount')),'송금 · '+value('transferTo'))){save();closeSheet();render()}break;case 'buy':{let g=GOODS[app]?.[Number(id)];if(g)openSheet(`<h2>${esc(g[0])}</h2><p>${won(g[1])}</p>${btn('주문하기',`data-act="buyok" data-id="${id}"`)}`);break}case 'buyok':{let g=GOODS[app]?.[Number(id)];if(g&&debit(g[1],g[0])){s.orders.push({app,t:g[0],price:g[1],status:'배송 중',eta:s.day*1440+s.min+(app==='delivery'?30:1440)});if(app==='delivery'&&g[0]==='도시락 7인분')complete(3);save();closeSheet();go(app,'orders')}break}case 'move':{let p=places[Number(id)];if(p){s.loc=p;advance(20,false,false,'travel');if(!s.met&&p==='본사')go('life','meet');else{if(s.met&&['촬영장','공항','방송국','공연장'].includes(p)&&!s.flags['sighting'+s.day+p]){s.flags['sighting'+s.day+p]=true;addPost('위시 목격계','wish_sight','오늘 '+p+'에서 위시랑 스태프 봤다는 목격담이 올라옴.');}save();go('life')}}break}case 'showtext':openSheet(`<h2>상세</h2><p style="white-space:pre-wrap">${esc(t)}</p>`);break;case 'export':{let blob=new Blob([JSON.stringify(s)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='wish-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('저장 파일 내보내기');break}case 'import':pickFile('.json,application/json',async f=>{try{let data=JSON.parse(await f.text());if(data.v!==1||!Array.isArray(data.posts)||!data.rel||!data.settings||!data.chats||!data.contacts||!data.profile||!Array.isArray(data.tasks))throw Error();s={...initial(),...data};save();go('home');toast('저장 데이터 불러오기 완료')}catch{toast('올바른 게임 저장 파일이 아닙니다.')}});break;case 'addalarm':inputSheet('새 알람','<input id="alarmTime" type="time" value="09:00">','alarmok');break;case 'alarmok':if(value('alarmTime')){s.alarms.push({t:value('alarmTime'),on:true});save();closeSheet();render()}break;case 'togglealarm':s.alarms[Number(id)].on=!s.alarms[Number(id)].on;save();render();break;case 'translate':{let text=value('transText');if(!text)break;if(!aiReady()){toast('AI 미연결 · 설정에서 서버 연결');break}let el=$('transResult');el.textContent='번역 중…';try{el.textContent=await gem(value('lang')+' 번역. 번역문만: '+text)}catch(e){el.textContent=e.message}break}case 'websearch':{let q=value('webSearch');if(!q)break;go('x','search');search=q;render();break}case 'guide':openSheet(`<h2>WISH · 게임 안내</h2><p>첫 출근부터 시작합니다.</p><p>일상 → 본사 → 첫 인사로 시작하세요. 회사 업무와 카카오톡, SNS, 생활 앱을 함께 사용합니다.</p><p>AI 연결 전에는 제한된 기본 대사 모드입니다. 시간 모드는 설정에서 조절합니다.</p><p>사진 일부 및 영상·실제 음성은 아직 미확보입니다. 비어 있는 사진은 다른 멤버 사진으로 대체하지 않습니다.</p>`);break;case 'timemode':openSheet(`<h2>시간 진행</h2><div class="gap">${[['manual','수동 · 직접 시간 이동'],['real','실시간 · 현실 1분 = 게임 1분'],['fast','가속 · 현실 1분 = 게임 10분']].map(([k,t])=>btn(t,`data-act="setmode" data-id="${k}"`,s.mode===k?'':'secondary')).join('')}</div>`);break;case 'setmode':s.mode=id;save();closeSheet();render();break;case 'togglealerts':s.settings.notifications=!s.settings.notifications;save();closeSheet();render();break;case 'wallpaper':photoPicker('wall','me');break;case 'leaveaisetup':{const u=new URL(location.href);u.searchParams.delete('ai');location.replace(u.href);break}case 'retryreply':{const ch=b.dataset.channel||'kakao',err=replyErrors.get(ch+':'+id);if(err&&!busy.has(replyBusyKey(id,ch))){if(restoreAI())reply(id,err.text,ch);else recoverySheet(id,ch)}break}case 'recoverai':recoverySheet(id,b.dataset.channel||'kakao');break;case 'cloudstatus':showSaveSettings();break;
  case 'connect-ai':closeSheet();cloudConnect();break;
  case 'configure-sync':openSheet(`<h2>공유 서버 저장</h2><p>같은 서버 비밀번호를 쓰는 사람끼리 진행 기록 하나를 공유해요. 친구와 따로 플레이하려면 이 브라우저에 계속 저장하세요.</p><div class="gap">${btn('이 브라우저에 계속 저장','data-close')}${btn('공유 기록 연결하기','data-act="enable-sync"','secondary')}</div>`);break;
  case 'enable-sync':if(!aiReady()||cloudSending||cloudBooting)break;if(!localSet(SYNC_KEY,'choose')){toast('이 브라우저에 저장 설정을 기록할 수 없어요.');break}closeSheet();await cloudStart();break;
  case 'disconnect-sync':stopSharedSave();closeSheet();render();break;
  case 'sync-now':closeSheet();if(!sharedSaveMode())break;if(cloudReady){cloudDirty=true;await cloudFlush()}else await cloudStart();break;
- case 'reset':openSheet(`<h2>게임 초기화</h2><p>모든 진행 기록, 내 프로필, 사진첩 데이터가 지워집니다.</p>${btn('초기화 확인','data-act="resetok"','danger')}`);break;case 'resetok':s=initial();save();closeSheet();go('home');break;case 'dating':{let r=s.rel[id];if(r){r.stage=4;r.memory.push('서로 연애에 동의했다. 이 사실은 다른 멤버에게 알려지지 않았다.');addChat(id,id,'우리 둘만 아는 거로 하자.');s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정'});save();closeSheet();render()}break}default:toast('아직 구현되지 않은 동작')} }
+ case 'reset':openSheet(`<h2>게임 초기화</h2><p>모든 진행 기록, 내 프로필, 사진첩 데이터가 지워집니다.</p>${btn('초기화 확인','data-act="resetok"','danger')}`);break;case 'resetok':s=initial();save();closeSheet();go('home');break;case 'dating':{let r=s.rel[id];if(r){r.stage=4;r.coupleDay=s.day;r.memory.push('서로 연애에 동의했다. 이 사실은 다른 멤버에게 알려지지 않았다.');addChat(id,id,'우리 둘만 아는 거로 하자.');s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정'});save();closeSheet();render()}break}default:toast('아직 구현되지 않은 동작')} }
 $('phone').addEventListener('click',e=>{let b=e.target.closest('button,[data-act]');if(!b){if(e.target.classList.contains('overlay'))closeSheet();return}if(b.id==='homeGesture'){closeSheet();if(activeCall)endCall();go('home');history=[];return}if(b.hasAttribute('data-close')){closeSheet();return}if(b.hasAttribute('data-back')){back();return}if(b.dataset.notif){let a=b.dataset.notif,id=b.dataset.id;closeSheet();if(a==='kakao'&&id)go(a,'chat',id);else if(a==='bubble'&&id)go(a,'member',id);else if(a==='messages'&&id)go(a,'thread',id);else if(isDirectMessageApp(a)&&id)go(a,'dm-thread',id);else go(a);return}if(b.dataset.go){closeSheet();go(b.dataset.go);return}if(b.dataset.chat){closeSheet();go('kakao','chat',b.dataset.chat);return}if(b.dataset.sub!==undefined){sub(b.dataset.sub,b.dataset.id||'');return}if(b.dataset.view!==undefined){sub(b.dataset.view);return}if(b.dataset.act)Promise.resolve(action(b)).catch(e=>toast('동작 오류: '+e.message))});
-$('phone').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='chatForm'){let t=value('chatInput');send(selected,t)}else if(e.target.id==='sceneForm'){let t=value('sceneInput'),id=selected;if(!t||busy.has(id))return;(s.chats['scene-'+id]??=[]).push({from:'me',text:t,t:time(),day:s.day});relation(id,t);save();render();reply(id,t,'scene')}else if(e.target.id==='commentForm'){let p=s.posts.find(x=>String(x.id)===selected),t=value('commentInput');if(p&&t){p.comments.push({by:playerName(),text:t,mine:true});if(!s.profile.x?.private)p.comments.push({by:'위시로그',text:'그렇게 볼 수도 있겠네'});save();render()}}else if(e.target.id==='callForm'){let t=value('callInput'),c=activeCall;if(!t||!c||!c.connected||c.pending)return;c.pending=true;c.log+='\n'+playerName()+': '+t;c.turns.push({role:'user',parts:[{text:t}]});relation(c.id,t);renderCall();try{needAI();let out=await callReply(c,t);if(activeCall!==c)return;c.turns.push({role:'model',parts:[{text:out}]});c.log+='\n'+name(c.id)+': '+out;if(s.rel[c.id]){s.rel[c.id].memory.push('통화: '+t+' / '+out);s.rel[c.id].memory=s.rel[c.id].memory.slice(-80)}save()}catch(e){if(activeCall===c){c.turns.pop();c.log+='\n[연결 오류] '+aiFailureMessage(e)}}finally{c.pending=false;if(activeCall===c)renderCall()}}});
+$('phone').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='chatForm'){let t=value('chatInput');send(selected,t)}else if(e.target.id==='sceneForm'){let t=value('sceneInput'),id=selected;if(!t||busy.has(id))return;(s.chats['scene-'+id]??=[]).push({from:'me',text:t,t:time(),day:s.day});relation(id,t,0,'scene');save();render();reply(id,t,'scene')}else if(e.target.id==='commentForm'){let p=s.posts.find(x=>String(x.id)===selected),t=value('commentInput');if(p&&t){p.comments.push({by:playerName(),text:t,mine:true});if(!s.profile.x?.private)p.comments.push({by:'위시로그',text:'그렇게 볼 수도 있겠네'});save();render()}}else if(e.target.id==='callForm'){let t=value('callInput'),c=activeCall;if(!t||!c||!c.connected||c.pending)return;c.pending=true;c.log+='\n'+playerName()+': '+t;c.turns.push({role:'user',parts:[{text:t}]});relation(c.id,t,0,'call');renderCall();try{const scripted=planDialogue(c.id,t,'call');if(!scripted)needAI();let out=scripted||await callReply(c,t);if(activeCall!==c)return;c.turns.push({role:'model',parts:[{text:out}]});c.log+='\n'+name(c.id)+': '+out;if(s.rel[c.id]){s.rel[c.id].memory.push('통화: '+t+' / '+out);s.rel[c.id].memory=s.rel[c.id].memory.slice(-80)}save()}catch(e){if(activeCall===c){c.turns.pop();c.log+='\n[연결 오류] '+aiFailureMessage(e)}}finally{c.pending=false;if(activeCall===c)renderCall()}}});
 $('phone').addEventListener('input',e=>{if(e.target.id==='listSearch'&&!e.isComposing){let q=e.target.value;search=q;let pos=e.target.selectionStart;render();let el=$('listSearch');el?.focus();try{el?.setSelectionRange(pos,pos)}catch{}}if(e.target.id==='appSearch')$('appResults').innerHTML=Object.keys(AP).filter(a=>AP[a][0].toLowerCase().includes(e.target.value.toLowerCase())).map(a=>row(AP[a][0],'',`data-go="${a}"`)).join('')});
 
 /* Richer app surfaces; all content is fictional game data. */
@@ -2358,19 +2406,24 @@ function romanceState(){const r=s.romance??={dates:[],incidents:[],news:[],lastT
 const dateChoices=[{id:'cafe',title:'카페에서 잠깐 만나기',place:'카페',risk:2,mins:45,desc:'사람이 오가는 공간에서 가볍게 이야기한다.'},{id:'walk',title:'저녁 산책',place:'공원',risk:1,mins:40,desc:'일정을 마친 뒤 함께 걷는다.'},{id:'quiet',title:'조용한 식사',place:'식당',risk:1,mins:60,desc:'한적한 자리에서 식사하며 이야기한다.'},{id:'call',title:'집에서 전화하기',place:'집',risk:0,mins:0,desc:'서로 이동하지 않고 통화한다.'}];
 const publicIncidents=()=>romanceState().incidents.filter(i=>i.status!=='closed');
 function romancePost(by,handle,text,incident,likes=12,reposts=3){const p={id:uid(),by,handle,text,t:time(),day:s.day,likes,reposts,comments:[],mine:false,incident};s.posts.unshift(p);s.posts=retainSocialPosts(s.posts);return p}
-function romanceNotice(id,source){const r=romanceState(),m=M.find(x=>x.id===id);if(!m||r.incidents.some(x=>x.member===id&&x.day===s.day))return;const i={id:String(uid()),member:id,source,day:s.day,min:s.min,created:s.day*1440+s.min,status:'rumor',attention:2,response:'',next:s.day*1440+s.min+120};r.incidents.unshift(i);const p=romancePost('위시 목격계','wish_sight',`${m.n} ${source} 목격담 올라왔는데 같이 있던 사람 누군지 모르겠음. 사진은 없고 확인도 안 됨.`,i.id,38,11);p.comments=[{by:'귤껍질',text:'스태프일 수도 있잖아 뭘 벌써 확정함'},{by:'위시만봄',text:'목격담 하나 가지고 너무 멀리 가는 거 아님?'},{by:'소다',text:'그래서 직접 본 사람은 어디 있음'}];romancePost('별사탕','starwish',`${m.n} 얘기 인용 왜 이렇게 늘어남? 일단 원글부터 확인 좀`,i.id,16,5);notify('x','새 목격담 · 팬덤에서 의견이 갈리고 있어요');save()}
+function romanceNotice(id,source){const r=romanceState(),m=M.find(x=>x.id===id);if(!m||r.incidents.some(x=>x.member===id&&x.day===s.day))return;const i={id:String(uid()),member:id,source,day:s.day,min:s.min,created:s.day*1440+s.min,status:'rumor',attention:s.rel[id]?.stage===4&&s.rel[id].leadKnows?1:2,response:'',next:s.day*1440+s.min+120};r.incidents.unshift(i);const p=romancePost('위시 목격계','wish_sight',`${m.n} ${source} 목격담 올라왔는데 같이 있던 사람 누군지 모르겠음. 사진은 없고 확인도 안 됨.`,i.id,38,11);p.comments=[{by:'귤껍질',text:'스태프일 수도 있잖아 뭘 벌써 확정함'},{by:'위시만봄',text:'목격담 하나 가지고 너무 멀리 가는 거 아님?'},{by:'소다',text:'그래서 직접 본 사람은 어디 있음'}];romancePost('별사탕','starwish',`${m.n} 얘기 인용 왜 이렇게 늘어남? 일단 원글부터 확인 좀`,i.id,16,5);notify('x','새 목격담 · 팬덤에서 의견이 갈리고 있어요');save()}
 function romanceTick(){const r=romanceState(),now=s.day*1440+s.min;for(const i of r.incidents){if(i.status==='closed'||now<i.next)continue;const m=name(i.member);if(i.status==='rumor'){i.status='discussion';i.attention+=i.response==='privacy'?0:i.response==='official'?-1:2;i.next=now+180;const p=romancePost('위시 이야기','wish_talk',`${m} 목격담 인용 타고 원글까지 갔더니 거기서도 누군지 모른대 뭐하냐`,i.id,41,18);p.comments=[{by:'밤하늘',text:'아니 원글에도 모른다 써있는데 뭘 봤다는 거임'},{by:'오늘도위시',text:'봤다는 글을 봤다는 글만 백 개째임'},{by:'파란별',text:'그냥 개인 시간일 수도 있지'}];notify('x','팬덤 반응 · 목격담 관련 인용 증가')}else if(i.status==='discussion'){if(i.attention>=4&&(!i.response||i.response==='monitor')){i.status='press';i.next=now+240;const article={id:String(uid()),incident:i.id,day:s.day,time:time(),title:`${m} 관련 온라인 목격담 확산… 사실관계 미확인`,body:'온라인에서 제기된 목격담이 확산하고 있다. 동행인의 신원 및 관계는 확인되지 않았으며, 해당 내용만으로 열애 여부를 판단할 수 없다.'};r.news.unshift(article);s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'[확인 요청] 온라인 목격담 대응',body:`${m} 관련 미확인 목격담이 확산 중입니다. SMManager에서 상황을 확인하고 대응 방침을 선택해 주세요. 확인되지 않은 개인 정보는 공개하지 않습니다.`,read:false});notify('mail','한서연 팀장 · 온라인 목격담 대응 요청');notify('safari','연예 뉴스 · 목격담 관련 기사')}else{i.status='closed';i.attention=0;romancePost('위시로그','wish_log','그래서 출처가 어디냐고 물으면 또 조용해짐',i.id,22,2)}}else if(i.status==='press'){i.status='closed';i.attention=0;romancePost('팬덤 기록','wish_record','기사까지 눌러봤는데 새로 나온 얘기가 한 줄도 없네',i.id,31,4)}}}
 const romanceContext=characterContext;characterContext=function(target,room,text){const c=romanceContext(target,room,text);
  const speaker=M.find(m=>m.id===target);
+ if(target==='staff'&&['kakao','call','sms','scene'].includes(room))c.sharedWithLead=M.filter(m=>s.rel[m.id].leadKnows&&s.rel[m.id].stage===4).map(m=>m.n);
  if(speaker){const status=memberCondition(speaker);c.currentCondition={기분:status.mood.label,몸상태:status.body};
- if(!['group','bubble','weverse'].includes(room))c.relationshipScores=memberScores(speaker,status)}
- c.publicNews=romanceState().incidents.filter(i=>i.status!=='closed'&&(target==='staff'||room==='group'||i.member===target)).map(i=>({member:name(i.member),status:i.status,source:i.source,confirmed:false,response:i.response||'미정'}));if(room!=='group'&&target!=='staff')c.privateDates=romanceState().dates.filter(d=>d.member===target).slice(-6).map(d=>({day:d.day,place:d.place,choice:d.title,outcome:d.outcome}));return c};
-const romanceRules=characterRules;characterRules=function(target,room){return romanceRules(target,room)+'\n[연애 시뮬레이션] currentCondition이 있으면 지금의 기분과 몸 상태를 반응의 말투와 선택에 반영한다. 사적인 대화에서 relationshipScores의 매력은 상대에게 느끼는 끌림이다. 호기심이 크면 들은 이야기를 되묻고, 친밀감과 편안함이 높으면 자기 이야기를 나눈다. 의심이나 경계심이 크면 조심스럽게 확인하고, 부담감이나 서운함이 크면 거리를 둔다. 애정과 그리움이 높으면 만남에 대한 기대를 드러낼 수 있다. 현재 화제에 맞는 감정만 표현하고 점수 자체를 말하지 않는다. 사적 대화에서는 현재 관계에 맞춰 관심, 일상, 장난, 서운함, 설렘과 상대방의 선택을 자연스럽게 이어간다. 친해지기 전에는 갑작스러운 고백이나 친밀한 행동을 하지 않으며 호감과 신뢰를 구분한다. 연애 단계에서는 실제 연인처럼 일상적 애정과 약속을 이야기하되 동의와 경계를 존중한다. 공개된 목격담이나 기사에 대해서만 반응하며 비공개 대화가 유출되었다고 가정하지 않는다. 소문은 사실로 확정하지 않는다. 상대에게 매번 업무 이야기를 꺼내지 않는다. 모든 사건은 가상의 게임 안에서만 존재한다.'};
+ if(['kakao','call','sms','scene','x','instagram'].includes(room)){
+   const r=s.rel[target],plan=bookedPlan(target);
+   c.relationshipScores=memberScores(speaker,status);
+   c.privateRelationship={기억한취향:r.preferences,다음에물을일:r.followUp,경험:r.routeMemory,기념일:r.anniversary,공개합의:r.privacy,다가오는약속:plan?planLabel(plan):null,제안:r.offer&&r.offer.day*1440+r.offer.min>s.day*1440+s.min?planLabel(r.offer):null,최근약속:s.events.filter(e=>e.plan===target&&e.state!=='booked').slice(-3).map(e=>planLabel(e)+' '+e.state)};
+  }}
+ c.publicNews=romanceState().incidents.filter(i=>i.status!=='closed'&&(target==='staff'||room==='group'||i.member===target)).map(i=>({member:name(i.member),status:i.status,source:i.source,confirmed:false,response:i.response||'미정'}));if(['kakao','call','sms','scene','x','instagram'].includes(room)&&target!=='staff')c.privateDates=romanceState().dates.filter(d=>d.member===target).slice(-6).map(d=>({day:d.day,place:d.place,choice:d.title,outcome:d.outcome}));return c};
+const romanceRules=characterRules;characterRules=function(target,room,allowPlayful){return romanceRules(target,room,allowPlayful)+'\n[연애 시뮬레이션] currentCondition이 있으면 지금의 기분과 몸 상태를 반응의 말투와 선택에 반영한다. 사적인 대화에서 relationshipScores의 매력은 상대에게 느끼는 끌림이다. 호기심이 크면 들은 이야기를 되묻고, 친밀감과 편안함이 높으면 자기 이야기를 나눈다. 의심이나 경계심이 크면 조심스럽게 확인하고, 부담감이나 서운함이 크면 거리를 둔다. 애정과 그리움이 높으면 만남에 대한 기대를 드러낼 수 있다. 현재 화제에 맞는 감정만 표현하고 점수 자체를 말하지 않는다. 음식이나 취향을 물으면 이 멤버가 직접 들은 기억한취향을 참고한다. 날짜가 없는 약속을 임의로 확정하지 않는다. 팀장은 sharedWithLead에 있는 멤버가 직접 알린 사실만 알며 이를 공개하지 않는다. 사적 대화에서는 현재 관계에 맞춰 관심, 일상, 장난, 서운함, 설렘과 상대방의 선택을 자연스럽게 이어간다. 친해지기 전에는 갑작스러운 고백이나 친밀한 행동을 하지 않으며 호감과 신뢰를 구분한다. 연애 단계에서는 실제 연인처럼 일상적 애정과 약속을 이야기하되 동의와 경계를 존중한다. 공개된 목격담이나 기사에 대해서만 반응하며 비공개 대화가 유출되었다고 가정하지 않는다. 소문은 사실로 확정하지 않는다. 상대에게 매번 업무 이야기를 꺼내지 않는다. 모든 사건은 가상의 게임 안에서만 존재한다.'};
 send=function(id,text,channel='kakao'){
  const dm=isDirectMessageApp(channel),message=text.trim();
  if(!message||busy.has(replyBusyKey(id,channel))||(dm&&!canSendDirectMessage(channel,id)))return;
  addChat(id,'me',message,undefined,channel);
- relation(id,text);
+ relation(id,text,0,channel);
  save();
  if(!dm)render();
  reply(id,text,channel);
@@ -2379,10 +2432,233 @@ send=function(id,text,channel='kakao'){
 function romancePeople(){return head('관계')+content(`<div class="romance-intro"><small>PRIVATE · GAME ONLY</small><h2>일과 마음 사이</h2><p>함께 보내는 시간과 서로의 선택에 따라 관계가 달라져요.</p></div>`+panel(M.map(m=>{const r=s.rel[m.id];return row(m.n,s.met?stageNames[r.stage]+' · 신뢰 '+r.trust:'아직 만나지 않음',`data-act="romance-person" data-id="${m.id}"`,av(m.id,'kakao'))}).join(''))+section('개인 약속')+panel(romanceState().dates.slice().reverse().map(d=>row(name(d.member)+' · '+d.title,`DAY ${d.day} · ${d.outcome}`,'')).join('')||empty('아직 함께한 약속이 없습니다.')))}
 const romanceLife=renderLife;renderLife=function(){if(view==='romance')return romancePeople();const h=romanceLife();if(view==='talk'&&selected&&s.rel[selected])return h.replace('<form class="bar" id="sceneForm">',`<div class="romance-inline"><button data-act="romance-person" data-id="${selected}">개인 약속 · 관계</button></div><form class="bar" id="sceneForm">`);if(!view&&s.met)return h.replace('<div class="pad gap">','<div class="pad gap">'+btn('관계 · 개인 약속','data-view="romance"'));return h};
 function romanceDesk(){const active=publicIncidents();return `<div class="romance-desk"><div class="romance-label">MEDIA MONITORING</div><h3>팬덤 및 언론 동향</h3><p>${active.length?'확인이 필요한 이슈 '+active.length+'건':'현재 확인이 필요한 이슈 없음'}</p>${active.map(i=>smRow(name(i.member)+' 관련 목격담',({rumor:'미확인 목격담',discussion:'팬덤 논쟁',press:'기사 보도'})[i.status],`data-act="romance-incident" data-id="${i.id}"`,smTag(i.response?'대응 기록':'확인 필요'))).join('')}${smRow('연예 기사 모아보기','언론 동향','data-act="romance-news"')}</div>`}
-const romanceCompany=renderCompany;renderCompany=function(){const h=romanceCompany();return !view?h.replace('</main>',romanceDesk()+'</main>'):h};
+const romanceCompany=renderCompany;renderCompany=function(){const h=romanceCompany();return !view||view==='tasks'?h.replace('</main>',shiftCard()+(!view?romanceDesk():'')+'</main>'):h};
 const romanceX=renderX;renderX=function(){const h=romanceX();if(view==='search'){const active=publicIncidents();return h.replace('실시간 트렌드</h2>','실시간 트렌드</h2>'+active.map(i=>`<button class="romance-trend" data-act="romance-trend" data-id="${i.id}">#${esc(name(i.member))} · ${i.status==='press'?'기사':'목격담'}</button>`).join(''))}return h};
 const romanceSafari=renderSafari;renderSafari=function(){if(view==='news')return head('연예 뉴스')+content(`<div class="romance-news-head"><small>WISH NEWSROOM</small><h2>연예 소식</h2></div>`+romanceState().news.map(n=>`<button class="romance-article" data-act="romance-article" data-id="${n.id}"><small>DAY ${n.day} · ${esc(n.time)}</small><b>${esc(n.title)}</b><span>기사 보기 ›</span></button>`).join('')+(romanceState().news.length?'':empty('아직 보도된 기사가 없습니다.')));if(view==='article'){const n=romanceState().news.find(n=>n.id===selected);return head('기사')+content(n?`<article class="romance-article-body"><small>DAY ${n.day} · ${esc(n.time)}</small><h1>${esc(n.title)}</h1><p>${esc(cleanGeneratedNotice(n.body))}</p></article>`:'')}return romanceSafari()};
 const romanceFan=fanReaction;fanReaction=function(text){if(s.profile.x?.private)return;const p=s.posts[0];if(!p)return;const m=M.find(m=>text.includes(m.n));if(m&&/목격|데이트|같이\s*(?:봤|있)|열애|사귀/.test(text)){p.comments.push({by:'위시로그',text:'확인된 내용인지 먼저 알려줘'},{by:'초록별',text:'추측으로 실명이나 사생활 퍼뜨리지 말자'});p.likes+=8;p.reposts+=3;if(s.met&&/봤|목격/.test(text))romanceNotice(m.id,'공개 게시물에서 언급된 장소');return}romanceFan(text)};
+// Planned meetings are the same records in the calendar, chats and relationship screen.
+function bookedPlan(id){return s.events.find(e=>e.plan===id&&e.state==='booked')}
+function planLabel(e){return 'DAY '+e.day+' '+time(e.min)+' · '+dateChoices.find(d=>d.id===e.choice).place}
+function spokenPlan(e){
+ const when=e.day===s.day?'오늘':e.day===s.day+1?'내일':e.day===s.day+2?'모레':(cal27Date(e.day).getUTCMonth()+1)+'월 '+cal27Date(e.day).getUTCDate()+'일';
+ const hour=Math.floor(e.min/60),mins=e.min%60,place=dateChoices.find(d=>d.id===e.choice).place;
+ return when+' '+(hour<12?'오전 ':'오후 ')+(hour%12||12)+'시'+(mins===30?' 반':mins?' '+mins+'분':'')+' '+place;
+}
+function finishPlan(e,state){
+ if(e.anniversary&&state!=='변경')s.rel[e.plan].anniversary='일주일 기념 약속 · '+state;
+ e.state=state;e.t=name(e.plan)+' · '+dateChoices.find(d=>d.id===e.choice).place+' 약속 ('+state+')'}
+function planClash(day,min,choice,except){
+ const length=dateChoices.find(d=>d.id===choice).mins;
+ if(s.met&&day>s.day&&[600,840].some(start=>min<start+45&&min+length>start))return true;
+ return s.events.some(e=>e!==except&&e.day===day&&(!e.plan||e.state==='booked')&&(e.plan||e.where!=='개인 비밀 일정')&&
+  min<e.min+(e.duration||dateChoices.find(d=>d.id===e.choice)?.mins||45)&&min+length>e.min);
+}
+function planDay(line,baseline=s.day){
+ if(line.includes('오늘'))return s.day;
+ if(line.includes('모레'))return s.day+2;
+ if(line.includes('내일'))return s.day+1;
+ const week=line.match(/([일월화수목금토])요일/);
+ if(week){let diff=('일월화수목금토'.indexOf(week[1])-cal27Date(s.day).getUTCDay()+7)%7;if(/다음\s*주/.test(line)){const current=(cal27Date(s.day).getUTCDay()+6)%7;diff=7-current+('월화수목금토일'.indexOf(week[1]))}return s.day+diff}
+ return baseline;
+}
+function planMinute(line,baseline){
+ const match=line.match(/(\d{1,2})(?:\s*시(?:\s*(반|\d{1,2}\s*분))?|:(\d{2}))/);
+ if(!match)return /점심/.test(line)?750:/아침/.test(line)?540:/저녁|밤/.test(line)?1140:(baseline??1140);
+ let hour=Number(match[1]),min=match[2]==='반'?30:parseInt(match[2]||match[3]||0);
+ if(hour>0&&hour<12&&(/오후|저녁|밤|촬영.{0,3}끝|연습.{0,3}끝/.test(line)||baseline>=720&&!/오전|아침|새벽/.test(line)))hour+=12;
+ if(/오전/.test(line)&&hour===12)hour=0;
+ return hour<24&&min<60?hour*60+min:-1;
+}
+function bookOffer(id,offer){
+ const d=dateChoices.find(d=>d.id===offer.choice),old=bookedPlan(id);
+ if(!d?.mins||!Number.isInteger(offer.min)||!Number.isInteger(offer.day))return '날짜와 시간을 확인해 주세요.';
+ if(offer.day*1440+offer.min<=s.day*1440+s.min||offer.min<0||offer.min+d.mins>=1440)return '그 시간에는 만나기 어려워요. 다른 시간으로 정해요.';
+ if(planClash(offer.day,offer.min,offer.choice,old))return '그 시간엔 다른 일정이 있어요. 다른 시간은 어때요?';
+ if(old&&old.day===offer.day&&old.min===offer.min&&old.choice===offer.choice){delete s.rel[id].offer;return spokenPlan(old)+'에서 보기로 한 거 기억하고 있어요.'}
+ if(old)finishPlan(old,'변경');
+ s.events.push({plan:id,state:'booked',choice:d.id,...(old?.anniversary?{anniversary:true}:{}),day:offer.day,min:offer.min,t:name(id)+' · '+d.place+' 약속',where:'개인 비밀 일정'});
+ delete s.rel[id].offer;
+ return spokenPlan(offer)+'에서 봐요. 달력에 적어 둘게요.';
+}
+function planDialogue(id,text,channel){
+ const r=s.rel[id];if(!r||!s.met||!privateRoutes[id])return '';
+ const line=text.trim(),now=s.day*1440+s.min,old=bookedPlan(id);
+ if(/자고\s*(?:했|하|말)|면\s*좋겠|친구(?:랑|와)|누구랑|누구와|약속.{0,5}취소.{0,5}(?:아니|안\s*해|하지\s*마)|못\s*가는\s*건\s*아니/.test(line))return '';
+ if(r.offer&&r.offer.day*1440+r.offer.min<=now)delete r.offer;
+ if((old||r.offer)&&/(?:약속.{0,5}취소|못\s*(?:만나|가겠)|다음에\s*(?:보자|봐요|만나)|오늘.{0,7}어려워)/.test(line)){
+  if(r.offer&&old&&!/약속.{0,5}취소/.test(line)){
+   delete r.offer;return '그러면 원래대로 '+spokenPlan(old)+'에서 봐요.';
+  }
+  if(old)finishPlan(old,'취소');delete r.offer;rememberFeeling(r,'lingering');
+  return '알겠어요. 이번 약속은 비워 둘게요. 다음에 시간 맞춰 봐요.';
+ }
+ if(r.offer&&(r.stage<1||needsSpace(currentFeeling(r))))delete r.offer;
+ const waiting=r.offer&&r.offer.channel===channel;
+ const last=previousMemberLine(id,channel);
+ const explicit=/^(?:그\s*(?:약속|시간)\s*(?:좋아|괜찮)|그때\s*(?:봐|보자)|약속\s*(?:좋아|잡자))(?:요)?[.!~ㅎㅋ\s]*$/.test(line);
+ if(waiting&&explicit)return bookOffer(id,r.offer);
+ if(waiting&&(last.includes(time(r.offer.min))||last.includes('19시')&&last.includes('괜찮')||last.includes('괜찮으면 그때 봐'))&&/^(?:응[, ]*|네[, ]*)?(?:응|네|넵|그래|좋아|좋지|그러자|그때\s*봐|좋습니다|좋아요|알겠)(?:요|아요|어요|습니다)?[.!~ㅎㅋ\s]*$/.test(line))return bookOffer(id,r.offer);
+ if(r.offer&&r.offer.channel===channel&&/^(?:오전|오후|저녁|밤)?\s*\d{1,2}(?:시|:\d{2})/.test(line)&&!/(?:못|안\s*돼|말고|싫|아니|몇|언제|날씨|어디|뭐)/.test(line)){
+  return bookOffer(id,{...r.offer,min:planMinute(line,r.offer.min)});
+ }
+ const when=/오늘|내일|모레|요일|\d{1,2}\s*(?:시|:\d{2})/.test(line);
+ if(/(?:뭐|무엇|누가|어디서|몇\s*명).{0,8}(?:먹|만나)|(?:날씨|컨디션|몸|기분|옷).{0,4}어때/.test(line))return '';
+ const invitation=/보자|봐요|볼래|만나(?:자|요|\s*볼|실래|러|줄래|고\s*싶|[.!?~\s]*$)|만날래|먹자|먹을래|같이.{0,7}먹어요|갈래|가자|갈까요|걸을래|산책.{0,4}(?:해요|하자)|(?:카페|밥|식사|저녁|점심|산책|커피).{0,6}어때|미루|바꾸/.test(line);
+ if(!when||!invitation||/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고|만약/.test(line))return '';
+ if(r.stage<1||needsSpace(currentFeeling(r)))return '아직은 둘이 약속 잡기 조금 어려워요.';
+ const choice=/산책|걷|걸을/.test(line)?'walk':/카페|커피/.test(line)?'cafe':/밥|식사|먹|저녁/.test(line)?'quiet':old?.choice||privateRoutes[id].place;
+ const prior=old||r.offer,proposal={choice,day:planDay(line,prior?.day??s.day),min:planMinute(line,prior?.min),channel};
+ if(proposal.min<0||proposal.day*1440+proposal.min<=now||proposal.min+dateChoices.find(d=>d.id===choice).mins>=1440)return '몇 시로 다시 잡을까요?';
+ if(planClash(proposal.day,proposal.min,choice,old))return '그 시간엔 일정이 겹쳐요. 다른 시간으로 잡을까요?';
+ if(/\d{1,2}\s*(?:시|:\d{2})/.test(line))return bookOffer(id,proposal);
+ r.offer=proposal;
+ return spokenPlan(proposal)+' 어때요? 괜찮으면 그때 봐요.';
+}
+function showPlannedMeeting(e){
+ const due=e.day*1440+e.min,now=s.day*1440+s.min,id=s.events.indexOf(e);
+ openSheet(`<h2>${esc(name(e.plan))} · 약속</h2><p>${planLabel(e)}</p><div class="gap">${e.state==='booked'?(now>=due-15&&now<=due+60?btn('만나러 가기',`data-act="join-plan" data-id="${id}"`):'')+btn('카톡으로 시간 조정',`data-chat="${e.plan}"`,'secondary')+btn('약속 취소',`data-act="cancel-plan" data-id="${id}"`,'secondary'):esc(e.state)}</div>`);
+}
+function routeTick(){
+ const now=s.day*1440+s.min;
+ for(const e of s.events.filter(e=>e.plan&&e.state==='booked')){
+  const due=e.day*1440+e.min,r=s.rel[e.plan];
+  if(now>due+60){finishPlan(e,'지나감');rememberFeeling(r,'lingering');addChat(e.plan,e.plan,'오늘은 시간이 엇갈렸네요. 다음에는 미리 알려 줘요.')}
+  else if(now>=due-30&&!e.reminded){e.reminded=true;addChat(e.plan,e.plan,'오늘 '+time(e.min)+' '+dateChoices.find(d=>d.id===e.choice).place+'에서 보기로 했죠? 이따 봐요.')}
+ }
+ if(!s.met||s.min<600||s.min>1260)return;
+ for(const m of M){
+  const r=s.rel[m.id],route=privateRoutes[m.id];
+  if(r.routeMemory&&r.routeDay===s.day-1&&!r.routeRecalled&&!needsSpace(currentFeeling(r))){
+   r.routeRecalled=true;addChat(m.id,m.id,route.later);
+  }
+  if(r.stage>=1&&r.followUp&&!r.followUp.asked&&s.day>=r.followUp.day&&s.day<=r.followUp.day+1&&(s.day>r.followUp.day||s.min>=1020)&&!needsSpace(currentFeeling(r))){
+   r.followUp.asked=true;addChat(m.id,m.id,'전에 '+r.followUp.topic+' 있다고 했잖아요. 잘 끝났어요?');
+  }
+  if(r.stage===4){
+   if(!Number.isFinite(r.coupleDay)){r.coupleDay=s.events.filter(e=>e.t==='연애 시작 · '+m.n).at(-1)?.day??s.day}
+   if(s.day-r.coupleDay>=7&&!r.anniversary){
+    r.anniversary='offered';addChat(m.id,m.id,'우리 만난 지 벌써 일주일이 넘었네요. 이날 둘이 어떻게 기억하면 좋을까요?');
+   }
+  }
+  if(romanceState().dates.some(d=>d.day===s.day&&d.member===m.id)||r.stage<2||r.offer&&r.offer.day*1440+r.offer.min>now||bookedPlan(m.id)||needsSpace(currentFeeling(r))||s.day-(r.lastInviteDay??-5)<4||s.day%6!==M.indexOf(m))continue;
+  if(planClash(s.day+1,1140,route.place))continue;
+  r.offer={choice:route.place,day:s.day+1,min:1140,channel:'kakao'};r.lastInviteDay=s.day;
+  addChat(m.id,m.id,route.invite+' 내일 19시 괜찮아요?',undefined,'kakao',['좋아요','내일은 못 가겠어요']);
+ }
+}
+const shiftBriefs=[
+ {title:'리허설 순서 조정',situation:'본 리허설 전에 동선을 한 번 더 맞출 수 있어요.',work:'남은 시간에 한 번 더 맞추기',rest:'추가 연습을 내일로 옮기고 쉬기',task:'추가 리허설',report:'다음 리허설 때 동선을 확인하기로 했어요.'},
+ {title:'촬영 연장 요청',situation:'현장에서 추가 컷을 요청했어요. 지금 찍으면 퇴근이 늦어져요.',work:'추가 컷까지 촬영하기',rest:'멤버 휴식을 확보하고 기존 컷으로 마감하기',task:'추가 촬영',report:'기존 컷으로 마감해 추가 촬영 시간을 줄였어요.'},
+ {title:'인터뷰 시간 조율',situation:'다음 이동 전에 추가 질문을 받을지 결정해 달라는 연락이 왔어요.',work:'현장에서 추가 인터뷰 진행하기',rest:'서면 답변으로 돌리고 쉬기',task:'추가 인터뷰',report:'질문지를 받아 서면 답변으로 진행하기로 했어요.'}
+];
+function shiftBrief(){return shiftBriefs[(s.day-1)%shiftBriefs.length]}
+function upcomingShiftPlan(){
+ return s.events.filter(e=>e.plan&&e.state==='booked'&&e.day===s.day&&e.min>=s.min&&e.min<s.min+60).sort((a,b)=>a.min-b.min)[0];
+}
+function shiftCard(){
+ if(!s.met)return '';
+ const brief=shiftBrief(),done=s.fieldDecisions?.[s.day];
+ if(!done&&(s.min<480||s.min>=1320))return '';
+ return smCard('현장 결정',smRow(brief.title,done?done.report:brief.situation,'data-act="field-brief"',smTag(done?'결정 완료':'결정하기')));
+}
+function showShiftBrief(){
+ const done=s.fieldDecisions?.[s.day],b=shiftBrief();
+ if(done){openSheet('<h2>'+esc(b.title)+'</h2><p>'+esc(done.report)+'</p>');return}
+ const plan=upcomingShiftPlan(),attrs='data-act="field-choice" data-day="'+s.day+'"';
+ openSheet(`<h2>${b.title}</h2><p>${b.situation}</p><p>추가 업무에 30분이 걸려요.${plan?' '+name(plan.plan)+'와의 '+time(plan.min)+' 약속 시간도 조정해야 해요.':''}</p><div class="gap">${btn(b.work,attrs+' data-choice="work"')}${btn(b.rest,attrs+' data-choice="rest"','secondary')}</div>`);
+}
+function chooseShift(day,choice){
+ if(!s.met||day!==s.day||s.min<480||s.min>=1320||s.fieldDecisions?.[day]||!['work','rest'].includes(choice))return;
+ const brief=shiftBrief(),plan=upcomingShiftPlan(),id=plan?.plan||M[(day-1)%M.length].id;
+ const work=choice==='work',now=day*1440+s.min,report=work?brief.task+'까지 현장에서 마쳤어요.':brief.report;
+ const tired=memberCondition(M.find(m=>m.id===id)).tired;
+ (s.fieldDecisions??={})[day]={member:id,at:now,energy:work?-12:12,report,choice};
+ s.work=Math.max(0,Math.min(100,s.work+(work?3:tired?2:-1)));
+ if(work){
+  s.events.push({day,min:s.min,duration:30,t:brief.task,where:'현장'});
+  if(plan){
+   const d=dateChoices.find(x=>x.id===plan.choice);
+   let newDay=day,min=plan.min+30;
+   while(newDay<=day+7){
+    if(min+d.mins>=1440){newDay++;min=600;continue}
+    if(!planClash(newDay,min,plan.choice,plan))break;
+    min+=15;
+   }
+   if(newDay<=day+7){
+    plan.day=newDay;plan.min=min;plan.reminded=false;
+    addChat(id,id,'일이 조금 길어지네요. 우리 '+spokenPlan(plan)+'에서 봐요.');
+   }else{finishPlan(plan,'다시 조율');addChat(id,id,'오늘은 일정이 밀려서 약속을 다시 잡아야겠어요. 언제가 편해요?')}
+  }
+ }else{
+  s.rel[id].trust=Math.min(100,s.rel[id].trust+2);
+  rememberFeeling(s.rel[id],'relief');
+  addChat(id,id,plan?'쉬고 나서 아까 정한 시간에 봐요. 기다려 줘서 고마워요.':'중간에 숨 돌릴 시간이 생겼어요. 고마워요.');
+ }
+ smRecords().push({id:String(uid()),title:brief.title,status:'완료',body:report,day,time:time()});
+ s.mail.unshift({id:uid(),from:'현장 진행팀',subject:brief.title+' · 결정 확인',body:report,read:false});
+ closeSheet();advance(work?30:15,false,false,work?'work':'rest');save();render();toast(report);
+}
+function canPlayRoute(date){return date&&!date.needsRest&&privateRoutes[date.member]?.place===date.choice&&!s.rel[date.member].routeMemory}
+function relationshipControls(id){
+ const r=s.rel[id],plan=bookedPlan(id),offer=r.offer,now=s.day*1440+s.min;
+ let items='';
+ if(plan)items+=btn('다가오는 약속 · '+planLabel(plan),`data-act="eventdetail" data-id="${s.events.indexOf(plan)}"`,'secondary');
+ if(offer&&offer.day*1440+offer.min>now)items+=btn('제안 수락 · '+planLabel(offer),`data-act="accept-plan" data-id="${id}"`,'secondary');
+ if(r.stage>=1)items+=btn('날짜를 정해 만나기',`data-act="propose-plan" data-id="${id}"`,'secondary');
+ if(r.routeMemory)items+='<p>'+esc(r.routeMemory)+'</p>';
+ if(r.stage===4){
+  items+=btn('우리 사이 공개 범위 · '+(r.privacy==='brief'?'팀장에게만 공유':r.privacy==='private'?'둘만 알기':'상의하기'),`data-act="couple-boundary" data-id="${id}"`,'secondary');
+  if(r.anniversary==='offered')items+=btn('일주일 기념일 정하기',`data-act="anniversary" data-id="${id}"`);
+  else if(r.anniversary)items+='<p>'+esc(r.anniversary)+'</p>';
+ }
+ return items;
+}
+function showPlanForm(id){
+ const choices=dateChoices.filter(d=>d.mins);
+ openSheet(`<h2>${name(id)}에게 약속 제안</h2><div class="gap">${field('날짜',`<input type="date" id="planDate" min="${cal27Key(cal27Date(s.day))}" value="${cal27Key(cal27Date(s.day+1))}">`)}${field('시간','<input type="time" id="planTime" value="19:00">')}${field('장소','<select id="planPlace">'+choices.map(d=>'<option value="'+d.id+'"'+(privateRoutes[id].place===d.id?' selected':'')+'>'+d.place+'</option>').join('')+'</select>')}${btn('제안하기',`data-act="confirm-plan" data-id="${id}"`)}</div>`);
+}
+function commitPlan(id,offer){
+ const before=bookedPlan(id);
+ if(!offer||s.rel[id].stage<1||needsSpace(currentFeeling(s.rel[id])))return toast('지금은 둘이 만날 여유가 없어요.');
+ const answer=bookOffer(id,offer);
+ if(!bookedPlan(id)||bookedPlan(id)===before){save();return toast(answer)}
+ addChat(id,id,answer);save();closeSheet();render();toast('캘린더에 약속을 추가했어요.');
+}
+function coupleAction(id,act,choice){
+ const r=s.rel[id];if(!r||r.stage!==4)return;
+ const attrs='data-act="'+act+'" data-id="'+id+'"';
+ if(act==='couple-boundary'){
+  if(!choice){openSheet('<h2>우리 사이를 누구에게 알릴까요?</h2><div class="gap">'+btn('둘만 알고 조용한 장소에서 만나기',attrs+' data-choice="private"')+btn('팀장에게만 미리 이야기하기',attrs+' data-choice="brief"','secondary')+'</div>');return}
+  if(!['private','brief'].includes(choice)||choice===r.privacy)return closeSheet();
+  if(r.privacy==='brief'||r.leadKnows)r.leadKnows=true;
+  r.privacy=choice;if(choice==='brief')r.leadKnows=true;
+  addChat(id,id,choice==='brief'?'팀장님한테만 먼저 얘기해 둘게요. 다른 사람들한텐 우리끼리 있을 때 같이 정해요.':'우리끼리 조용히 만나고 싶어요. 다음엔 한적한 데서 봐요.');
+ }else{
+  if(r.anniversary!=='offered')return;
+  if(!choice){openSheet('<h2>우리의 첫 일주일</h2><div class="gap">'+btn('둘이 편지 나누기',attrs+' data-choice="letter"')+btn('기념 약속 잡기',attrs+' data-choice="date"','secondary')+'</div>');return}
+  if(choice==='date'){
+   const offer={day:s.day+1,min:1140,choice:privateRoutes[id].place,channel:'kakao'};
+   let plan=bookedPlan(id);
+   if(!plan){const ans=bookOffer(id,offer);plan=bookedPlan(id);if(!plan)return toast(ans)}
+   plan.anniversary=true;r.anniversary='일주일 기념 약속';addChat(id,id,spokenPlan(plan)+'에서 봐요. 이날은 우리 기념일로 해요.');
+  }else if(choice==='letter'){
+   r.anniversary='첫 일주일에 나눈 편지';addChat(id,id,r.routeMemory?privateRoutes[id].confess+' 이렇게 편지로 남겨 두고 싶었어요.':'벌써 일주일이네요. 바쁜 날에도 짬 내서 같이 있어 줘서 고마워요.');
+  }else return;
+  r.interest=bondScore(r.interest+2);r.memory.push(r.anniversary);rememberFeeling(r,'warmth');
+ }
+ save();closeSheet();render();
+}
+function accrueFatigue(minutes,activity){
+ const rate=activity==='work'?3:['travel','social'].includes(activity)?2:['rest','sleep'].includes(activity)?0:1;
+ let carry=s.fatigueCarry||0,minute=s.min;
+ while(minutes>0){
+  const chunk=Math.min(minutes,1440-minute),effort=carry+chunk*rate;
+  s.fatigue=Math.min(100,s.fatigue+Math.floor(effort/120));carry=s.fatigue===100?0:effort%120;
+  minutes-=chunk;minute+=chunk;
+  if(minute===1440){minute=0;s.fatigue=Math.max(0,s.fatigue-25);if(!s.fatigue)carry=0}
+ }
+ s.fatigueCarry=carry;
+}
 const dateMoments={
  cafe:{place:'카페',stay:'조금 더 앉아 있을까요?',leave:'오늘은 이쯤에서 일어날까요?',open:'빈 잔을 옆으로 밀어 놓고도 한참 이야기를 이어가요.',tired:'빈 컵을 만지작거리다 작게 하품해요.'},
  walk:{place:'산책길',stay:'저기까지만 더 걸을래요?',leave:'여기서 돌아갈까요?',open:'갈림길에서 조금 더 긴 쪽을 힐끗 바라봐요.',tired:'돌아가는 길목에서 걸음이 조금씩 느려져요.'},
@@ -2395,15 +2671,22 @@ function canShareTastes(date){
 function openDateMoment(date){
  const moment=dateMoments[date?.choice];
  if(!moment||date.decision||date.day!==s.day)return;
+ const route=canPlayRoute(date)?privateRoutes[date.member]:null;
  const action='data-act="resolve-date-moment" data-id="'+date.member+'" data-day="'+date.day+'"';
- openSheet(`<h2>${moment.place}에서</h2><p>${name(date.member)} · ${date.needsRest?moment.tired:moment.open}</p><div class="gap">${btn(moment.stay,action+' data-choice="stay"')}${btn(moment.leave,action+' data-choice="leave"','secondary')}${canShareTastes(date)?btn('서로의 취향 하나씩 맞혀 보기',action+' data-choice="tastes"','secondary'):''}</div>`);
+ openSheet(`<h2>${moment.place}에서</h2><p>${name(date.member)} · ${date.needsRest?moment.tired:moment.open}</p>${route?'<p>'+esc(route.scene)+'</p>':''}<div class="gap">${route?btn(route.choice,action+' data-choice="route"'):''}${btn(moment.stay,action+' data-choice="stay"')}${btn(moment.leave,action+' data-choice="leave"','secondary')}${canShareTastes(date)?btn('서로의 취향 하나씩 맞혀 보기',action+' data-choice="tastes"','secondary'):''}</div>`);
 }
 function resolveDateMoment(date,decision){
- if(!dateMoments[date?.choice]||date.decision||date.day!==s.day||!['stay','leave','tastes'].includes(decision))return;
+ if(!dateMoments[date?.choice]||date.decision||date.day!==s.day||!['stay','leave','tastes','route'].includes(decision))return;
  const r=s.rel[date.member],stay=decision==='stay';
  if(decision==='tastes'&&!canShareTastes(date))return;
+ if(decision==='route'&&!canPlayRoute(date))return;
  date.decision=decision;
- if(decision==='tastes'){
+ if(decision==='route'){
+  r.routeMemory=privateRoutes[date.member].memory;r.routeDay=s.day;
+  date.outcome=r.routeMemory;r.trust=Math.min(100,r.trust+2);r.interest=bondScore(r.interest+4);
+  if(r.stage===2&&r.interest>=32&&s.day>=5)r.stage=3;
+  shiftBond(r,{charm:3,curiosity:3});rememberFeeling(r,'date');
+ }else if(decision==='tastes'){
   date.outcome=bondTraits(r).charm>=25?'내 취향까지 기억하고 있었냐며 웃고는 다음엔 자기가 장소를 골라 보겠다고 했어요.':'서로 좋아하는 걸 하나씩 이야기하다가 뜻밖에 취향이 겹쳤어요.';
   r.interest=Math.min(100,r.interest+3);
   shiftBond(r,{charm:4,curiosity:2,suspicion:-2});rememberFeeling(r,'date');
@@ -2427,12 +2710,48 @@ function resolveDateMoment(date,decision){
  save();render();
  openSheet(`<h2>${name(date.member)}</h2><p>${date.outcome}</p>${btn('확인','data-close')}`);
 }
+function attendDate(id,choice,plan){
+ const r=s.rel[id],member=M.find(m=>m.id===id);
+ if(!s.met||!choice?.mins||!r||r.stage<(plan?1:2))return;
+ if(romanceState().dates.some(d=>d.day===s.day&&d.member===id))return toast('오늘은 이미 함께 시간을 보냈어요.');
+ const day=s.day,min=s.min;
+ if(min+choice.mins>=1440||planClash(day,min,choice.id,plan))return toast('다른 일정과 겹쳐요. 시간을 조정해 주세요.');
+ const hesitation=memberDateHesitation(member,choice);
+ if(hesitation)return toast(hesitation);
+ if((!plan&&r.trust<14)||s.fatigue>85)return toast('오늘은 만날 여유가 없어요.');
+ const date={member:id,day,min,title:choice.title,place:choice.place,choice:choice.id,needsRest:memberCondition(member).tired,outcome:'함께 보낸 시간'};
+ closeSheet();romanceState().dates.push(date);s.loc=choice.place;
+ shiftBond(r,{curiosity:2,charm:1});r.trust=Math.min(100,r.trust+3);r.interest=bondScore(r.interest+4);
+ rememberFeeling(r,'date');
+ r.memory.push('DAY '+day+' '+choice.place+'에서 '+playerName()+'와 사적인 시간을 보냈다.');
+ if(plan)finishPlan(plan,'만남 완료');
+ else s.events.push({day,min,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});
+ const risk=Math.max(0,choice.risk-(r.stage===4&&r.privacy==='private'&&choice.id!=='cafe'?1:0));
+ if((day+Math.floor(min/30)+M.indexOf(member))%4<risk)romanceNotice(id,choice.place+' 인근');
+ advance(choice.mins,false,false,'social');go('life','talk',id);openDateMoment(date);
+}
 const romanceAction=action;action=async function(b){const a=b.dataset.act,id=b.dataset.id;if(a==='date-moment'||a==='resolve-date-moment'){
  const date=romanceState().dates.find(d=>d.member===id&&d.day===Number(b.dataset.day)&&d.day===s.day);
  if(a==='date-moment')openDateMoment(date);else resolveDateMoment(date,b.dataset.choice);
  return;
 }
-if(a==='romance-person'){if(!s.met)return toast('먼저 첫 만남을 진행해 주세요.');const r=s.rel[id];if(!r)return;openSheet(`<h2>${esc(name(id))} · ${stageNames[r.stage]}</h2><p>신뢰 ${r.trust} · 호감 ${r.interest}</p><div class="gap">${btn('카카오톡','data-chat="'+id+'"')}${btn('전화하기','data-act="call" data-id="'+id+'"','secondary')}${r.stage>=2?dateChoices.map(d=>btn(d.title+' · '+d.desc,`data-act="romance-invite" data-id="${id}" data-choice="${d.id}"`,'secondary')).join(''): '<p class="small">아직 사적인 약속을 제안하기엔 이른 관계예요.</p>'}${r.stage===3?btn('마음을 확인하기',`data-act="romance-confess" data-id="${id}"`):''}</div>`);return}if(a==='romance-confess'){const r=s.rel[id];if(!readyToConfess(r))return toast('지금은 마음을 확인할 여유가 없어요. 조금 더 시간을 두세요.');const other=M.find(m=>m.id!==id&&s.rel[m.id]?.stage===4);if(other){toast('이미 연애 중인 관계를 먼저 정리해야 해요.');return}openSheet(`<h2>${esc(name(id))}와 마음 확인</h2><p>게임 속 관계에서 서로의 마음을 확인할 수 있는 단계예요. 연애를 시작하면 업무와 사적인 관계를 구분해야 해요.</p>${btn('서로 동의하고 연애 시작',`data-act="dating" data-id="${id}"`)}${btn('아직은 기다리기','data-close','secondary')}`);return}if(a==='dating'){const r=s.rel[id];if(!readyToConfess(r)||M.some(m=>m.id!==id&&s.rel[m.id]?.stage===4))return toast('아직 연애를 시작할 수 없는 관계예요.');return romanceAction(b)}if(a==='romance-invite'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2)return;closeSheet();if(d.id==='call'){callStart(id);return}const day=s.day;if(s.min>=1260||s.min+d.mins>=1440){toast('오늘은 너무 늦었어요. 내일 다시 제안해 보세요.');return}if(s.events.some(e=>e.day===day&&e.min>=s.min&&e.min<=s.min+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||'')))){toast('예정된 업무 일정과 겹쳐요. 다른 시간에 제안해 보세요.');return}if(romanceState().dates.some(x=>x.day===day&&x.member===id)){toast('오늘은 이미 함께 시간을 보냈어요.');return}openSheet(`<h2>${esc(d.title)}</h2><p>${esc(name(id))}에게 개인적인 만남을 제안한다. ${esc(d.desc)}</p><p class="small">${d.risk===2?'공개 장소에서는 다른 사람이 볼 가능성이 있어요.':'조용한 자리라도 목격 가능성은 있어요.'}</p>${btn('약속 제안하기',`data-act="romance-date" data-id="${id}" data-choice="${d.id}"`)}${btn('취소','data-close','secondary')}`);return}if(a==='romance-date'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2||romanceState().dates.some(x=>x.day===s.day&&x.member===id))return;const day=s.day,now=s.min;if(s.events.some(e=>e.day===day&&e.min>=now&&e.min<=now+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||''))))return toast('업무 일정과 겹쳐 약속할 수 없어요.');closeSheet();const hesitation=memberDateHesitation(M.find(m=>m.id===id),d);if(hesitation){toast(hesitation);return}if(r.trust<14||s.fatigue>85){toast('오늘은 서로 시간이 맞지 않았어요.');return}const date={member:id,day,min:now,title:d.title,place:d.place,choice:d.id,needsRest:memberCondition(M.find(m=>m.id===id)).tired,outcome:'함께 보낸 시간'};shiftBond(r,{curiosity:2,charm:1});romanceState().dates.push(date);s.loc=d.place;r.trust=Math.min(100,r.trust+3);r.interest=Math.min(100,r.interest+4);rememberFeeling(r,'date');r.memory.push(`DAY ${day} ${d.place}에서 ${playerName()}와 사적인 시간을 보냈다. 서로 만남에 동의했다.`);s.events.push({day,min:now,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});if(d.risk&&((day+Math.floor(now/30)+M.findIndex(m=>m.id===id))%4<d.risk))romanceNotice(id,d.place+' 인근');advance(d.mins,false);save();go('life','talk',id);openDateMoment(date);return}if(a==='romance-news'){go('safari','news');return}if(a==='romance-article'){go('safari','article',id);return}if(a==='romance-trend'){const i=romanceState().incidents.find(x=>x.id===id);const p=s.posts.find(x=>x.incident===id);if(p)go('x','thread',String(p.id));else if(i)toast('오래된 게시물이 정리되었어요.');return}if(a==='romance-incident'){const i=romanceState().incidents.find(x=>x.id===id);if(!i)return;openSheet(`<h2>${esc(name(i.member))} 관련 온라인 동향</h2><p>현재 확인된 것은 목격담이 있다는 사실뿐이에요. 개인 관계나 상대의 신원은 공개되지 않았어요.</p><p>기존 대응: ${esc(i.response||'미정')}</p><div class="gap">${btn('사생활 추측 자제 요청',`data-act="romance-response" data-id="${id}" data-response="privacy"`)}${btn('확인되지 않은 내용이라는 입장 전달',`data-act="romance-response" data-id="${id}" data-response="official"`,'secondary')}${btn('추가 상황 관찰',`data-act="romance-response" data-id="${id}" data-response="monitor"`,'secondary')}</div>`);return}if(a==='romance-response'){const i=romanceState().incidents.find(x=>x.id===id);if(!i||i.status==='closed')return;const choice=b.dataset.response;if(!['privacy','official','monitor'].includes(choice))return;if(i.response){toast('이미 대응 방침을 등록했어요.');return}i.response=choice;if(choice==='privacy'&&s.rel[i.member])shiftBond(s.rel[i.member],{suspicion:-4});i.attention=Math.max(0,i.attention-(choice==='official'?2:choice==='privacy'?1:0));smRecords().push({id:String(uid()),title:'온라인 동향 대응',status:'등록',body:choice==='privacy'?'사생활 추측 자제 요청':choice==='official'?'확인되지 않은 내용 안내':'추가 상황 관찰',day:s.day,time:time()});if(choice!=='monitor')romancePost('매니지먼트 공지','wish_notice',choice==='privacy'?'확인되지 않은 사생활 추측은 자제해 주시기 바랍니다.':'온라인에서 확산 중인 내용은 확인되지 않았습니다.',i.id,21,6);save();closeSheet();render();return}return romanceAction(b)};
+if(a==='eventdetail'&&s.events[Number(id)]?.plan){showPlannedMeeting(s.events[Number(id)]);return}
+if(a==='cancel-plan'||a==='join-plan'){
+ const e=s.events[Number(id)];if(!e?.plan||e.state!=='booked')return;
+ if(a==='cancel-plan'){finishPlan(e,'취소');rememberFeeling(s.rel[e.plan],'lingering');addChat(e.plan,e.plan,'약속 취소 확인했어요. 다음에 시간 맞춰 봐요.');save();closeSheet();render();return}
+ const gap=(s.day-e.day)*1440+s.min-e.min;if(gap>=-15&&gap<=60)attendDate(e.plan,dateChoices.find(d=>d.id===e.choice),e);return;
+}
+if(a==='field-brief'){if(s.met&&(s.fieldDecisions?.[s.day]||s.min>=480&&s.min<1320))showShiftBrief();return}
+if(a==='field-choice'){chooseShift(Number(b.dataset.day),b.dataset.choice);return}
+if(a==='couple-boundary'||a==='anniversary'){coupleAction(id,a,b.dataset.choice);return}
+if(a==='accept-plan'){if(s.rel[id]?.offer)commitPlan(id,s.rel[id].offer);return}
+if(a==='propose-plan'){if(s.rel[id]?.stage>=1)showPlanForm(id);return}
+if(a==='confirm-plan'){
+ const date=new Date(value('planDate')+'T00:00:00Z'),clock=value('planTime'),choice=value('planPlace');
+ if(!Number.isFinite(date.getTime())||!/^\d\d:\d\d$/.test(clock)||!dateChoices.some(d=>d.mins&&d.id===choice))return toast('날짜와 시간을 확인해 주세요.');
+ const [h,m]=clock.split(':').map(Number);commitPlan(id,{day:cal27ToDay(date),min:h*60+m,choice,channel:'kakao'});return;
+}
+if(a==='romance-person'){if(!s.met)return toast('먼저 첫 만남을 진행해 주세요.');const r=s.rel[id];if(!r)return;openSheet(`<h2>${esc(name(id))} · ${stageNames[r.stage]}</h2><p>신뢰 ${r.trust} · 호감 ${r.interest}</p><div class="gap">${relationshipControls(id)}${btn('카카오톡','data-chat="'+id+'"')}${btn('전화하기','data-act="call" data-id="'+id+'"','secondary')}${r.stage>=2?dateChoices.map(d=>btn(d.title+' · '+d.desc,`data-act="romance-invite" data-id="${id}" data-choice="${d.id}"`,'secondary')).join(''): '<p class="small">아직 사적인 약속을 제안하기엔 이른 관계예요.</p>'}${r.stage===3?btn('마음을 확인하기',`data-act="romance-confess" data-id="${id}"`):''}</div>`);return}if(a==='romance-confess'){const r=s.rel[id];if(!readyToConfess(r))return toast('지금은 마음을 확인할 여유가 없어요. 조금 더 시간을 두세요.');const other=M.find(m=>m.id!==id&&s.rel[m.id]?.stage===4);if(other){toast('이미 연애 중인 관계를 먼저 정리해야 해요.');return}openSheet(`<h2>${esc(name(id))}와 마음 확인</h2><p>${r.routeMemory?esc(privateRoutes[id].confess):'둘이 만난 뒤 서로에게 어떤 마음이 들었는지 이야기해요.'} 연애를 시작하면 업무와 사적인 관계를 구분해야 해요.</p>${btn('서로 동의하고 연애 시작',`data-act="dating" data-id="${id}"`)}${btn('아직은 기다리기','data-close','secondary')}`);return}if(a==='dating'){const r=s.rel[id];if(!readyToConfess(r)||M.some(m=>m.id!==id&&s.rel[m.id]?.stage===4))return toast('아직 연애를 시작할 수 없는 관계예요.');return romanceAction(b)}if(a==='romance-invite'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2)return;closeSheet();if(d.id==='call'){callStart(id);return}const day=s.day;if(s.min>=1260||s.min+d.mins>=1440){toast('오늘은 너무 늦었어요. 내일 다시 제안해 보세요.');return}if(planClash(day,s.min,d.id)){toast('예정된 업무 일정과 겹쳐요. 다른 시간에 제안해 보세요.');return}if(romanceState().dates.some(x=>x.day===day&&x.member===id)){toast('오늘은 이미 함께 시간을 보냈어요.');return}openSheet(`<h2>${esc(d.title)}</h2><p>${esc(name(id))}에게 개인적인 만남을 제안한다. ${esc(d.desc)}</p><p class="small">${d.risk===2?'공개 장소에서는 다른 사람이 볼 가능성이 있어요.':'조용한 자리라도 목격 가능성은 있어요.'}</p>${btn('약속 제안하기',`data-act="romance-date" data-id="${id}" data-choice="${d.id}"`)}${btn('취소','data-close','secondary')}`);return}if(a==='romance-date'){attendDate(id,dateChoices.find(x=>x.id===b.dataset.choice));return}if(a==='romance-news'){go('safari','news');return}if(a==='romance-article'){go('safari','article',id);return}if(a==='romance-trend'){const i=romanceState().incidents.find(x=>x.id===id);const p=s.posts.find(x=>x.incident===id);if(p)go('x','thread',String(p.id));else if(i)toast('오래된 게시물이 정리되었어요.');return}if(a==='romance-incident'){const i=romanceState().incidents.find(x=>x.id===id);if(!i)return;openSheet(`<h2>${esc(name(i.member))} 관련 온라인 동향</h2><p>현재 확인된 것은 목격담이 있다는 사실뿐이에요. 개인 관계나 상대의 신원은 공개되지 않았어요.</p><p>기존 대응: ${esc(i.response||'미정')}</p><div class="gap">${btn('사생활 추측 자제 요청',`data-act="romance-response" data-id="${id}" data-response="privacy"`)}${btn('확인되지 않은 내용이라는 입장 전달',`data-act="romance-response" data-id="${id}" data-response="official"`,'secondary')}${btn('추가 상황 관찰',`data-act="romance-response" data-id="${id}" data-response="monitor"`,'secondary')}</div>`);return}if(a==='romance-response'){const i=romanceState().incidents.find(x=>x.id===id);if(!i||i.status==='closed')return;const choice=b.dataset.response;if(!['privacy','official','monitor'].includes(choice))return;if(i.response){toast('이미 대응 방침을 등록했어요.');return}i.response=choice;if(choice==='privacy'&&s.rel[i.member])shiftBond(s.rel[i.member],{suspicion:-4});i.attention=Math.max(0,i.attention-(choice==='official'?2:choice==='privacy'?1:0));smRecords().push({id:String(uid()),title:'온라인 동향 대응',status:'등록',body:choice==='privacy'?'사생활 추측 자제 요청':choice==='official'?'확인되지 않은 내용 안내':'추가 상황 관찰',day:s.day,time:time()});if(choice!=='monitor')romancePost('매니지먼트 공지','wish_notice',choice==='privacy'?'확인되지 않은 사생활 추측은 자제해 주시기 바랍니다.':'온라인에서 확산 중인 내용은 확인되지 않았습니다.',i.id,21,6);save();closeSheet();render();return}return romanceAction(b)};
 
 
 /* Additional app icons: exact image paths from kkkik/iOS26. Existing apps unchanged. */
@@ -2604,7 +2923,7 @@ const srcTail=()=>`<span class="src-msg-tail"><svg viewBox="0 0 1 1" preserveAsp
 function srcMessages(){if(view==='thread'){const id=selected,arr=srcSmsThread(id),contact=srcSmsContact(id);return `<div class="source-messages"><div class="src-msg-thread-head"><button class="src-round" data-back aria-label="목록">${uiSystemIcon('chevronleft')}</button><div class="src-msg-person">${srcSmsAvatar(id)}<b>${esc(srcSmsName(id))} ›</b></div>${contact?`<button class="src-round" data-act="call" data-id="${esc(id)}" aria-label="전화">${uiSystemIcon('phone')}</button>`:'<span style="width:44px"></span>'}</div><div class="src-msg-bubbles" id="srcSmsScroll">${arr.length?arr.map((x,i)=>`${i===0||x.day!==arr[i-1].day?`<div class="src-msg-date">${x.day?'DAY '+esc(x.day)+' · ':''}${esc(x.t||'')}</div>`:''}${x===smsFirstUnread?unreadDivider('sms'):''}<div class="src-msg-bubble ${x.out?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${esc(x.text||'')}${srcTail()}</div>`).join(''):empty('대화를 시작하세요.')}${srcSmsBusy.has(id)?'<div class="src-msg-date">답장 대기 중…</div>':''}${srcSmsError.has(id)||(!srcSmsBusy.has(id)&&arr.at(-1)?.out&&arr.at(-1)?.pending)?`<div class="src-msg-notice">${esc(srcSmsError.get(id)||'아직 답장이 없습니다.')} ${arr.at(-1)?.out&&arr.at(-1)?.pending?`<button style="color:#0879ff" data-act="src-sms-retry" data-id="${esc(id)}">답장 재시도</button>`:''} ${!aiReady()?'<button style="color:#0879ff" data-act="connect-ai">AI 연결</button>':''}</div>`:''}</div>${contact?`<form id="srcSmsForm" class="src-msg-compose"><button type="button" class="src-round" data-act="src-sms-contact" aria-label="연락처">${uiSystemIcon('plus')}</button><div class="src-msg-input"><input id="srcSmsInput" placeholder="iMessage" value="${esc(srcSmsDraft.get(id)||'')}" autocomplete="off" maxlength="1200" ${srcSmsBusy.has(id)?'disabled':''}><button type="submit" aria-label="전송" ${srcSmsBusy.has(id)?'disabled':''}>↑</button></div></form>`:'<div class="src-msg-notice">발신 전용 알림 · 답장할 수 없음</div>'}</div>`}
 const grouped=new Map();for(const x of srcSmsRows()){const k=srcSmsKey(x);if(!grouped.has(k))grouped.set(k,x)}return `<div class="source-messages"><div class="src-msg-top"><h1>메시지</h1><button class="src-round" data-act="src-sms-contact" aria-label="새 메시지">${uiSystemIcon('edit')}</button></div><input class="src-msg-search" id="srcSmsSearch" placeholder="검색" aria-label="문자 검색"><div class="src-msg-list">${[...grouped].map(([id,x])=>`<button class="src-msg-row" data-sub="thread" data-id="${esc(id)}" data-find="${esc(srcSmsName(id)+' '+x.text)}">${srcSmsAvatar(id)}<div class="src-msg-info"><div style="display:flex;justify-content:space-between;gap:4px"><b>${esc(srcSmsName(id))}</b><small style="color:#888">${esc(x.t||'')} ›</small></div><p>${esc(x.text)}</p></div></button>`).join('')||empty('문자 메시지가 없습니다.')}</div></div>`}
 const srcOriginalPromptHistory=promptHistory;promptHistory=function(target,room,text=''){const h=srcOriginalPromptHistory(target,room,text);if(room==='sms'){let arr=srcSmsThread(target);if(arr.at(-1)?.out&&arr.at(-1)?.text===text)arr=arr.slice(0,-1);h.sms=arr.slice(-24).map(x=>({speakerId:x.out?'me':target,speaker:x.out?playerName():name(target),day:x.day,time:x.t,text:String(x.text).slice(0,1200)}));}return h};
-async function srcSendSms(id,text,retry=false){if(!srcSmsContact(id)||!text||srcSmsBusy.has(id))return;try{needAI()}catch(e){if(!retry)srcSmsDraft.set(id,text);srcSmsError.set(id,'AI 미연결 · 설정에서 연결해 주세요.');render();return}srcSmsError.delete(id);let pending;if(retry){pending=srcSmsThread(id).at(-1);if(!pending?.out||!pending.pending)return}else{srcSmsDraft.delete(id);pending={from:'me',contact:id,out:true,text,t:time(),day:s.day,pending:true};srcSmsRows().unshift(pending);relation(id,text)}const state=s;srcSmsBusy.add(id);if(!retry){smsFirstUnread=null;pendingScroll=true}save();render();try{const out=await characterGem(id,text,'sms');if(state!==s)return;delete pending.pending;addIncomingSms(id,out,{contact:id,notification:name(id)+' · '+out});save()}catch(e){if(state===s){srcSmsError.set(id,aiFailureMessage(e));save()}}finally{srcSmsBusy.delete(id);if(state===s&&(app==='home'||(app==='messages'&&(selected===id||(!view&&!$('srcSmsSearch')?.value)))))renderWhenScrollSettles()}}
+async function srcSendSms(id,text,retry=false){if(!srcSmsContact(id)||!text||srcSmsBusy.has(id))return;if(retry&&!srcSmsThread(id).at(-1)?.pending)return;const scripted=planDialogue(id,text,'sms');if(!scripted)try{needAI()}catch(e){if(!retry)srcSmsDraft.set(id,text);srcSmsError.set(id,'AI 미연결 · 설정에서 연결해 주세요.');render();return}srcSmsError.delete(id);let pending;if(retry){pending=srcSmsThread(id).at(-1);if(!pending?.out||!pending.pending)return}else{srcSmsDraft.delete(id);pending={from:'me',contact:id,out:true,text,t:time(),day:s.day,pending:true};srcSmsRows().unshift(pending);relation(id,text,0,'sms')}const state=s;srcSmsBusy.add(id);if(!retry){smsFirstUnread=null;pendingScroll=true}save();render();try{const out=scripted||await characterGem(id,text,'sms');if(state!==s)return;delete pending.pending;addIncomingSms(id,out,{contact:id,notification:name(id)+' · '+out});save()}catch(e){if(state===s){srcSmsError.set(id,aiFailureMessage(e));save()}}finally{srcSmsBusy.delete(id);if(state===s&&(app==='home'||(app==='messages'&&(selected===id||(!view&&!$('srcSmsSearch')?.value)))))renderWhenScrollSettles()}}
 let srcCamera={zoom:1,exposure:0,flip:false,flash:false,controls:false};
 const srcCameraScenes={has:k=>!!s.cameraScenes?.[k],get:k=>s.cameraScenes?.[k],set(k,v){(s.cameraScenes??={})[k]=v;}};
 function srcCameraView(){const last=s.photos.at(-1)?.src||'';return `<div class="src-camera"><span class="src-camera-note">카메라</span><div class="src-camera-top"><button data-act="src-camera-flash" aria-label="플래시" style="color:${srcCamera.flash?'#ffd60a':'white'}">${uiSystemIcon('flashlight')}</button><button data-act="src-camera-controls" aria-label="카메라 조절">${uiSystemIcon('more')}</button></div><div class="src-camera-view">${srcCameraScenes.has(s.loc)?`<img id="srcCamImage" src="${esc(srcCameraScenes.get(s.loc))}" alt="현재 게임 장소의 지정된 장면" style="transform:scale(${Math.max(1,srcCamera.zoom)}) scaleX(${srcCamera.flip?-1:1});filter:brightness(${Math.pow(2,srcCamera.exposure)})">`:`<div class="src-camera-empty"><span>현재 위치 · ${esc(s.loc)}</span><small>등록된 장면 이미지 없음</small><button data-act="src-camera-scene">장면 이미지 선택</button></div>`}</div><div class="src-camera-zooms">${[.5,1,2,5].map(z=>`<button class="${z===srcCamera.zoom?'sel':''}" data-act="src-camera-zoom" data-id="${z}">${z===.5?'.5':z}${z===srcCamera.zoom?'×':''}</button>`).join('')}</div>${srcCamera.controls?`<div class="src-camera-controls"><span>노출</span><input id="srcCamExposure" aria-label="노출" type="range" min="-1.5" max="1.5" step="0.1" value="${srcCamera.exposure}"><span id="srcCamExposureValue">${srcCamera.exposure.toFixed(1)}</span><button data-act="src-camera-scene" aria-label="장면 이미지 변경" style="color:white;padding:7px 0">${uiSystemIcon('photo')}</button></div>`:''}<button class="src-camera-shutter" data-act="src-camera-capture" aria-label="사진 촬영"><i></i></button><button class="src-camera-well" data-go="photos" aria-label="사진 보관함">${last?`<img src="${esc(last)}" alt="">`:uiSystemIcon('photo')}</button><div class="src-camera-modes"><button data-act="src-camera-video">비디오</button><span class="sel">사진</span></div><button class="src-camera-flip" data-act="src-camera-flip" aria-label="미리보기 반전">${sourceAppAssets.flip}</button></div>`}
@@ -4271,7 +4590,7 @@ const clockAdvanceOptions=[
 function clock27Icon(k){return uiSystemIcon(k)||sourceReviewArt[k]||''}
 renderClock=function(){let alarm=clock27Tab==='alarm';let rows=s.alarms.map((a,i)=>`<div class="clock27-alarm ${a.on?'':'off'}"><button class="clock27-alarmtext" data-act="clock27-edit" data-id="${i}"><strong>${esc(a.t)}</strong><small>알람</small></button><button class="clock27-switchhit row" style="width:auto;background:transparent;border:0;padding:8px 0" data-act="togglealarm" data-id="${i}" role="switch" aria-checked="${!!a.on}"><span class="kit-switch ${a.on?'on':''}"><i></i></span></button></div>`).join('');return `<div class="clock27"><div class="clock27-head"><button class="clock27-round" data-back aria-label="뒤로">${clock27Icon('chevronleft')}</button><h2 class="clock27-nav-title">${alarm?'알람':'시계'}</h2>${alarm?`<button class="clock27-round" data-act="addalarm" aria-label="알람 추가">${clock27Icon('plus')}</button>`:'<span style="width:44px"></span>'}</div><div class="clock27-scroll"><h2 class="clock27-title">${alarm?'알람':'시계'}</h2>${alarm?rows||'<div class="clock27-empty">알람 없음</div>':`<div class="clock27-time">${time()}</div><div class="clock27-advance" role="group" aria-label="시간 이동">${clockAdvanceOptions.map(([minutes,label])=>`<button type="button" data-act="advance" data-id="${minutes}">${label}</button>`).join('')}<button type="button" data-act="sleep">다음 날</button></div>`}</div><div class="clock27-tabs"><button data-act="clock27-tab" data-id="clock" class="${!alarm?'active':''}">${clock27Icon('clock')}시계</button><button data-act="clock27-tab" data-id="alarm" class="${alarm?'active':''}">${clock27Icon('bell')}알람</button></div></div>`};
 // No extra simulated alarm capabilities are presented as working without implementation.
-const calClockAction=action;action=async function(b){let a=b.dataset.act,id=b.dataset.id;if(a==='cal27-select'){cal27Selected=Number(id);render();return}if(a==='cal27-month'){cal27Sync();let d=new Date(Date.UTC(cal27Shown[0],cal27Shown[1]+Number(id),1));cal27Shown=[d.getUTCFullYear(),d.getUTCMonth()];cal27List=false;cal27Query=null;render();return}if(a==='cal27-today'){cal27Selected=s.day;cal27Shown=null;cal27List=false;cal27Query=null;render();return}if(a==='cal27-list'){cal27List=!cal27List;cal27Query=null;render();return}if(a==='cal27-search'){cal27Query=cal27Query===null?'':null;render();if(cal27Query!==null)$('cal27Search')?.focus();return}if(a==='addevent'&&app==='calendar'){cal27Sync();let day=Math.max(1,cal27Selected);inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('날짜',`<input id="cal27EventDate" type="date" min="${cal27Key(cal27Date(1))}" value="${cal27Key(cal27Date(day))}"><input id="eventDay" type="hidden" value="${day}">`)+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');let date=$('cal27EventDate'),hidden=$('eventDay');$('overlay').querySelector('.kit-day-control')?.remove();date.addEventListener('change',()=>{let d=new Date(date.value+'T00:00:00Z');hidden.value=Number.isFinite(d.getTime())?String(cal27ToDay(d)):''});return}if(a==='eventdetail'&&app==='calendar'){let e=s.events[Number(id)];if(e){let d=cal27Date(e.day);openSheet(`<h2>${esc(e.t)}</h2><p>${d.getUTCFullYear()}년 ${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 · ${time(e.min)} · ${esc(e.where||'')}</p>${btn('삭제',`data-act="delevent" data-id="${id}"`,'danger')}`)}return}if(a==='clock27-tab'){clock27Tab=id;render();return}if(a==='addalarm'&&app==='clock'||a==='clock27-edit'){let idx=a==='clock27-edit'?Number(id):-1,al=s.alarms[idx];inputSheet(al?'알람 편집':'알람 추가',`<input id="alarmTime" type="time" value="${esc(al?.t||'09:00')}">${al?btn('알람 삭제',`data-act="clock27-delete" data-id="${idx}"`,'danger'):''}`,'clock27-save',`data-id="${idx}"`);$('overlay').querySelector('.sheet')?.classList.add('clock27-alarm-sheet');return}if(a==='clock27-save'){let t=value('alarmTime');if(!/^\d{2}:\d{2}$/.test(t))return;if(Number(id)<0)s.alarms.push({t,on:true});else if(s.alarms[Number(id)])s.alarms[Number(id)].t=t;save();closeSheet();render();return}if(a==='clock27-delete'){s.alarms.splice(Number(id),1);save();closeSheet();render();return}return calClockAction(b)};
+const calClockAction=action;action=async function(b){let a=b.dataset.act,id=b.dataset.id;if(a==='cal27-select'){cal27Selected=Number(id);render();return}if(a==='cal27-month'){cal27Sync();let d=new Date(Date.UTC(cal27Shown[0],cal27Shown[1]+Number(id),1));cal27Shown=[d.getUTCFullYear(),d.getUTCMonth()];cal27List=false;cal27Query=null;render();return}if(a==='cal27-today'){cal27Selected=s.day;cal27Shown=null;cal27List=false;cal27Query=null;render();return}if(a==='cal27-list'){cal27List=!cal27List;cal27Query=null;render();return}if(a==='cal27-search'){cal27Query=cal27Query===null?'':null;render();if(cal27Query!==null)$('cal27Search')?.focus();return}if(a==='addevent'&&app==='calendar'){cal27Sync();let day=Math.max(1,cal27Selected);inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('날짜',`<input id="cal27EventDate" type="date" min="${cal27Key(cal27Date(1))}" value="${cal27Key(cal27Date(day))}"><input id="eventDay" type="hidden" value="${day}">`)+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');let date=$('cal27EventDate'),hidden=$('eventDay');$('overlay').querySelector('.kit-day-control')?.remove();date.addEventListener('change',()=>{let d=new Date(date.value+'T00:00:00Z');hidden.value=Number.isFinite(d.getTime())?String(cal27ToDay(d)):''});return}if(a==='eventdetail'&&app==='calendar'&&!s.events[Number(id)]?.plan){let e=s.events[Number(id)];if(e){let d=cal27Date(e.day);openSheet(`<h2>${esc(e.t)}</h2><p>${d.getUTCFullYear()}년 ${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 · ${time(e.min)} · ${esc(e.where||'')}</p>${btn('삭제',`data-act="delevent" data-id="${id}"`,'danger')}`)}return}if(a==='clock27-tab'){clock27Tab=id;render();return}if(a==='addalarm'&&app==='clock'||a==='clock27-edit'){let idx=a==='clock27-edit'?Number(id):-1,al=s.alarms[idx];inputSheet(al?'알람 편집':'알람 추가',`<input id="alarmTime" type="time" value="${esc(al?.t||'09:00')}">${al?btn('알람 삭제',`data-act="clock27-delete" data-id="${idx}"`,'danger'):''}`,'clock27-save',`data-id="${idx}"`);$('overlay').querySelector('.sheet')?.classList.add('clock27-alarm-sheet');return}if(a==='clock27-save'){let t=value('alarmTime');if(!/^\d{2}:\d{2}$/.test(t))return;if(Number(id)<0)s.alarms.push({t,on:true});else if(s.alarms[Number(id)])s.alarms[Number(id)].t=t;save();closeSheet();render();return}if(a==='clock27-delete'){s.alarms.splice(Number(id),1);save();closeSheet();render();return}return calClockAction(b)};
 const calClockRender=render;render=function(){calClockRender();if(app==='calendar'){let i=$('cal27Search');if(i)i.addEventListener('input',()=>{cal27Query=i.value;let cursor=i.selectionStart;render();let n=$('cal27Search');if(n){n.focus();try{n.setSelectionRange(cursor,cursor)}catch{}}})}};
 
 const msgOriginalGlyphs={"back": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"128 -1590 978 1736\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M128 722Q128 741 135.0 757.5Q142 774 156 788L949 1564Q976 1590 1014 1590Q1040 1590 1060.5 1578.0Q1081 1566 1093.5 1545.5Q1106 1525 1106 1499Q1106 1462 1079 1434L351 722L1079 10Q1106 -18 1106 -55Q1106 -81 1093.5 -101.5Q1081 -122 1060.5 -134.0Q1040 -146 1014 -146Q976 -146 949 -119L156 656Q142 670 135.0 686.5Q128 703 128 722Z\"/></svg>", "video": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"303 -1544 2474 1644\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M693 -100Q510 -100 406.5 1.5Q303 103 303 286V1159Q303 1341 410.5 1442.5Q518 1544 693 1544H1738Q1921 1544 2024.5 1442.5Q2128 1341 2128 1159V286Q2128 103 2024.5 1.5Q1921 -100 1738 -100ZM721 51H1710Q1833 51 1900.0 115.0Q1967 179 1967 309V1135Q1967 1265 1900.0 1329.5Q1833 1394 1710 1394H721Q598 1394 531.0 1329.5Q464 1265 464 1135V309Q464 179 531.0 115.0Q598 51 721 51ZM2105 1002 2506 1341Q2536 1366 2568.0 1381.5Q2600 1397 2631 1397Q2697 1397 2737.0 1353.0Q2777 1309 2777 1239V205Q2777 135 2737.0 91.0Q2697 47 2631 47Q2600 47 2568.0 62.5Q2536 78 2506 103L2105 443V632L2581 239Q2588 235 2593.5 231.5Q2599 228 2605 228Q2622 228 2622 251V1193Q2622 1217 2605 1217Q2599 1217 2593.5 1213.5Q2588 1210 2581 1205L2105 812Z\"/></svg>", "plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"255 -1547 1650 1650\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M255 722Q255 759 281.5 785.5Q308 812 344 812H991V1458Q991 1494 1017.0 1520.5Q1043 1547 1080 1547Q1117 1547 1143.5 1520.5Q1170 1494 1170 1458V812H1816Q1852 812 1878.5 785.5Q1905 759 1905 722Q1905 685 1878.5 659.0Q1852 633 1816 633H1170V-14Q1170 -50 1143.5 -76.5Q1117 -103 1080 -103Q1043 -103 1017.0 -76.5Q991 -50 991 -14V633H344Q308 633 281.5 659.0Q255 685 255 722Z\"/></svg>", "filter": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"255 -1318 2023 1191\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M751 127Q717 127 694.0 150.0Q671 173 671 207Q671 241 694.0 264.5Q717 288 751 288H1787Q1821 288 1844.5 264.5Q1868 241 1868 207Q1868 173 1844.5 150.0Q1821 127 1787 127ZM546 642Q512 642 488.5 665.0Q465 688 465 722Q465 756 488.5 779.5Q512 803 546 803H1993Q2026 803 2049.5 779.5Q2073 756 2073 722Q2073 688 2049.5 665.0Q2026 642 1993 642ZM335 1157Q302 1157 278.5 1180.0Q255 1203 255 1237Q255 1271 278.5 1294.5Q302 1318 335 1318H2198Q2232 1318 2255.0 1294.5Q2278 1271 2278 1237Q2278 1203 2255.0 1180.0Q2232 1157 2198 1157Z\"/></svg>", "new": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"358 -1778.16 1978.5094339622642 1975.16\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M672 -197Q516 -197 437.0 -119.5Q358 -42 358 113V1265Q358 1420 437.0 1497.5Q516 1575 672 1575H1805L1644 1414H675Q600 1414 559.5 1374.0Q519 1334 519 1256V121Q519 43 559.5 3.5Q600 -36 675 -36H1844Q1896 -36 1932.5 3.5Q1969 43 1969 121V1081L2130 1242V113Q2130 -42 2055.5 -119.5Q1981 -197 1846 -197ZM1036 451Q1022 445 1010.5 457.5Q999 470 1005 483L1095 671L2028 1604L2165 1469L1231 536ZM2239 1542 2102 1680 2175 1752Q2200 1776 2232.5 1778.0Q2265 1780 2288 1757L2311 1733Q2337 1708 2336.5 1675.5Q2336 1643 2311 1616Z\"/></svg>", "mic": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"304 -1863 1431 2140\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M304 806V1009Q304 1040 326.0 1062.0Q348 1084 379 1084Q411 1084 433.0 1062.0Q455 1040 455 1009V812Q455 642 525.0 514.0Q595 386 722.0 315.5Q849 245 1020 245Q1191 245 1317.5 315.5Q1444 386 1514.0 514.0Q1584 642 1584 812V1009Q1584 1040 1606.0 1062.0Q1628 1084 1660 1084Q1691 1084 1713.0 1062.0Q1735 1040 1735 1009V806Q1735 610 1654.5 458.0Q1574 306 1430.0 214.5Q1286 123 1095 107V-126H1466Q1498 -126 1520.0 -148.0Q1542 -170 1542 -202Q1542 -233 1520.0 -255.0Q1498 -277 1466 -277H573Q541 -277 519.0 -255.0Q497 -233 497 -202Q497 -170 519.0 -148.0Q541 -126 573 -126H944V107Q753 123 609.0 214.5Q465 306 384.5 458.0Q304 610 304 806ZM656 842V1471Q656 1586 702.0 1674.5Q748 1763 830.0 1813.0Q912 1863 1020 1863Q1127 1863 1209.0 1813.0Q1291 1763 1337.0 1674.5Q1383 1586 1383 1471V842Q1383 727 1337.0 638.5Q1291 550 1209.0 500.0Q1127 450 1020 450Q912 450 830.0 500.0Q748 550 702.0 638.5Q656 727 656 842ZM807 842Q807 731 865.5 665.0Q924 599 1020 599Q1116 599 1174.0 665.0Q1232 731 1232 842V1471Q1232 1582 1174.0 1648.0Q1116 1714 1020 1714Q924 1714 865.5 1648.0Q807 1582 807 1471Z\"/></svg>", "search": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"230 -1708 1954 1973\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M230 910Q230 1075 292.0 1219.5Q354 1364 464.0 1474.0Q574 1584 718.5 1646.0Q863 1708 1028 1708Q1193 1708 1337.5 1646.0Q1482 1584 1592.0 1474.0Q1702 1364 1764.0 1219.5Q1826 1075 1826 910Q1826 773 1782.5 650.0Q1739 527 1662 427L2151 -65Q2167 -81 2175.5 -102.0Q2184 -123 2184 -147Q2184 -180 2169.5 -207.0Q2155 -234 2129.0 -249.5Q2103 -265 2069 -265Q2045 -265 2023.5 -256.5Q2002 -248 1984 -231L1492 262Q1394 192 1276.0 152.0Q1158 112 1028 112Q863 112 718.5 174.0Q574 236 464.0 346.0Q354 456 292.0 600.5Q230 745 230 910ZM401 910Q401 780 449.5 666.5Q498 553 584.5 467.0Q671 381 784.5 332.0Q898 283 1028 283Q1158 283 1271.5 332.0Q1385 381 1471.0 467.0Q1557 553 1606.0 666.5Q1655 780 1655 910Q1655 1040 1606.0 1153.5Q1557 1267 1471.0 1353.5Q1385 1440 1271.5 1488.5Q1158 1537 1028 1537Q898 1537 784.5 1488.5Q671 1440 584.5 1353.5Q498 1267 449.5 1153.5Q401 1040 401 910Z\"/></svg>", "chevron": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"255 -1616 497 1783\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M444 -103Q433 -132 409.0 -149.5Q385 -167 358 -167Q314 -167 284.5 -138.0Q255 -109 255 -65Q255 -42 264.5 -16.0Q274 10 281 30L582 796V654L281 1420Q274 1439 264.5 1466.0Q255 1493 255 1515Q255 1559 284.5 1587.5Q314 1616 358 1616Q385 1616 409.0 1599.0Q433 1582 444 1553L712 871Q725 837 738.5 797.5Q752 758 752 725Q752 692 738.5 653.0Q725 614 712 579Z\"/></svg>", "send": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"255 -1661.5079365079364 2340 1880.0161332292478\" fill=\"currentColor\" aria-hidden=\"true\"><path transform=\"scale(1 -1)\" d=\"M788 1631Q816 1662 855.0 1661.5Q894 1661 922 1631L1426 1116Q1454 1087 1454 1050Q1454 1010 1429.5 985.5Q1405 961 1366 961Q1329 961 1304 987L1095 1202L935 1388L944 1157V-128Q944 -167 919.0 -192.5Q894 -218 855 -218Q815 -218 790.0 -192.5Q765 -167 765 -128V1157L775 1388L614 1202L406 987Q380 961 343 961Q304 961 279.5 985.5Q255 1010 255 1050Q255 1087 283 1116ZM2063 -189Q2034 -219 1995.5 -218.5Q1957 -218 1929 -189L1425 328Q1396 356 1396 394Q1396 434 1421.0 458.0Q1446 482 1485 482Q1521 482 1547 457L1755 242L1916 55L1906 286V1571Q1906 1610 1931.5 1635.5Q1957 1661 1996 1661Q2035 1661 2060.0 1635.5Q2085 1610 2085 1571V286L2076 55L2237 242L2445 457Q2470 482 2507 482Q2546 482 2570.5 458.0Q2595 434 2595 394Q2595 356 2567 328Z\"/></svg>"};
