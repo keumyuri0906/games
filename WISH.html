@@ -626,6 +626,12 @@ body,button,input,textarea,select{font-family:inherit}
 </style>
 <script defer src="./vendor/html2canvas-pro/html2canvas-pro.min.js"></script>
 <style>
+.bond-group{padding:12px var(--kit-inset);color:#202127}
+.bond-group h2{font-size:15px;margin:0 0 6px}
+.bond-group dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));column-gap:16px}
+.bond-group dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:8px 0;border-top:1px solid #edeef0;font-size:14px}
+.bond-group dt{word-break:keep-all}.bond-group dd{margin:0;white-space:nowrap;font-weight:650;font-variant-numeric:tabular-nums}
+.bond-group dd small{font-weight:400;color:#64656d;font-size:11px}
 .member-status-list .avatar{width:38px;height:38px;flex:none}
 #phone .member-status-list .settings-kit-row{min-height:54px}
 .member-heart,.member-condition>div{padding:14px var(--kit-inset);color:#202127}
@@ -1215,15 +1221,60 @@ function memberCondition(member){
  const bodyScore=Math.round(Math.max(0,Math.min(100,energy)));
  const remaining=feeling?1-(clock-s.rel[member.id].feeling.at)/(mood.hours*60):0;
  const moodScore=Math.round(Math.max(0,Math.min(100,50+(bodyScore-60)*0.3+(mood.offset||0)*remaining)));
- return {body,bodyReason,bodyScore,tired,drained,feeling,mood,moodScore};
+ return {body,bodyReason,bodyScore,tired,drained,feeling,mood,moodScore,remaining};
+}
+const bondScore=value=>Math.round(Math.max(0,Math.min(100,value)));
+function bondTraits(r){
+ const interest=r.interest||0,trust=r.trust||0;
+ return {
+  charm:r.traits?.charm??bondScore(interest*.65),
+  curiosity:r.traits?.curiosity??bondScore(interest*.35+(s.met?10:0)),
+  suspicion:r.traits?.suspicion??bondScore(-trust*2)
+ };
+}
+function shiftBond(r,changes){
+ const traits=bondTraits(r);
+ for(const [key,delta] of Object.entries(changes))traits[key]=bondScore(traits[key]+delta);
+ r.traits=traits;
+}
+function memberScores(member,status=memberCondition(member)){
+ const r=s.rel[member.id]||{},interest=bondScore(r.interest||0),trust=r.trust||0;
+ const {charm,curiosity,suspicion}=bondTraits(r);
+ const dates=(s.romance?.dates||[]).filter(d=>d.member===member.id);
+ const last=dates.at(-1);
+ const moment=(...kinds)=>kinds.includes(status.feeling)?status.remaining:0;
+ const stage=r.stage||0,shared=Math.min(20,dates.length*4);
+ const pressure=bondScore(80*moment('pressure')+25*moment('awkward'));
+ const hurt=bondScore(75*moment('hurt','breakup')+20*moment('mending'));
+ const closeness=bondScore(Math.max(0,trust)*.55+stage*7+shared);
+ const affection=bondScore(interest*.5+stage*6+shared+10*moment('warmth')-hurt*.25);
+ const contact=Math.max(r.last||0,last?last.day*1440+(last.min||0):0);
+ const daysApart=contact?Math.max(0,(s.day*1440+s.min-contact)/1440):0;
+ let satisfaction=50;
+ if(last?.decision==='tastes')satisfaction=85;
+ if(last?.decision==='stay')satisfaction=last.needsRest?30:80;
+ if(last?.decision==='leave')satisfaction=last.needsRest?80:58;
+ return {
+  호감도:interest,애정:affection,매력:charm,호기심:curiosity,
+  설렘:bondScore(interest*.25+charm*.2+42*moment('date')+15*moment('warmth')-pressure*.4),
+  그리움:bondScore(affection*Math.min(1,daysApart/4)+30*moment('lingering')),
+  신뢰:trust,친밀감:closeness,
+  편안함:bondScore(closeness*.85+22*moment('relief')-pressure*.5-hurt*.3),
+  '데이트 만족도':dates.length?bondScore(satisfaction+8*moment('date','relief')-10*moment('awkward')):0,
+  의심:suspicion,경계심:bondScore((s.met?18:0)-trust*.45+suspicion*.6+30*moment('mending','breakup')),
+  부담감:pressure,서운함:hurt,어색함:bondScore(68*moment('awkward')+32*moment('mending')),
+  아쉬움:bondScore(78*moment('lingering')+35*moment('breakup')),기분:status.moodScore,'몸 상태':status.bodyScore
+ };
 }
 function needsSpace(feeling){return feeling==='pressure'||feeling==='hurt'||feeling==='breakup'}
 function readyToConfess(r){
- return r?.stage===3&&r.interest>=35&&r.trust>=8&&!needsSpace(currentFeeling(r))&&currentFeeling(r)!=='mending';
+ return r?.stage===3&&r.interest>=35&&r.trust>=8&&bondTraits(r).suspicion<55&&!needsSpace(currentFeeling(r))&&currentFeeling(r)!=='mending';
 }
 function memberDateHesitation(member,choice){
  const status=memberCondition(member);
  if(needsSpace(status.feeling))return member.n+'는 지금 혼자 마음을 가라앉힐 시간이 필요해요.';
+ const scores=memberScores(member,status);
+ if(choice.id==='cafe'&&scores.의심>=55)return member.n+'는 지금은 사람이 많은 곳에서 만나기 조심스럽다고 해요.';
  if(status.drained&&choice.id==='walk')return member.n+'는 오늘 걸을 기운이 부족해서 산책을 미루고 싶어 해요.';
  return '';
 }
@@ -1237,10 +1288,22 @@ function relation(id,text,delta){
  const apology=/미안|사과할게/.test(text);
  const harsh=/꺼져|꼴도\s*보기\s*싫|너(?:가|랑|는|를)?\s*싫어|짜증\s*나게|그만\s*연락/.test(text)||text.trim()==='싫어';
  const positive=space||apology||/고마|수고|고생|괜찮|잘 부탁|챙겨|좋아|같이|걱정/.test(text);
- const negative=breakup||push||harsh;
+ const admittedLie=/(?:내가|제가|아까|사실).{0,12}거짓말(?:을?\s*했|이었|이었어)/u.test(text);
+ const negative=breakup||push||harsh||admittedLie;
  const repairing=upset&&positive;
- const feeling=breakup?'breakup':push?'pressure':harsh?'hurt':repairing?'mending':space?'relief':positive?'warmth':'';
+ const feeling=breakup?'breakup':push?'pressure':(harsh||admittedLie)?'hurt':repairing?'mending':space?'relief':positive?'warmth':'';
  if(feeling&&!(repairing&&(prior==='mending'||prior==='breakup')))rememberFeeling(r,feeling);
+ // Count personal disclosures and questions once per repeated line. Respecting space
+ // and taking responsibility can repair suspicion even after a temporary feeling expires.
+ const line=text.trim();
+ const repeated=r.lastBondLine===line;
+ if(negative||!repeated){
+  if(negative)shiftBond(r,{charm:-3,curiosity:-2,suspicion:admittedLie?16:push?9:6});
+  else if(apology||space)shiftBond(r,{suspicion:-5,charm:space?2:0});
+  else if(/취미|요즘.{0,12}(빠져|배우)|내가.{0,12}좋아하는|추천해|취향/.test(line))shiftBond(r,{curiosity:5,charm:1});
+  else if(positive)shiftBond(r,{charm:2,suspicion:-1});
+  r.lastBondLine=line;
+ }
  const gain=negative?-3:repairing?1:positive?3:upset?0:1;
  r.trust=Math.max(-30,Math.min(100,r.trust+gain+(delta||0)));
  if(negative)r.interest=Math.max(0,r.interest-2);
@@ -2230,9 +2293,10 @@ function romanceNotice(id,source){const r=romanceState(),m=M.find(x=>x.id===id);
 function romanceTick(){const r=romanceState(),now=s.day*1440+s.min;for(const i of r.incidents){if(i.status==='closed'||now<i.next)continue;const m=name(i.member);if(i.status==='rumor'){i.status='discussion';i.attention+=i.response==='privacy'?0:i.response==='official'?-1:2;i.next=now+180;const p=romancePost('위시 이야기','wish_talk',`${m} 목격담 인용 타고 원글까지 갔더니 거기서도 누군지 모른대 뭐하냐`,i.id,41,18);p.comments=[{by:'밤하늘',text:'아니 원글에도 모른다 써있는데 뭘 봤다는 거임'},{by:'오늘도위시',text:'봤다는 글을 봤다는 글만 백 개째임'},{by:'파란별',text:'그냥 개인 시간일 수도 있지'}];notify('x','팬덤 반응 · 목격담 관련 인용 증가')}else if(i.status==='discussion'){if(i.attention>=4&&(!i.response||i.response==='monitor')){i.status='press';i.next=now+240;const article={id:String(uid()),incident:i.id,day:s.day,time:time(),title:`${m} 관련 온라인 목격담 확산… 사실관계 미확인`,body:'온라인에서 제기된 목격담이 확산하고 있다. 동행인의 신원 및 관계는 확인되지 않았으며, 해당 내용만으로 열애 여부를 판단할 수 없다.'};r.news.unshift(article);s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'[확인 요청] 온라인 목격담 대응',body:`${m} 관련 미확인 목격담이 확산 중입니다. SMManager에서 상황을 확인하고 대응 방침을 선택해 주세요. 확인되지 않은 개인 정보는 공개하지 않습니다.`,read:false});notify('mail','한서연 팀장 · 온라인 목격담 대응 요청');notify('safari','연예 뉴스 · 목격담 관련 기사')}else{i.status='closed';i.attention=0;romancePost('위시로그','wish_log','그래서 출처가 어디냐고 물으면 또 조용해짐',i.id,22,2)}}else if(i.status==='press'){i.status='closed';i.attention=0;romancePost('팬덤 기록','wish_record','기사까지 눌러봤는데 새로 나온 얘기가 한 줄도 없네',i.id,31,4)}}}
 const romanceContext=characterContext;characterContext=function(target,room,text){const c=romanceContext(target,room,text);
  const speaker=M.find(m=>m.id===target);
- if(speaker){const status=memberCondition(speaker);c.currentCondition={기분:status.mood.label,몸상태:status.body}}
+ if(speaker){const status=memberCondition(speaker);c.currentCondition={기분:status.mood.label,몸상태:status.body};
+ if(!['group','bubble','weverse'].includes(room))c.relationshipScores=memberScores(speaker,status)}
  c.publicNews=romanceState().incidents.filter(i=>i.status!=='closed'&&(target==='staff'||room==='group'||i.member===target)).map(i=>({member:name(i.member),status:i.status,source:i.source,confirmed:false,response:i.response||'미정'}));if(room!=='group'&&target!=='staff')c.privateDates=romanceState().dates.filter(d=>d.member===target).slice(-6).map(d=>({day:d.day,place:d.place,choice:d.title,outcome:d.outcome}));return c};
-const romanceRules=characterRules;characterRules=function(target,room){return romanceRules(target,room)+'\n[연애 시뮬레이션] currentCondition이 있으면 지금의 기분과 몸 상태를 반응의 말투와 선택에 반영한다. 수치를 읽어 주거나 질문과 상관없는 감정 설명을 반복하지 않는다. 사적 대화에서는 현재 관계에 맞춰 관심, 일상, 장난, 서운함, 설렘과 상대방의 선택을 자연스럽게 이어간다. 친해지기 전에는 갑작스러운 고백이나 친밀한 행동을 하지 않으며 호감과 신뢰를 구분한다. 연애 단계에서는 실제 연인처럼 일상적 애정과 약속을 이야기하되 동의와 경계를 존중한다. 공개된 목격담이나 기사에 대해서만 반응하며 비공개 대화가 유출되었다고 가정하지 않는다. 소문은 사실로 확정하지 않는다. 상대에게 매번 업무 이야기를 꺼내지 않는다. 모든 사건은 가상의 게임 안에서만 존재한다.'};
+const romanceRules=characterRules;characterRules=function(target,room){return romanceRules(target,room)+'\n[연애 시뮬레이션] currentCondition이 있으면 지금의 기분과 몸 상태를 반응의 말투와 선택에 반영한다. 사적인 대화에서 relationshipScores의 매력은 상대에게 느끼는 끌림이다. 호기심이 크면 들은 이야기를 되묻고, 친밀감과 편안함이 높으면 자기 이야기를 나눈다. 의심이나 경계심이 크면 조심스럽게 확인하고, 부담감이나 서운함이 크면 거리를 둔다. 애정과 그리움이 높으면 만남에 대한 기대를 드러낼 수 있다. 현재 화제에 맞는 감정만 표현하고 점수 자체를 말하지 않는다. 사적 대화에서는 현재 관계에 맞춰 관심, 일상, 장난, 서운함, 설렘과 상대방의 선택을 자연스럽게 이어간다. 친해지기 전에는 갑작스러운 고백이나 친밀한 행동을 하지 않으며 호감과 신뢰를 구분한다. 연애 단계에서는 실제 연인처럼 일상적 애정과 약속을 이야기하되 동의와 경계를 존중한다. 공개된 목격담이나 기사에 대해서만 반응하며 비공개 대화가 유출되었다고 가정하지 않는다. 소문은 사실로 확정하지 않는다. 상대에게 매번 업무 이야기를 꺼내지 않는다. 모든 사건은 가상의 게임 안에서만 존재한다.'};
 send=function(id,text,channel='kakao'){
  const dm=isDirectMessageApp(channel),message=text.trim();
  if(!message||busy.has(replyBusyKey(id,channel))||(dm&&!canSendDirectMessage(channel,id)))return;
@@ -2255,23 +2319,35 @@ const dateMoments={
  walk:{place:'산책길',stay:'저기까지만 더 걸을래요?',leave:'여기서 돌아갈까요?',open:'갈림길에서 조금 더 긴 쪽을 힐끗 바라봐요.',tired:'돌아가는 길목에서 걸음이 조금씩 느려져요.'},
  quiet:{place:'식당',stay:'후식도 같이 먹을래요?',leave:'슬슬 나갈까요?',open:'식사를 마친 뒤 후식 메뉴를 다시 펼쳐 봐요.',tired:'수저를 내려놓고 의자에 가만히 기대요.'}
 };
+function canShareTastes(date){
+ const r=s.rel[date.member],traits=bondTraits(r);
+ return !date.needsRest&&traits.curiosity>=25&&traits.suspicion<55&&!needsSpace(currentFeeling(r));
+}
 function openDateMoment(date){
  const moment=dateMoments[date?.choice];
  if(!moment||date.decision||date.day!==s.day)return;
  const action='data-act="resolve-date-moment" data-id="'+date.member+'" data-day="'+date.day+'"';
- openSheet(`<h2>${moment.place}에서</h2><p>${name(date.member)} · ${date.needsRest?moment.tired:moment.open}</p><div class="gap">${btn(moment.stay,action+' data-choice="stay"')}${btn(moment.leave,action+' data-choice="leave"','secondary')}</div>`);
+ openSheet(`<h2>${moment.place}에서</h2><p>${name(date.member)} · ${date.needsRest?moment.tired:moment.open}</p><div class="gap">${btn(moment.stay,action+' data-choice="stay"')}${btn(moment.leave,action+' data-choice="leave"','secondary')}${canShareTastes(date)?btn('서로의 취향 하나씩 맞혀 보기',action+' data-choice="tastes"','secondary'):''}</div>`);
 }
 function resolveDateMoment(date,decision){
- if(!dateMoments[date?.choice]||date.decision||date.day!==s.day||!['stay','leave'].includes(decision))return;
+ if(!dateMoments[date?.choice]||date.decision||date.day!==s.day||!['stay','leave','tastes'].includes(decision))return;
  const r=s.rel[date.member],stay=decision==='stay';
+ if(decision==='tastes'&&!canShareTastes(date))return;
  date.decision=decision;
- if(stay&&date.needsRest){
+ if(decision==='tastes'){
+  date.outcome=bondTraits(r).charm>=25?'내 취향까지 기억하고 있었냐며 웃고는 다음엔 자기가 장소를 골라 보겠다고 했어요.':'서로 좋아하는 걸 하나씩 이야기하다가 뜻밖에 취향이 겹쳤어요.';
+  r.interest=Math.min(100,r.interest+3);
+  shiftBond(r,{charm:4,curiosity:2,suspicion:-2});rememberFeeling(r,'date');
+ }else if(stay&&date.needsRest){
+  shiftBond(r,{charm:-2,suspicion:2});
   date.outcome='오늘은 여기까지 하고 싶다며 먼저 인사를 건넸어요.';
   r.interest=Math.max(0,r.interest-1);rememberFeeling(r,'awkward');
  }else if(stay){
+  shiftBond(r,{charm:3,curiosity:2});
   date.outcome='조금 더 같이 있자는 말에 웃으며 고개를 끄덕였어요.';
   r.interest=Math.min(100,r.interest+2);rememberFeeling(r,'date');
  }else if(date.needsRest){
+  shiftBond(r,{charm:2,suspicion:-4});
   date.outcome='먼저 돌아가자고 해줘서 고맙다며 편하게 웃었어요.';
   r.trust=Math.min(100,r.trust+2);rememberFeeling(r,'relief');
  }else{
@@ -2287,7 +2363,7 @@ const romanceAction=action;action=async function(b){const a=b.dataset.act,id=b.d
  if(a==='date-moment')openDateMoment(date);else resolveDateMoment(date,b.dataset.choice);
  return;
 }
-if(a==='romance-person'){if(!s.met)return toast('먼저 첫 만남을 진행해 주세요.');const r=s.rel[id];if(!r)return;openSheet(`<h2>${esc(name(id))} · ${stageNames[r.stage]}</h2><p>신뢰 ${r.trust} · 호감 ${r.interest}</p><div class="gap">${btn('카카오톡','data-chat="'+id+'"')}${btn('전화하기','data-act="call" data-id="'+id+'"','secondary')}${r.stage>=2?dateChoices.map(d=>btn(d.title+' · '+d.desc,`data-act="romance-invite" data-id="${id}" data-choice="${d.id}"`,'secondary')).join(''): '<p class="small">아직 사적인 약속을 제안하기엔 이른 관계예요.</p>'}${r.stage===3?btn('마음을 확인하기',`data-act="romance-confess" data-id="${id}"`):''}</div>`);return}if(a==='romance-confess'){const r=s.rel[id];if(!readyToConfess(r))return toast('지금은 마음을 확인할 여유가 없어요. 조금 더 시간을 두세요.');const other=M.find(m=>m.id!==id&&s.rel[m.id]?.stage===4);if(other){toast('이미 연애 중인 관계를 먼저 정리해야 해요.');return}openSheet(`<h2>${esc(name(id))}와 마음 확인</h2><p>게임 속 관계에서 서로의 마음을 확인할 수 있는 단계예요. 연애를 시작하면 업무와 사적인 관계를 구분해야 해요.</p>${btn('서로 동의하고 연애 시작',`data-act="dating" data-id="${id}"`)}${btn('아직은 기다리기','data-close','secondary')}`);return}if(a==='dating'){const r=s.rel[id];if(!readyToConfess(r)||M.some(m=>m.id!==id&&s.rel[m.id]?.stage===4))return toast('아직 연애를 시작할 수 없는 관계예요.');return romanceAction(b)}if(a==='romance-invite'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2)return;closeSheet();if(d.id==='call'){callStart(id);return}const day=s.day;if(s.min>=1260||s.min+d.mins>=1440){toast('오늘은 너무 늦었어요. 내일 다시 제안해 보세요.');return}if(s.events.some(e=>e.day===day&&e.min>=s.min&&e.min<=s.min+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||'')))){toast('예정된 업무 일정과 겹쳐요. 다른 시간에 제안해 보세요.');return}if(romanceState().dates.some(x=>x.day===day&&x.member===id)){toast('오늘은 이미 함께 시간을 보냈어요.');return}openSheet(`<h2>${esc(d.title)}</h2><p>${esc(name(id))}에게 개인적인 만남을 제안한다. ${esc(d.desc)}</p><p class="small">${d.risk===2?'공개 장소에서는 다른 사람이 볼 가능성이 있어요.':'조용한 자리라도 목격 가능성은 있어요.'}</p>${btn('약속 제안하기',`data-act="romance-date" data-id="${id}" data-choice="${d.id}"`)}${btn('취소','data-close','secondary')}`);return}if(a==='romance-date'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2||romanceState().dates.some(x=>x.day===s.day&&x.member===id))return;const day=s.day,now=s.min;if(s.events.some(e=>e.day===day&&e.min>=now&&e.min<=now+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||''))))return toast('업무 일정과 겹쳐 약속할 수 없어요.');closeSheet();const hesitation=memberDateHesitation(M.find(m=>m.id===id),d);if(hesitation){toast(hesitation);return}if(r.trust<14||s.fatigue>85){toast('오늘은 서로 시간이 맞지 않았어요.');return}const date={member:id,day,min:now,title:d.title,place:d.place,choice:d.id,needsRest:memberCondition(M.find(m=>m.id===id)).tired,outcome:'함께 보낸 시간'};romanceState().dates.push(date);s.loc=d.place;r.trust=Math.min(100,r.trust+3);r.interest=Math.min(100,r.interest+4);rememberFeeling(r,'date');r.memory.push(`DAY ${day} ${d.place}에서 ${playerName()}와 사적인 시간을 보냈다. 서로 만남에 동의했다.`);s.events.push({day,min:now,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});if(d.risk&&((day+Math.floor(now/30)+M.findIndex(m=>m.id===id))%4<d.risk))romanceNotice(id,d.place+' 인근');advance(d.mins,false);save();go('life','talk',id);openDateMoment(date);return}if(a==='romance-news'){go('safari','news');return}if(a==='romance-article'){go('safari','article',id);return}if(a==='romance-trend'){const i=romanceState().incidents.find(x=>x.id===id);const p=s.posts.find(x=>x.incident===id);if(p)go('x','thread',String(p.id));else if(i)toast('오래된 게시물이 정리되었어요.');return}if(a==='romance-incident'){const i=romanceState().incidents.find(x=>x.id===id);if(!i)return;openSheet(`<h2>${esc(name(i.member))} 관련 온라인 동향</h2><p>현재 확인된 것은 목격담이 있다는 사실뿐이에요. 개인 관계나 상대의 신원은 공개되지 않았어요.</p><p>기존 대응: ${esc(i.response||'미정')}</p><div class="gap">${btn('사생활 추측 자제 요청',`data-act="romance-response" data-id="${id}" data-response="privacy"`)}${btn('확인되지 않은 내용이라는 입장 전달',`data-act="romance-response" data-id="${id}" data-response="official"`,'secondary')}${btn('추가 상황 관찰',`data-act="romance-response" data-id="${id}" data-response="monitor"`,'secondary')}</div>`);return}if(a==='romance-response'){const i=romanceState().incidents.find(x=>x.id===id);if(!i||i.status==='closed')return;const choice=b.dataset.response;if(!['privacy','official','monitor'].includes(choice))return;if(i.response){toast('이미 대응 방침을 등록했어요.');return}i.response=choice;i.attention=Math.max(0,i.attention-(choice==='official'?2:choice==='privacy'?1:0));smRecords().push({id:String(uid()),title:'온라인 동향 대응',status:'등록',body:choice==='privacy'?'사생활 추측 자제 요청':choice==='official'?'확인되지 않은 내용 안내':'추가 상황 관찰',day:s.day,time:time()});if(choice!=='monitor')romancePost('매니지먼트 공지','wish_notice',choice==='privacy'?'확인되지 않은 사생활 추측은 자제해 주시기 바랍니다.':'온라인에서 확산 중인 내용은 확인되지 않았습니다.',i.id,21,6);save();closeSheet();render();return}return romanceAction(b)};
+if(a==='romance-person'){if(!s.met)return toast('먼저 첫 만남을 진행해 주세요.');const r=s.rel[id];if(!r)return;openSheet(`<h2>${esc(name(id))} · ${stageNames[r.stage]}</h2><p>신뢰 ${r.trust} · 호감 ${r.interest}</p><div class="gap">${btn('카카오톡','data-chat="'+id+'"')}${btn('전화하기','data-act="call" data-id="'+id+'"','secondary')}${r.stage>=2?dateChoices.map(d=>btn(d.title+' · '+d.desc,`data-act="romance-invite" data-id="${id}" data-choice="${d.id}"`,'secondary')).join(''): '<p class="small">아직 사적인 약속을 제안하기엔 이른 관계예요.</p>'}${r.stage===3?btn('마음을 확인하기',`data-act="romance-confess" data-id="${id}"`):''}</div>`);return}if(a==='romance-confess'){const r=s.rel[id];if(!readyToConfess(r))return toast('지금은 마음을 확인할 여유가 없어요. 조금 더 시간을 두세요.');const other=M.find(m=>m.id!==id&&s.rel[m.id]?.stage===4);if(other){toast('이미 연애 중인 관계를 먼저 정리해야 해요.');return}openSheet(`<h2>${esc(name(id))}와 마음 확인</h2><p>게임 속 관계에서 서로의 마음을 확인할 수 있는 단계예요. 연애를 시작하면 업무와 사적인 관계를 구분해야 해요.</p>${btn('서로 동의하고 연애 시작',`data-act="dating" data-id="${id}"`)}${btn('아직은 기다리기','data-close','secondary')}`);return}if(a==='dating'){const r=s.rel[id];if(!readyToConfess(r)||M.some(m=>m.id!==id&&s.rel[m.id]?.stage===4))return toast('아직 연애를 시작할 수 없는 관계예요.');return romanceAction(b)}if(a==='romance-invite'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2)return;closeSheet();if(d.id==='call'){callStart(id);return}const day=s.day;if(s.min>=1260||s.min+d.mins>=1440){toast('오늘은 너무 늦었어요. 내일 다시 제안해 보세요.');return}if(s.events.some(e=>e.day===day&&e.min>=s.min&&e.min<=s.min+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||'')))){toast('예정된 업무 일정과 겹쳐요. 다른 시간에 제안해 보세요.');return}if(romanceState().dates.some(x=>x.day===day&&x.member===id)){toast('오늘은 이미 함께 시간을 보냈어요.');return}openSheet(`<h2>${esc(d.title)}</h2><p>${esc(name(id))}에게 개인적인 만남을 제안한다. ${esc(d.desc)}</p><p class="small">${d.risk===2?'공개 장소에서는 다른 사람이 볼 가능성이 있어요.':'조용한 자리라도 목격 가능성은 있어요.'}</p>${btn('약속 제안하기',`data-act="romance-date" data-id="${id}" data-choice="${d.id}"`)}${btn('취소','data-close','secondary')}`);return}if(a==='romance-date'){const d=dateChoices.find(x=>x.id===b.dataset.choice),r=s.rel[id];if(!d||!r||r.stage<2||romanceState().dates.some(x=>x.day===s.day&&x.member===id))return;const day=s.day,now=s.min;if(s.events.some(e=>e.day===day&&e.min>=now&&e.min<=now+d.mins+20&&!privateEvent.test(e.t+' '+(e.where||''))))return toast('업무 일정과 겹쳐 약속할 수 없어요.');closeSheet();const hesitation=memberDateHesitation(M.find(m=>m.id===id),d);if(hesitation){toast(hesitation);return}if(r.trust<14||s.fatigue>85){toast('오늘은 서로 시간이 맞지 않았어요.');return}const date={member:id,day,min:now,title:d.title,place:d.place,choice:d.id,needsRest:memberCondition(M.find(m=>m.id===id)).tired,outcome:'함께 보낸 시간'};shiftBond(r,{curiosity:2,charm:1});romanceState().dates.push(date);s.loc=d.place;r.trust=Math.min(100,r.trust+3);r.interest=Math.min(100,r.interest+4);rememberFeeling(r,'date');r.memory.push(`DAY ${day} ${d.place}에서 ${playerName()}와 사적인 시간을 보냈다. 서로 만남에 동의했다.`);s.events.push({day,min:now,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});if(d.risk&&((day+Math.floor(now/30)+M.findIndex(m=>m.id===id))%4<d.risk))romanceNotice(id,d.place+' 인근');advance(d.mins,false);save();go('life','talk',id);openDateMoment(date);return}if(a==='romance-news'){go('safari','news');return}if(a==='romance-article'){go('safari','article',id);return}if(a==='romance-trend'){const i=romanceState().incidents.find(x=>x.id===id);const p=s.posts.find(x=>x.incident===id);if(p)go('x','thread',String(p.id));else if(i)toast('오래된 게시물이 정리되었어요.');return}if(a==='romance-incident'){const i=romanceState().incidents.find(x=>x.id===id);if(!i)return;openSheet(`<h2>${esc(name(i.member))} 관련 온라인 동향</h2><p>현재 확인된 것은 목격담이 있다는 사실뿐이에요. 개인 관계나 상대의 신원은 공개되지 않았어요.</p><p>기존 대응: ${esc(i.response||'미정')}</p><div class="gap">${btn('사생활 추측 자제 요청',`data-act="romance-response" data-id="${id}" data-response="privacy"`)}${btn('확인되지 않은 내용이라는 입장 전달',`data-act="romance-response" data-id="${id}" data-response="official"`,'secondary')}${btn('추가 상황 관찰',`data-act="romance-response" data-id="${id}" data-response="monitor"`,'secondary')}</div>`);return}if(a==='romance-response'){const i=romanceState().incidents.find(x=>x.id===id);if(!i||i.status==='closed')return;const choice=b.dataset.response;if(!['privacy','official','monitor'].includes(choice))return;if(i.response){toast('이미 대응 방침을 등록했어요.');return}i.response=choice;if(choice==='privacy'&&s.rel[i.member])shiftBond(s.rel[i.member],{suspicion:-4});i.attention=Math.max(0,i.attention-(choice==='official'?2:choice==='privacy'?1:0));smRecords().push({id:String(uid()),title:'온라인 동향 대응',status:'등록',body:choice==='privacy'?'사생활 추측 자제 요청':choice==='official'?'확인되지 않은 내용 안내':'추가 상황 관찰',day:s.day,time:time()});if(choice!=='monitor')romancePost('매니지먼트 공지','wish_notice',choice==='privacy'?'확인되지 않은 사생활 추측은 자제해 주시기 바랍니다.':'온라인에서 확산 중인 내용은 확인되지 않았습니다.',i.id,21,6);save();closeSheet();render();return}return romanceAction(b)};
 
 
 /* Additional app icons: exact image paths from kkkik/iOS26. Existing apps unchanged. */
@@ -2540,13 +2616,18 @@ function memberStatusList(){
  }).join('')+'</div>';
 }
 function memberStatusDetail(m){
- const r=s.rel[m.id]||{},status=memberCondition(m),interest=Math.max(0,Math.min(100,r.interest||0));
+ const r=s.rel[m.id]||{},scores=memberScores(m);
  const phase=s.met?stageNames[r.stage||0]:'첫 만남 전';
  const lastDate=(s.romance?.dates||[]).filter(d=>d.member===m.id).at(-1);
  const moment=lastDate?`<section class="settings-kit-group member-condition"><div><small>최근 약속 · DAY ${Number(lastDate.day)}</small><strong>${esc(lastDate.place)}</strong><p>${esc(lastDate.outcome)}</p>${lastDate.day===s.day&&dateMoments[lastDate.choice]&&!lastDate.decision?btn('약속 이어가기',`data-act="date-moment" data-id="${m.id}" data-day="${s.day}"`,'secondary'):''}</div></section>`:'';
- const metrics=[['호감도',interest],['신뢰',r.trust||0],['기분',status.moodScore],['몸 상태',status.bodyScore]];
- const rows=metrics.map(([label,score])=>`<div class="member-affection"><span>${label}</span><strong>${score} <small>/ 100</small></strong></div>`).join('');
- return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>나와의 관계</small><strong>${phase}</strong></div></div>${rows}</section>
+ const groups=[
+  ['끌림',['호감도','애정','매력','호기심','설렘','그리움']],
+  ['둘 사이',['신뢰','친밀감','편안함','데이트 만족도']],
+  ['불편한 감정',['의심','경계심','부담감','서운함','어색함','아쉬움']],
+  ['컨디션',['기분','몸 상태']]
+ ];
+ const rows=groups.map(([title,labels])=>`<section class="settings-kit-group bond-group"><h2>${title}</h2><dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl></section>`).join('');
+ return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>나와의 관계</small><strong>${phase}</strong></div></div></section>${rows}
  ${moment}${s.met?panel(row('대화와 약속','',`data-act="romance-person" data-id="${m.id}"`)):''}`;
 }
 function settingsKitRow(r){const d=r.detail?String(r.detail()||''):'';return `<button class="settings-kit-row" ${r.action} ${r.toggle?`role="switch" aria-checked="${!!s.settings.notifications}"`:''} data-settings-name="${esc(r.label+' '+d)}"><span class="settings-kit-icon" style="background:${r.color}">${uiSystemIcon(r.glyph)}</span><span class="settings-kit-text"><span class="settings-kit-name">${esc(r.label)}</span>${r.toggle?`<span aria-hidden="true" class="kit-switch ${s.settings.notifications?'on':''}"><i></i></span>`:`${d?`<span class="settings-kit-value" title="${esc(d)}">${esc(d)}</span>`:''}<span class="settings-kit-arrow">${uiSystemIcon('chevronright')}</span>`}</span></button>`}
