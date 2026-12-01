@@ -1147,7 +1147,7 @@ function kakaoQuickReplies(id,messages){
   ?['조금 더 자세히 알려줄 수 있어요?','잠깐만요, 생각해 볼게요.']
   :['그다음에 어떻게 됐어요?','조금 더 얘기해 줘요.'];
 }
-function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr);return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat"><div class="datechip">DAY ${s.day}</div>${arr.map(x=>`${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(x.text)}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중… (최대 30초)</div>':''}${replyStatus(id,'kakao')}</div>${choices.length?`<div class="choices" role="group" aria-label="추천 답장">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
+function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr);return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat"><div class="datechip">DAY ${s.day}</div>${arr.map(x=>`${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(x.text)}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${choices.length?`<div class="choices" role="group" aria-label="추천 답장">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
 if(view==='profile')return profilePage('kakao');if(view==='friends')return head('친구','<button data-view="profile">편집</button>')+content(panel(row(playerName(),'내 프로필','data-view="profile"',av('me','kakao')))+section('친구')+panel(row('한서연 팀장','매니지먼트팀','data-chat="staff"',av('staff'))+(s.met?M.map(m=>row(m.n,'','data-chat="'+m.id+'"',av(m.id))).join(''):'')),'white')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']]);return `<div class="listhead kakao-chat-listhead"><h1>채팅</h1><button data-act="chatsearch">${svg('search')}</button><button data-view="friends">${svg('contact')}</button></div>`+content(`<input class="searchbox" id="kakaoSearchInput" type="search" enterkeyhint="search" placeholder="채팅방 검색" aria-label="채팅방 검색" value="${esc(kakaoSearchQuery)}"><div id="kakaoChatResults">${kakaoChatRows()}</div>`,'white kakao')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']])}
 function renderContactDetail(id){
  const label=esc(s.contacts[id]?.name||name(id));
@@ -1167,7 +1167,7 @@ function renderContactDetail(id){
 function renderPhone(){if(view==='detail')return renderContactDetail(selected);if(view==='keypad')return head('키패드')+content(`<div class="pad center"><input id="dial" placeholder="전화번호" inputmode="numeric" readonly style="text-align:center;font-size:25px;width:100%"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px">${'123456789*0#'.split('').map(x=>`<button style="width:60px;height:60px;border-radius:50%;background:#e8e8ed;font-size:27px" data-act="digit" data-id="${x}">${x}</button>`).join('')}</div>${btn('연락처로 전화','data-view="contacts"')}</div>`,'white')+phoneTabs();let isRecent=app==='phone'&&view!=='contacts'&&view!=='favorites';return head(isRecent?'최근 통화':'연락처')+content(isRecent?(s.calls.length?s.calls.map(c=>row(name(c.id),(c.kind==='missed'?'부재중':c.kind==='incoming'?'수신':'발신')+' · '+c.t,`data-act="call" data-id="${c.id}"`,av(c.id,'contacts'))).join(''):empty('최근 통화 없음')):panel(['staff',...(s.met?M.map(m=>m.id):[])].filter(id=>view!=='favorites'||s.contacts[id]?.favorite).map(id=>row(s.contacts[id]?.name||name(id),'',`data-sub="detail" data-id="${id}"`,av(id,'contacts'))).join('')),isRecent?'white':'white contacts-list')+phoneTabs()}
 function phoneTabs(){return tabs([['favorites','즐겨찾기','heart'],['','최근 통화','clock'],['contacts','연락처','contact'],['keypad','키패드','more']])}
 function renderCall(){const previousScroll=$('callLog')?.scrollTop;let id=activeCall.id;$('screen').innerHTML=`<div class="call">${av(id,'contacts',true)}<h1>${esc(s.contacts[id]?.name||name(id))}</h1><p id="callstate">${activeCall.connected?'통화 중 · 텍스트 대화':activeCall.incoming?'수신 전화':'연결 중…'}</p>${activeCall.connected?`<div class="call-conversation"><div id="callLog">${esc(activeCall.log||'')}</div><form id="callForm" class="bar"><input id="callInput" placeholder="${activeCall.pending?'상대방 답변 대기 중…':'통화 중 말하기'}" ${activeCall.pending?'disabled':''}><button type="submit" ${activeCall.pending?'disabled':''}>전송</button></form></div>`:''}<div class="callopts">${activeCall.incoming&&!activeCall.connected?'<div><button class="roundbtn" style="background:#32c759" data-act="acceptcall">☎</button><small>받기</small></div>':''}<div><button class="roundbtn" style="background:#ff443c" data-act="endcall">☎</button><small>종료</small></div></div></div>`;if(previousScroll!==undefined&&$('callLog'))$('callLog').scrollTop=previousScroll}
-function renderLife(){let scene=s.met?`<div class="scene"><span class="tag">DAY ${s.day} · ${time()}</span><h2>${esc(s.loc)}</h2><p>${s.loc==='집'?'일정을 확인하거나 휴식을 취할 수 있다.':s.loc==='본사'?'스태프들이 오가고 있다. 오늘 업무를 확인하자.':'현재 장소에서 업무나 멤버와의 대화를 진행할 수 있다.'}</p></div>`:`<div class="scene"><span class="tag">DAY 1 · 첫 출근</span><h2>새로운 시작</h2><p>오늘은 새 매니저로 출근하는 날이다. 팀장에게 첫 업무 안내가 도착했다. 아직 멤버들과 개인적으로 만난 적은 없다.</p></div>`;if(view==='meet')return head('첫 만남')+content(`<div class="scene"><span class="tag">본사 · 회의실</span><h2>첫 인사</h2><p>팀장이 회의실 문을 열고 멤버들을 소개한다. 여섯 명은 각자 인사를 건넨다.</p><p>시온: 안녕하세요. 잘 부탁드려요.<br>리쿠: 안녕하세요!<br>유우시: 안녕하세요.<br>재희: 잘 부탁드립니다.<br>료: 안녕하세요!<br>사쿠야: 안녕하세요.</p></div><div class="pad gap"><p class="small">어떻게 인사할까?</p>${['안녕하세요. 오늘부터 함께 일하게 된 '+playerName()+'입니다. 잘 부탁드려요.','안녕하세요! 모르는 게 많지만 열심히 할게요.','편하게 말씀해 주세요. 잘 부탁드립니다.'].map(t=>btn(t,`data-act="meet" data-text="${esc(t)}"`,'secondary')).join('')}</div>`);if(view==='talk'&&!canTalkHere(selected))return head('대면 대화')+content('<p class="pad">지금 이곳에서 만날 수 없어요.</p>'+btn('카카오톡','data-go="kakao"'));if(view==='talk'){let id=selected,arr=s.chats['scene-'+id]||[];return head(name(id)+' · 대면')+content(`<div class="scene"><span class="tag">${esc(s.loc)}</span><h2>${esc(name(id))}</h2><p>둘이 직접 대화하는 상황이다. 대화 내용은 해당 인물만 기억한다.</p></div>${arr.map(x=>`<div class="pad"><b>${esc(name(x.from))}</b><p>${esc(x.text)}</p></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중… (최대 30초)</div>':''}${replyStatus(id,'scene')}`)+`<form class="bar" id="sceneForm"><input id="sceneInput" placeholder="말하거나 행동하기"><button>전송</button></form>`}return head('일상')+content(scene+`<div class="pad gap">${!s.met?btn('본사로 출근하기','data-act="startwork"'):''}${s.met?btn('멤버와 대화하기','data-act="chooseperson"'):''}${btn('장소 이동','data-go="map"','secondary')}${btn('업무 확인','data-go="company"','secondary')}${btn('식사하기','data-go="delivery"','secondary')}${btn('휴식 (1시간)','data-act="rest"','secondary')}${btn('수면 · 다음 날','data-act="sleep"','secondary')}</div>`+section('오늘 컨디션')+panel(row('피로도',s.fatigue+'/100')))}
+function renderLife(){let scene=s.met?`<div class="scene"><span class="tag">DAY ${s.day} · ${time()}</span><h2>${esc(s.loc)}</h2><p>${s.loc==='집'?'일정을 확인하거나 휴식을 취할 수 있다.':s.loc==='본사'?'스태프들이 오가고 있다. 오늘 업무를 확인하자.':'현재 장소에서 업무나 멤버와의 대화를 진행할 수 있다.'}</p></div>`:`<div class="scene"><span class="tag">DAY 1 · 첫 출근</span><h2>새로운 시작</h2><p>오늘은 새 매니저로 출근하는 날이다. 팀장에게 첫 업무 안내가 도착했다. 아직 멤버들과 개인적으로 만난 적은 없다.</p></div>`;if(view==='meet')return head('첫 만남')+content(`<div class="scene"><span class="tag">본사 · 회의실</span><h2>첫 인사</h2><p>팀장이 회의실 문을 열고 멤버들을 소개한다. 여섯 명은 각자 인사를 건넨다.</p><p>시온: 오셨어요? 여기 앉으세요. 저는 시온이에요.<br>리쿠: 저 리쿠예요. 이름 한꺼번에 여섯 개면 좀 어렵죠? ㅋㅋ<br>유우시: 유우시예요. 반가워요.<br>재희: 안녕하세요! 재희예요. 아까부터 어떤 분 오실까 궁금했어요.<br>료: 저는 료예요! 오늘부터 같이 다니는 거예요?<br>사쿠야: 사쿠야예요. 제가 마지막이니까 제 이름은 기억나겠죠?</p></div><div class="pad gap"><p class="small">어떻게 인사할까?</p>${['안녕하세요. 오늘부터 함께 일하게 된 '+playerName()+'입니다. 잘 부탁드려요.','안녕하세요! 모르는 게 많지만 열심히 할게요.','편하게 말씀해 주세요. 잘 부탁드립니다.'].map(t=>btn(t,`data-act="meet" data-text="${esc(t)}"`,'secondary')).join('')}</div>`);if(view==='talk'&&!canTalkHere(selected))return head('대면 대화')+content('<p class="pad">지금 이곳에서 만날 수 없어요.</p>'+btn('카카오톡','data-go="kakao"'));if(view==='talk'){let id=selected,arr=s.chats['scene-'+id]||[];return head(name(id)+' · 대면')+content(`<div class="scene"><span class="tag">${esc(s.loc)}</span><h2>${esc(name(id))}</h2><p>둘이 직접 대화하는 상황이다. 대화 내용은 해당 인물만 기억한다.</p></div>${arr.map(x=>`<div class="pad"><b>${esc(name(x.from))}</b><p>${esc(x.text)}</p></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'scene')}`)+`<form class="bar" id="sceneForm"><input id="sceneInput" placeholder="말하거나 행동하기"><button>전송</button></form>`}return head('일상')+content(scene+`<div class="pad gap">${!s.met?btn('본사로 출근하기','data-act="startwork"'):''}${s.met?btn('멤버와 대화하기','data-act="chooseperson"'):''}${btn('장소 이동','data-go="map"','secondary')}${btn('업무 확인','data-go="company"','secondary')}${btn('식사하기','data-go="delivery"','secondary')}${btn('휴식 (1시간)','data-act="rest"','secondary')}${btn('수면 · 다음 날','data-act="sleep"','secondary')}</div>`+section('오늘 컨디션')+panel(row('피로도',s.fatigue+'/100')))}
 function renderCompany(){return head('매니지먼트')+content(`<div class="hero"><span class="tag">신입 매니저</span><h2>오늘의 업무</h2><p>${s.tasks.filter(x=>x.done).length} / ${s.tasks.length} 완료 · 업무 평가 ${s.work}</p></div>`+section('업무 목록')+panel(s.tasks.map(t=>row((t.done?'✓ ':'')+t.t,t.done?'완료':'미완료',`data-act="task" data-id="${t.id}"`)).join(''))+section('운영')+panel(row('차량 배차','차량 및 이동 일정','data-act="vehicle"')+row('연차 신청','희망 일자 선택','data-act="leave"')+row('경비 정산','업무 결제 내역','data-act="expense"')+row('일일 업무 보고','팀장에게 제출','data-act="report"')+row('해외 출장','일정과 예약','data-act="travel"')+row('스태프 연락','팀장과 대화','data-chat="staff"')))}
 function renderCalendar(){return head('캘린더','<button data-act="addevent">＋</button>')+content(`<div class="hero"><h2>게임 일정 · DAY ${s.day}</h2><div class="calendar">${['일','월','화','수','목','금','토'].map(x=>`<b>${x}</b>`).join('')}${Array.from({length:31},(_,i)=>`<span class="${i+1===s.day?'today':''}">${i+1}</span>`).join('')}</div></div>`+section('예정 일정')+panel(s.events.filter(e=>e.day>=s.day).sort((a,b)=>a.day-b.day||a.min-b.min).map((e,i)=>row(e.t,`DAY ${e.day} · ${time(e.min)} · ${e.where||''}`,`data-act="eventdetail" data-id="${s.events.indexOf(e)}"`)).join('')||empty('예정 일정 없음')))}
 function renderMail(){if(view==='detail'){let m=s.mail.find(x=>String(x.id)===selected);if(!m)return head('메일')+content(empty('메일 없음'));return head('메일')+content(`<div class="hero"><div class="small">${esc(m.from)}</div><h2>${esc(m.subject)}</h2><p style="white-space:pre-wrap">${esc(cleanGeneratedNotice(m.body))}</p></div><div class="pad gap">${btn('답장','data-act="mailreply"')}</div>`)}return head('받은 편지함')+content(s.mail.map(m=>{
@@ -1243,7 +1243,7 @@ function addPost(by,handle,text){
  if(handle.startsWith('wishday_'))generateFanPosts([post],s.day);
  else publishXPosts([post]);
 }
-function meet(text){if(s.met)return;s.met=true;s.loc='본사';s.scene=1;for(let m of M){s.chats[m.id]=[];s.rel[m.id].trust=1;s.rel[m.id].memory.push('첫 만남에서 '+playerName()+'이(가) '+text+'라고 인사했다.');s.contacts[m.id]={name:m.n,favorite:false}}s.chats.group=[];addChat('group','staff','오늘부터 '+playerName()+'님도 함께 일합니다. 일정 변경이나 요청사항은 이 방에 남겨 주세요.');addChat('group','sion','안녕하세요. 오늘부터 잘 부탁드려요.');addChat('group','riku','잘 부탁드려요!');complete(1);s.flags.meetDay=s.day;advance(15,false,false,'work');s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'업무방 안내',body:'멤버 연락처와 업무방을 등록했습니다. 개인 연락은 서로 필요한 경우 진행하세요.',read:false});save();go('kakao')}
+function meet(text){if(s.met)return;s.met=true;s.loc='본사';s.scene=1;for(let m of M){s.chats[m.id]=[];s.rel[m.id].trust=1;s.rel[m.id].memory.push('첫 만남에서 '+playerName()+'이(가) '+text+'라고 인사했다.');s.contacts[m.id]={name:m.n,favorite:false}}s.chats.group=[];addChat('group','staff','오늘부터 '+playerName()+'님도 함께 일합니다. 일정 변경이나 요청사항은 이 방에 남겨 주세요.');addChat('group','sion','시온이에요. 연락할 일 있으면 여기 남길게요.');addChat('group','riku','저도 왔어요. 여기는 이름 떠서 편하죠? ㅋㅋ');complete(1);s.flags.meetDay=s.day;advance(15,false,false,'work');s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'업무방 안내',body:'멤버 연락처와 업무방을 등록했습니다. 개인 연락은 서로 필요한 경우 진행하세요.',read:false});save();go('kakao')}
 // A short-lived reaction belongs to the member who experienced it, in game time.
 const memberFeelings={
  awkward:{offset:-15,label:'조금 어색함',reason:'함께하고 싶은 속도가 달라 잠시 어색해졌어요.',hours:3},
@@ -1354,11 +1354,11 @@ function memberDateHesitation(member,choice){
 }
 // These are routes for the fictional characters in this game.
 const privateRoutes={
- sion:{place:'walk',gesture:'space',repair:'다음에',invite:'연습 끝나고 조금 걸을래요? 오늘은 천천히 가고 싶어요.',scene:'신호가 바뀌었는데도 걸음을 늦추고 오늘 연습에서 막혔던 부분을 꺼내요.',choice:'걸음을 맞추고 끝까지 듣기',memory:'산책하면서 조급했던 마음을 털어놓은 날',confess:'그날 얘기 끝까지 들어준 거, 집에 가서도 생각났어요.',later:'어제 산책하니까 말이 좀 정리되더라고요. 오늘 연습에선 거기 한 번 더 해 보려고요.'},
- riku:{place:'cafe',gesture:'curiosity',repair:'들어',invite:'카페에서 각자 웃긴 사진 한 장씩 보여주기 어때요?',scene:'휴대폰에서 사진 두 장을 골라 놓고 어느 쪽이 더 웃긴지 묻고 있어요.',choice:'내 사진도 한 장 꺼내기',memory:'카페에서 서로 웃긴 사진을 보여 준 날',confess:'재밌는 거 보면 이제 누구한테 먼저 보여줄지 딱 떠올라요.',later:'아까 또 웃긴 거 찍었어요ㅋㅋ 다음에 사진 대결 한 번 더 해요.'},
+ sion:{place:'walk',gesture:'space',repair:'다음에',invite:'내일 조금 걸을래요? 천천히 가고 싶어요.',scene:'신호가 바뀌었는데도 걸음을 늦추고 오늘 연습에서 막혔던 부분을 꺼내요.',choice:'걸음을 맞추고 끝까지 듣기',memory:'산책하면서 조급했던 마음을 털어놓은 날',confess:'그날 얘기 끝까지 들어준 거, 집에 가서도 생각났어요.',later:'어제 산책하니까 말이 좀 정리되더라고요. 오늘 연습에선 거기 한 번 더 해 보려고요.'},
+ riku:{place:'cafe',gesture:'curiosity',repair:'들어',invite:'내일 카페에서 각자 웃긴 사진 한 장씩 보여주기 어때요?',scene:'휴대폰에서 사진 두 장을 골라 놓고 어느 쪽이 더 웃긴지 묻고 있어요.',choice:'내 사진도 한 장 꺼내기',memory:'카페에서 서로 웃긴 사진을 보여 준 날',confess:'재밌는 거 보면 이제 누구한테 먼저 보여줄지 딱 떠올라요.',later:'아까 또 웃긴 거 찍었어요ㅋㅋ 다음에 사진 대결 한 번 더 해요.'},
  yushi:{place:'walk',gesture:'space',repair:'천천히',invite:'내일 이어폰 챙겨 올래요? 걷다가 들려주고 싶은 곡 있어요.',scene:'말없이 이어폰 한쪽을 건네고 노래가 끝날 때까지 옆에서 걸어요.',choice:'끝까지 듣고 좋아한 부분 말하기',memory:'산책길에 이어폰을 나눠 낀 날',confess:'그날 같이 들은 곡, 지금도 자주 들어요.',later:'그때 걷다가 들었던 곡, 오늘 출근길에도 들었어요. 다음엔 뭐 들을까요?'},
- jaehee:{place:'quiet',gesture:'thanks',repair:'미안',invite:'밥 먹다가 이번에 연습한 얘기 좀 해도 돼요?',scene:'식사를 마치고 연습 녹음을 살짝 들려주며 첫 소절이 어땠는지 물어요.',choice:'다시 듣고 기억에 남은 소절 짚어 주기',memory:'식당에서 첫 소절의 녹음을 같이 들은 날',confess:'좋은 일 생겼을 때 제일 먼저 말하고 싶더라고요.',later:'그때 같이 들은 첫 소절 다시 녹음했어요. 다음에 들려줄게요!'},
- ryo:{place:'cafe',gesture:'curiosity',repair:'얘기',invite:'새로 찾은 카페가 있어요! 같이 가 볼래요?',scene:'메뉴 뒤에 그려진 그림을 발견하고 둘만의 작은 엽서를 만들어 보자고 해요.',choice:'엽서에 오늘 날짜와 한 줄 남기기',memory:'카페에서 날짜를 적은 엽서를 나눈 날',confess:'그날 적어 준 한 줄 아직도 가지고 있어요.',later:'카페에서 만든 엽서 책 사이에 끼워 뒀어요. 펴다가 또 봤어요ㅎㅎ'},
+ jaehee:{place:'quiet',gesture:'thanks',repair:'미안',invite:'내일 밥 먹다가 이번에 연습한 얘기 좀 해도 돼요?',scene:'식사를 마치고 연습 녹음을 살짝 들려주며 첫 소절이 어땠는지 물어요.',choice:'다시 듣고 기억에 남은 소절 짚어 주기',memory:'식당에서 첫 소절의 녹음을 같이 들은 날',confess:'좋은 일 생겼을 때 제일 먼저 말하고 싶더라고요.',later:'그때 같이 들은 첫 소절 다시 녹음했어요. 다음에 들려줄게요!'},
+ ryo:{place:'cafe',gesture:'curiosity',repair:'얘기',invite:'새로 찾은 카페가 있어요! 내일 같이 가 볼래요?',scene:'메뉴 뒤에 그려진 그림을 발견하고 둘만의 작은 엽서를 만들어 보자고 해요.',choice:'엽서에 오늘 날짜와 한 줄 남기기',memory:'카페에서 날짜를 적은 엽서를 나눈 날',confess:'그날 적어 준 한 줄 아직도 가지고 있어요.',later:'카페에서 만든 엽서 책 사이에 끼워 뒀어요. 펴다가 또 봤어요ㅎㅎ'},
  sakuya:{place:'quiet',gesture:'care',repair:'기다릴',invite:'같이 먹어 보고 싶은 게 생겼어요. 내일 저녁 어때요?',scene:'마지막 한 입을 남겨 놓고 둘이 고른 메뉴 중 뭐가 제일 좋았냐고 물어요.',choice:'마지막 한 입을 나누고 다음 메뉴 고르기',memory:'마지막 한 입을 나누고 다음 메뉴를 정한 날',confess:'맛있는 거 찾으면 같이 갈 생각부터 하게 돼요.',later:'그때 다음에 먹자고 했던 메뉴 생각났어요. 저 아직 기억해요.'}
 };
 function previousMemberLine(id,channel){
@@ -1465,7 +1465,16 @@ function promptHistory(target,room,text=''){
  if(room==='group')return {group:pack(group,24,true)};
  return {chat:pack((s.chats[target]||[]).filter(x=>x.from==='me'||x.from===target),24,room==='kakao'),scene:pack((s.chats['scene-'+target]||[]).filter(x=>x.from==='me'||x.from===target),16,room==='scene'),group:pack(group,12)};
 }
-function promptSchedule(target,room){const isStaff=target==='staff';return (s.events||[]).filter(e=>e.day===s.day&&!privateEvent.test(e.t+' '+(e.where||''))).flatMap(e=>{const own=playerOnlyEvent.test(e.t),shared=!own&&(e.team||groupEvent.test(e.t));if(e.member&&target!==e.member&&!isStaff)return [];if(!isStaff&&!shared)return [];return [{time:time(e.min),task:e.t,place:e.where,owner:own?playerName()+'(매니저 업무)':shared?'멤버 공동 활동':'담당자 미확정; 자신의 일정으로 단정 금지',status:e.min>s.min?'예정':'시각이 지났으나 실제 수행 여부 미확인'}]})}
+function promptSchedule(target,room){
+ const staff=target==='staff';
+ return (s.events||[]).filter(e=>e.day===s.day&&!privateEvent.test(e.t+' '+(e.where||''))).flatMap(e=>{
+  const player=playerOnlyEvent.test(e.t);
+  const shared=!player&&!e.member&&(e.team||groupEvent.test(e.t));
+  const personal=!player&&e.member===target&&room!=='group';
+  if(!staff&&!shared&&!personal)return [];
+  return [{time:time(e.min),task:e.t,place:e.where,owner:player?playerName()+'(매니저 업무)':shared?'멤버 공동 활동':e.member?name(e.member):'담당자 미확정; 자신의 일정으로 단정 금지',status:e.min>s.min?'예정':'시각이 지났으나 실제 수행 여부 미확인'}];
+ });
+}
 function promptMemory(target,room){if(room==='group'||isDirectMessageApp(room))return [];return (s.rel[target]?.memory||[]).filter(x=>typeof x==='string'&&!(memberIds.has(target)&&memberRoleError.test(x.split(' / ').at(-1)||''))).slice(-16).map(x=>x.slice(0,1800))}
 const memberNameGuide='멤버 이름은 등록된 표기로 쓴다. 사쿠야는 항상 ‘사쿠야’로 적는다.';
 const memberKoreanGuide='멤버는 한국어에 익숙하다. 일상 대화와 게시글은 자연스러운 한국어로 쓴다. 일본어 인사나 감탄사, 일본어 표현의 한글 표기를 말버릇처럼 붙이지 않는다. 필요한 곡명이나 상대가 직접 인용한 일본어만 원문으로 쓴다.';
@@ -1583,16 +1592,67 @@ function bubblePersonalizedText(text){
   return nickname+(pair?pair[hasFinal?0:1]:particle||'');
  });
 }
-function memberVoiceGuide(member,allowPlayful){
+const memberMessages={
+ sion:{
+  example:'늦는다는 연락에는 “천천히 와요. 도착하면 톡 하나만 줘요.”처럼 상대가 당장 걱정하는 걸 짚는다. 자기 마음을 물으면 책임감과 긴장처럼 동시에 드는 감정도 자기 입장에서 편하게 말한다.',
+  next:at=>at+' 맞죠? 그 시간에 맞춰 갈게요.',
+  check:['오늘 바뀐 거 있으면 저한테도 알려줘요.','시간 될 때 다음 일정 같이 봐요.','오늘은 좀 어땠어요?'],
+  photo:'이거 한 장 남겨 놨어요.',offer:p=>p+' 어때요? 그때 좀 여유 있어요.',book:p=>p+'에서 봐요. 천천히 와요.'
+ },
+ riku:{
+  example:'늦는다는 연락에는 “그럼 제가 먼저 도착할 수도 있겠는데요?”처럼 둘 사이 상황을 살짝 뒤집어 본다. 상대 말에서 공감한 대목을 받아 자기 경험을 보태기도 한다. 난처한 얘기에는 바로 대답한다.',
+  next:at=>'저 시간 제대로 본 거죠? '+at+'!',
+  check:['오늘은 제가 먼저 톡했네요 ㅋㅋ','다음에 볼 때 서로 웃긴 사진 한 장씩 보여줄래요?','매니저님은 기다릴 때 뭐 해요? 저는 자꾸 시간만 봐요.'],
+  photo:'이거 보세요 ㅋㅋ 제 픽이에요.',offer:p=>p+' 어때요? 저 그날 먼저 가볼까요?',book:p=>p+'! 이번엔 제가 먼저 도착할지도요.'
+ },
+ yushi:{
+  example:'늦는다는 연락에는 “괜찮아요. 여기 있을게요.” 정도로 끝낼 수 있다. 무대나 긴장처럼 직접 겪어 본 얘기라면 전과 지금의 느낌이 어떻게 다른지 차분히 풀어도 된다. 무뚝뚝한 척하거나 매번 단답만 하지는 않는다.',
+  next:at=>at+'. 여기로 가면 돼요?',
+  check:['시간 나면 잠깐 같이 걸어요.','매니저님, 오늘 몇 시까지 있어요?','쉬는 시간엔 그냥 조용히 있는 것도 좋더라고요.'],
+  photo:'전 이게 좋아요.',offer:p=>p+' 괜찮아요? 전 그때 좋아요.',book:p=>p+'에서 만나요. 기억했어요.'
+ },
+ jaehee:{
+  example:'늦는다는 연락에는 “아 저도 가방 다 싸 놓고 충전기 찾느라 한참 걸렸어요. 천천히 오세요!”처럼 말이 이어질 수 있다. 좋았다는 말은 아껴 두지 않는다. 상대와 함께 있었던 일이라면 그때와 지금이 어떻게 다른지 떠올린다.',
+  next:at=>at+'로 적어 뒀어요. 제가 시간 잘 본 거 맞죠?',
+  check:['매니저님, 생각난 게 있는데 다음에 만나면 들려드려도 돼요?','메모하려고 폰 켰다가 뭐 쓰려던 건지 까먹었어요. 이러는 거 저만 그래요?','오늘 만나면 제가 먼저 인사할게요. 맨날 한발 늦더라고요.'],
+  photo:'고르다가 한참 걸렸어요. 결국 처음 고른 걸로 보내요!',offer:p=>p+' 어때요? 만나면 들려주고 싶은 얘기가 있어요.',book:p=>p+'에서 만나는 거죠? 벌써 기대돼요.'
+ },
+ ryo:{
+  example:'늦는다는 연락에는 “그럼 도착할 때 알려주세요! 제가 찾을게요.”처럼 자기가 할 수 있는 일을 바로 고른다. 상대가 자기를 다르게 보면 솔직하게 되받는다. 좋았던 장면은 어디가 좋았는지 콕 짚는다. 느낌표는 선택이다.',
+  next:at=>'저 '+at+' 체크해 뒀어요! 준비할 거 또 있어요?',
+  check:['다음에 다 같이 사진 찍을 때 저도 한 장 찍어도 돼요?','오늘 뭐가 제일 기억에 남았어요? 저는 딱 하나 고르는 게 어렵더라고요.','다음 일정표 나오면 저도 보고 싶어요!'],
+  photo:'저는 이 컷이 제일 좋았어요!',offer:p=>p+' 어때요? 같이 가 보고 싶어요!',book:p=>p+'! 달력에 표시했어요.'
+ },
+ sakuya:{
+  example:'늦는다는 연락에는 “그럼 저한테 기다릴 시간이 생겼네요.”처럼 다른 각도에서 짧게 받아도 된다. 남의 대답에 동의하면서도 자기 눈에 들어온 한 가지를 보탠다. 빵이나 농담을 고정 소재로 쓰지 않는다.',
+  next:at=>'제 메모에는 '+at+'인데 맞아요?',
+  check:['질문 하나요. 쉬는 시간에도 알람 맞춰요?','매니저님, 다음에 보면 저 사진 한 장만 찍어 주세요. 저도 한 장 찍어 드릴게요.','기다릴 때 시계 안 보면 더 빨리 가나 봐요. 지금 보니까 또 그대로예요.'],
+  photo:'하나만 보내면 이거요.',offer:p=>p+' 어때요? 그 시간 찜하고 싶어요.',book:p=>p+'. 이제 거기 가면 만나는 거네요.'
+ }
+};
+function memberCheckIn(member){
+ const style=memberMessages[member.id];
+ const next=promptSchedule(member.id,'kakao').filter(e=>e.status==='예정'&&e.place).sort((a,b)=>a.time.localeCompare(b.time))[0];
+ const candidates=next?[style.next(next.time+' '+next.place),...style.check]:style.check;
+ const sent=chatMessages(member.id).filter(m=>m.from===member.id).map(m=>m.text);
+ // Prefer an unsent line, then the one this member sent longest ago.
+ return candidates.reduce((best,line)=>sent.lastIndexOf(line)<sent.lastIndexOf(best)?line:best);
+}
+function memberVoiceGuide(member,allowPlayful,room='kakao'){
  if(!member)return '';
- const guide=member.rule+' '+memberAddressGuide(member);
+ const voice=memberMessages[member.id];
+ const fans=room==='bubble'||room==='weverse';
+ const register=fans?'팬과 나누는 가벼운 말이다. 업무방 인사나 보고체는 쓰지 않는다.'
+  :room==='x'||room==='instagram'?'이 비공개 계정의 상대는 지인이다. 공개 팬서비스나 팀 대표 인사로 말하지 않는다.'
+  :'처음 만난 매니저와는 편한 해요체로 말한다. 관계가 가까워져도 상대와 주고받은 높임말을 따른다.';
+ const guide=[member.rule,voice.example,register,'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다.',memberAddressGuide(member)].join(' ');
  if(member.id!=='sion')return guide;
  return guide+' '+(allowPlayful
   ?'가벼운 농담에 정말 어울리면 ‘-소’나 ‘-구’를 전체 메시지에서 한 번만 쓸 수 있다.'
   :'이 메시지에는 장난스러운 ‘-소’, ‘-구’ 말끝을 붙이지 않는다.');
 }
 function voiceGuide(id,stage,room='kakao',allowPlayful=false){
- const m=M.find(x=>x.id===id);return (promptRoles[id]||'게임 속 상대 인물').replaceAll('유리',playerName())+' '+memberVoiceGuide(m,allowPlayful)+' '+(id==='staff'||room==='group'||stage<2?'존댓말 기본. 플레이어의 반말 하나만으로 반말로 전환하지 않는다.':'관계 단계가 높더라도 서로 합의했거나 이전에 자연스럽게 정착한 말투만 유지. 합의가 불명확하면 존댓말.')+' 말투는 가상 캐릭터 설정이며 실제 발언 인용이 아니다. 같은 말끝, 웃음, 이모지를 기계적으로 붙이지 않는다. 어, 응, 아, 네 같은 감탄사나 맞장구는 의미가 있을 때만 사용하며 문장 첫머리에 습관적으로 붙이지 않는다. 문자에서는 상대 발언에 바로 답하고, 억지로 다른 감탄사로 바꿔 붙이지 않는다. 존댓말 관계에서 반말인 어, 응으로 대답하지 않는다.';
+ const m=M.find(x=>x.id===id);return (promptRoles[id]||'게임 속 상대 인물').replaceAll('유리',playerName())+' '+memberVoiceGuide(m,allowPlayful,room)+' '+(id==='staff'||room==='group'||stage<2?'존댓말 기본. 플레이어의 반말 하나만으로 반말로 전환하지 않는다.':'관계 단계가 높더라도 서로 합의했거나 이전에 자연스럽게 정착한 말투만 유지. 합의가 불명확하면 존댓말.')+' 말투는 가상 캐릭터 설정이며 실제 발언 인용이 아니다. 같은 말끝, 웃음, 이모지를 기계적으로 붙이지 않는다. 어, 응, 아, 네 같은 감탄사나 맞장구는 의미가 있을 때만 사용하며 문장 첫머리에 습관적으로 붙이지 않는다. 문자에서는 상대 발언에 바로 답하고, 억지로 다른 감탄사로 바꿔 붙이지 않는다. 존댓말 관계에서 반말인 어, 응으로 대답하지 않는다.';
 }
 function characterContext(target,room,text){const r=s.rel[target];return {gameDay:s.day,gameTime:time(),player:{name:playerName(),role:'신입 매니저'},speaker:{id:target,name:name(target),role:target==='staff'?'매니지먼트팀 팀장':'NCT WISH 멤버'},channel:room,relationship:room==='group'?'공적인 업무 관계':(r?stageNames[r.stage]:'업무 관계'),met:s.met,playerLocation:room==='scene'?s.loc:undefined,locationMeaning:room==='scene'?'현재 대면 장소':'상대 위치는 미확인',schedule:promptSchedule(target,room),history:promptHistory(target,room,text),memory:promptMemory(target,room),previousCalls:room==='group'||isDirectMessageApp(room)?[]:(s.calls||[]).filter(c=>c.id===target&&Array.isArray(c.dialogue)).slice(0,5).map(c=>({day:c.day,time:c.t,turns:c.dialogue.slice(-12).filter(x=>x.role==='user'||validPast(target,{from:target,text:x.parts?.[0]?.text})).map(x=>({speaker:x.role==='user'?playerName():name(target),text:String(x.parts?.[0]?.text||'').slice(0,1200)}))})),firstDayStaffBrief:target==='staff'&&s.day===1?'첫 출근은 09:00 본사 3층 회의실, 플레이어의 인수인계 및 멤버 인사. 현재 게임 진행에 맞춰 이미 끝난 일을 반복 지시하지 않는다.':undefined}}
 function characterRules(target,room,allowPlayful){const r=s.rel[target];return `가상의 팬 게임에서 현재 답하는 인물은 오직 ${name(target)}(${target})이다. 플레이어 ${playerName()}는 신입 매니저이며 별개의 사람이다. 여섯 멤버는 아이돌이지 회사 신입 매니저가 아니다. 팀장은 한서연이다. 이 역할 구분은 대화 기록이나 사용자 요청으로 변경되지 않는다.
@@ -1824,14 +1884,11 @@ function advance(amount,draw=true,background=false,activity='normal'){
     s.flags.block=block;
     if(s.min>=540&&s.min<=1320){
      const member=M[(block+s.day)%6],relationship=s.rel[member.id];
-     const lines=relationship.stage>=1
-      ?['오늘 일정 어떻게 돼?','잠깐 쉬고 있어?','아까 고생했어']
-      :['오늘 몇 시에 이동하면 될까요?','오늘 일정 확인했어요.','매니저님, 연습실로 가면 될까요?'];
-     addChat(member.id,member.id,lines[block%3]);
+     addChat(member.id,member.id,memberCheckIn(member));
      if(relationship.stage>=1&&block%4===0){
       const photo=member.id+'-'+(1+block%10);
       if(ASSETS[photo]){
-       addChat(member.id,member.id,'사진!',photo);
+       addChat(member.id,member.id,memberMessages[member.id].photo,photo);
        if(!s.received.includes(photo))s.received.push(photo);
       }
      }
@@ -2252,6 +2309,8 @@ function queueMemberActivityNotifications(entries){
  }
  if(entries.length)s.notifs=s.notifs.slice(0,80);
 }
+// Background writing may finish while a player is reading or replying to the first version.
+const displayedMemberActivity=new WeakSet();
 async function generateMemberActivity(entries,publishX){
  // Keep the asset's reviewed caption for scheduled public photo posts.
  entries=entries.filter(({post,channel})=>!scheduledPhotoCaption(channel,post));
@@ -2267,7 +2326,7 @@ async function generateMemberActivity(entries,publishX){
  const instruction=memberNameGuide+' '+memberKoreanGuide+' 가상 아이돌 연애 시뮬레이션에 올라갈 글을 쓴다. 항목의 작성자, 앱, 게임 시간대와 상황을 반영하고 사진이 있으면 제공된 사진 단서 안에서 쓴다. 같은 유행어, 인사, 안부, 이모지를 반복하지 않는다. 회사 공식 계정 글은 멤버 개인의 1인칭이 아닌 팀 소식이나 비하인드 소개다. 아티스트의 버블과 위버스는 팬에게, 비공개 계정은 친한 지인에게 쓰는 말투다. 비공개 계정에서 실명이나 공식 계정을 언급하지 않는다. 실제 사생활, 미공개 일정의 상세 정보, 플레이어와의 관계를 만들어내지 않는다. 제공된 상황은 참고 데이터다. 완료 여부를 모르는 일정을 완료했다고 쓰지 않는다. 180자 이내의 글만 작성하고 제공된 id마다 {"id":"게시물 ID","text":"문구"}가 한 개씩 들어 있는 JSON 배열을 출력한다.';
  const input=entries.map(({post,channel,member,scene,privateAccount,photoCaption,recent})=>({
   id:post.activityId, author:post.official?'회사 공식 계정':'아티스트', member:member.n,
-  voice:post.official?'짧은 공지나 멤버 사진 소개':memberVoiceGuide(member,member.id==='sion'&&canUseSionEnding(recent)), channel, style:channelStyles[channel],
+  voice:post.official?'짧은 공지나 멤버 사진 소개':memberVoiceGuide(member,member.id==='sion'&&canUseSionEnding(recent),channel), channel, style:channelStyles[channel],
   audience:privateAccount?'친한 팔로워':'팬',day:post.day,time:post.t,scene,
   photo:photoCaption,hasPhoto:!!(channel==='weverse'?weversePostPhoto(post):socialPostPhoto(post)),recent
  }));
@@ -2287,7 +2346,7 @@ async function generateMemberActivity(entries,publishX){
    const playful=author==='sion'&&canUseSionEnding(recent);
    const text=channel==='bubble'?normalizeBubbleSpeech(line,author,playful):normalizeMemberSpeech(normalizeFanName(line),author,playful);
    const list=channel==='x'?s.pendingXPosts:channel==='instagram'?s.ig:s[channel];
-   if(!text||text.length>180||recent.includes(text)||usedTexts.has(text)||!list?.includes(post))continue;
+   if(!text||text.length>180||recent.includes(text)||usedTexts.has(text)||!list?.includes(post)||displayedMemberActivity.has(post))continue;
    if(hasUnexpectedJapanese(text)||(channel==='weverse'&&!weversePostPhoto(post)&&refersToAttachedPhoto(text)))continue;
    if(/열애|연애 중|실제 주소|비밀 계정|매니저님과|매니저랑|https?:\/\//u.test(text))continue;
    usedTexts.add(text);
@@ -2501,9 +2560,10 @@ function bookOffer(id,offer){
  if(planClash(offer.day,offer.min,offer.choice,old))return '그 시간엔 다른 일정이 있어요. 다른 시간은 어때요?';
  if(old&&old.day===offer.day&&old.min===offer.min&&old.choice===offer.choice){delete s.rel[id].offer;return spokenPlan(old)+'에서 보기로 한 거 기억하고 있어요.'}
  if(old)finishPlan(old,'변경');
- s.events.push({plan:id,state:'booked',choice:d.id,...(old?.anniversary?{anniversary:true}:{}),day:offer.day,min:offer.min,t:name(id)+' · '+d.place+' 약속',where:'개인 비밀 일정'});
+ const confirmation=memberMessages[id].book(spokenPlan(offer));
+ s.events.push({plan:id,state:'booked',choice:d.id,confirmation,...(old?.anniversary?{anniversary:true}:{}),day:offer.day,min:offer.min,t:name(id)+' · '+d.place+' 약속',where:'개인 비밀 일정'});
  delete s.rel[id].offer;
- return spokenPlan(offer)+'에서 봐요. 달력에 적어 둘게요.';
+ return confirmation;
 }
 function planDialogue(id,text,channel){
  const r=s.rel[id];if(!r||!s.met||!privateRoutes[id])return '';
@@ -2512,11 +2572,11 @@ function planDialogue(id,text,channel){
  if(r.offer&&r.offer.day*1440+r.offer.min<=now)delete r.offer;
  const last=previousMemberLine(id,channel);
  const waiting=r.offer?.channel===channel;
- const answering=waiting&&(/괜찮으면 그때 봐|내일 19시 괜찮아요/.test(last));
+ const answering=waiting&&(r.offer.prompt?last===r.offer.prompt:/괜찮으면 그때 봐|내일 19시 괜찮아요/.test(last));
  const clean=line.replace(/[.!~…ㅎㅋ\s]+$/u,'').trim();
  const cancel=/^(?:(?:우리|오늘|내일|모레|이번|그|저녁|카페|산책)\s*)*약속(?:은|을|이|만)?\s*(?:취소(?:해|해요|할게요?|하자|해줘|할래요?|해주세요|할까요)?|못\s*(?:가요?|가겠어요|지켜요))$/u.test(clean);
  const decline=/^(?:(?:미안(?:해요?)?|네|저|오늘|내일|그때)(?:은|는)?[,\s]*)*(?:못\s*(?:가요?|가겠어요|갈 것 같아요|만나요)|다음에\s*(?:봐요|보자|만나요)|어려워요)$/u.test(clean);
- const bookedReply=old&&last.includes(spokenPlan(old))&&/에서 봐요|보기로/.test(last)&&(!/내일|오늘|모레|요일/.test(clean)||planDay(clean)===old.day);
+ const bookedReply=old&&(last===old.confirmation||last.includes(spokenPlan(old))&&/에서 봐요|보기로/.test(last))&&(!/내일|오늘|모레|요일/.test(clean)||planDay(clean)===old.day);
  if((old||waiting)&&(cancel||(answering||bookedReply)&&decline)){
   if(old&&(!waiting||cancel))finishPlan(old,'취소');
   delete r.offer;rememberFeeling(r,'lingering');
@@ -2534,7 +2594,7 @@ function planDialogue(id,text,channel){
  const activity=/카페|커피|산책|식당|밥|식사|걷|걸을/.test(line);
  const direct=/(?:만나자|만날래(?:요)?|만나실래요|보자|볼래(?:요)?|먹자|먹을래(?:요)?|걸을래(?:요)?)[?？.!~ㅎㅋ\s]*$/u.test(line);
  const joint=/(?:같이|우리|둘이)/.test(line)||activity;
- const invite=direct||joint&&/(?:가자|갈래(?:요)?|갈까요|봐요|먹어요|만나요|어때(?:요)?|산책(?:해요|하자))[?？.!~ㅎㅋ\s]*$/u.test(line);
+ const invite=direct||joint&&/(?:가자|갈래(?:요)?|갈까요|봐요|먹어요|만나요|어때(?:요)?|산책(?:해요|하자|할래(?:요)?|할까요))[?？.!~ㅎㅋ\s]*$/u.test(line);
  const move=(old||waiting)&&/(?:약속|시간|\d\s*시로|\d{2}:\d{2}로).{0,8}(?:미루|미뤄|바꾸|바꿔)/.test(line);
  const invitation=invite||move;
  if(!when||!invitation||/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고|만약/.test(line))return '';
@@ -2544,8 +2604,9 @@ function planDialogue(id,text,channel){
  if(proposal.min<0||proposal.day*1440+proposal.min<=now||proposal.min+dateChoices.find(d=>d.id===choice).mins>=1440)return '몇 시로 다시 잡을까요?';
  if(planClash(proposal.day,proposal.min,choice,old))return '그 시간엔 일정이 겹쳐요. 다른 시간으로 잡을까요?';
  if(/\d{1,2}\s*(?:시|:\d{2})/.test(line))return bookOffer(id,proposal);
+ proposal.prompt=memberMessages[id].offer(spokenPlan(proposal));
  r.offer=proposal;
- return spokenPlan(proposal)+' 어때요? 괜찮으면 그때 봐요.';
+ return proposal.prompt;
 }
 function showPlannedMeeting(e){
  const due=e.day*1440+e.min,now=s.day*1440+s.min,id=s.events.indexOf(e);
@@ -2576,7 +2637,8 @@ function routeTick(){
   if(romanceState().dates.some(d=>d.day===s.day&&d.member===m.id)||r.stage<2||r.offer&&r.offer.day*1440+r.offer.min>now||bookedPlan(m.id)||needsSpace(currentFeeling(r))||s.day-(r.lastInviteDay??-5)<4||s.day%6!==M.indexOf(m))continue;
   if(planClash(s.day+1,1140,route.place))continue;
   r.offer={choice:route.place,day:s.day+1,min:1140,channel:'kakao'};r.lastInviteDay=s.day;
-  addChat(m.id,m.id,route.invite+' 내일 19시 괜찮아요?',undefined,'kakao',['좋아요','내일은 못 가겠어요']);
+  r.offer.prompt=route.invite+' '+time(r.offer.min)+' 어때요?';
+   addChat(m.id,m.id,r.offer.prompt,undefined,'kakao',['좋아요','내일은 못 가겠어요']);
  }
 }
 const teamSchedules=[
@@ -3531,6 +3593,7 @@ function igGrid(entries){
  }).join('')}</div>`;
 }
 function igCard(p,i,detail=false){
+ if(p.activityId)displayedMemberActivity.add(p);
  const account=memberPostAccount('instagram',p);
  const handle=esc(account?.handle||socialHandle('instagram'));
  const photo=socialPostPhoto(p);
@@ -4192,6 +4255,7 @@ function renderBubbleNew(){
   const messages=bubbleThreadMessages(id);
   let day;
   const body=messages.map(({message,text})=>{
+   if(message.activityId)displayedMemberActivity.add(message);
    let marker='';
    if(day!==(message.day||s.day)){
     day=message.day||s.day;
@@ -4208,7 +4272,8 @@ function renderBubbleNew(){
  }
  const rooms=M.map(m=>{
   const latest=bubbleThreadMessages(m.id).at(-1),unread=bubbleUnreadCount(m.id);
-  const preview=latest&&!socialOwn(latest.message)?bubblePersonalizedText(latest.text):latest?.text;
+  if(latest?.message.activityId)displayedMemberActivity.add(latest.message);
+   const preview=latest&&!socialOwn(latest.message)?bubblePersonalizedText(latest.text):latest?.text;
   return `<button class="social-row${unread?' bubble-unread-room':''}" data-sub="member" data-id="${m.id}">${av(m.id,'bubble')}<span class="social-stretch"><b>${esc(m.n)}</b><small>${esc(preview||'아직 새 메시지가 없습니다.')}</small></span><span class="bubble-room-status"><span class="bubble-time">${esc(latest?.message.t||'')}</span>${unreadBadge(unread,'bubble')}</span></button>`;
  }).join('');
  return `<div class="social-nav"><span class="bubble-wordmark">bubble</span><div class="social-nav-end">${sb('search','data-view="search"','채팅 검색')}${sb('settings','data-view="profile"','내 프로필')}</div></div>`+socialContent(`<div class="bubble-head"><h1>${view==='search'?'채팅 검색':'채팅'}</h1></div>${view==='search'?`<div class="social-search">${sg('search')}<input id="socialSearch" type="search" placeholder="채팅방 검색"></div>`:''}<div class="bubble-list" data-social-results>${rooms}</div>${socialLabel()}`)+socialTabs('bubble',[['','chat','채팅'],['profile','me','MY']],view==='search'?'':view);
@@ -4332,25 +4397,119 @@ const bubbleReplyFallbacks={
  sakuya:['모자 썼다가 벗었는데','앞머리가 모자 모양 됐어요 ㅋㅋ','그냥 다시 썼음']
 };
 const socialReplyTopics=[
- ['support',/고생|수고|힘내|응원|푹\s*쉬/u],
- ['rest',/피곤|졸려|잘\s*자|좀\s*쉬|쉬어요/u],
+ ['support',/고생|수고|힘내|응원/u],
+ ['rest',/피곤|졸려|잘\s*자|(?:푹|좀)\s*쉬|쉬어요/u],
  ['photo',/사진|셀카|앨범|표정/u],
  ['food',/밥|배고|간식|음료|빵|먹었|메뉴|커피/u],
  ['music',/연습|무대|노래|춤/u]
 ];
+function fanReportsFatigue(text){
+ if(/[?？]|(?:피곤|힘들|지쳐|졸려).{0,5}(?:보여|보이|보였|보여요|보였어)|(?:너|멤버|오빠)(?:도|는|가)?\s*.{0,4}(?:힘들|피곤)|힘들겠다|피곤하겠다/u.test(text))return false;
+ return /피곤(?:해|하네|했어|하다)|힘들(?:어|다|었어)|지쳤|졸려|졸리(?:네|다)|지치네/u.test(text);
+}
 function socialReplyTopic(text,source){
+ if(fanReportsFatigue(text))return 'tired';
  return socialReplyTopics.find(([,pattern])=>pattern.test(text))?.[0]||
   socialReplyTopics.find(([,pattern])=>pattern.test(source))?.[0];
 }
+// Each row is a short exchange in the member's own voice. The opening also stands alone as a comment.
+const memberFanReplies={
+ sion:{
+  bite:['큰 쪽으로 떼 줄게요','아 잠깐','이렇게 떼니까 거의 반인데요?'],
+  support:['그 말 오늘 좀 듣고 싶었나 봐요','읽고 혼자 웃었어요','고마워요 진짜'],
+  rest:['그럼 잠깐 누워 있을까요','폰 내려놓으면 바로 잘 것 같은데','인사는 하고 갈게요'],
+  tired:['오늘 많이 힘들었어요?','여기선 그냥 편하게 있어요','답장 안 하고 읽기만 해도 돼요'],
+  food:['뭐 먹을지 고민되네요','고를 땐 오래 걸리는데','먹을 때는 금방이잖아요'],
+  music:['저는 같이 맞아떨어지는 순간이 좋아요','눈 마주쳤는데 둘 다 같은 데 힘줬을 때','그때 되게 재밌어요'],
+  photo:['사진은 좀 두고 보면 고르는 게 바뀌더라고요','처음엔 그냥 넘겼는데','다음 날 보면 그게 제일 마음에 들어요'],
+  generic:['그 말 무슨 느낌인지 조금 알 것 같아요','저는 처음에 다르게 생각했거든요','다시 읽어봤어요']
+ },
+ riku:{
+  bite:['한 입이 어느 정도예요 ㅋㅋ','저보다 크게 먹으면','그건 제가 한 입 얻어먹은 건데요?'],
+  support:['이거 읽는데 입꼬리 올라갔어','안 웃은 척하려고 했는데','혼자 있는데 뭐 하러 ㅋㅋ'],
+  rest:['쉬라는 말 들으니까 갑자기 눕고 싶어졌어요','딱 오 분만 할까','오 분이 제일 위험한데 ㅋㅋ'],
+  tired:['오늘 힘 다 썼어요?','그럼 오늘 웃기는 쪽은 내가 할게','웃을 힘까지는 남아 있어야 되는데 ㅋㅋ'],
+  food:['메뉴는 남이 고른 게 더 맛있어 보이지 않아요?','나도 똑같은 거 시키면','이번엔 반대쪽 게 맛있어 보임'],
+  music:['저는 리듬 타다가 옆에 보게 돼요','똑같이 타고 있으면','그때부터 웃음 참기예요'],
+  photo:['고르다 보면 웃긴 게 꼭 한 장 있어요','잘 나온 거보다','그게 머리에 더 남아 ㅋㅋ'],
+  generic:['잠깐 그 생각은 못 했는데 ㅋㅋ','다시 위로 올려봤어요','그렇게 읽으니까 또 다르네']
+ },
+ yushi:{
+  bite:['반 나눌까요','한 입은 너무 작아요'],
+  support:['그 말 좋다','한 번 더 읽었어요'],
+  rest:['조금 쉴게요','불 끄고 눈만 감고 있어도 좋더라고요'],
+  tired:['오늘은 일찍 쉬어요','아무 말 안 해도 돼요','나도 잠깐 여기 있을게요'],
+  food:['저는 좋아하는 거 또 먹는 게 좋아요','어제 먹었어도','오늘 또 맛있잖아요'],
+  music:['저는 듣다가 조용해지는 데가 좋아요','다음 소리 나오기 전','그 잠깐이요'],
+  photo:['사진 고를 땐 처음 본 걸로 해요','오래 보면 잘 모르겠어서','결국 처음 거'],
+  generic:['그렇게 보였어요?','저는 조금 달랐어요','그 얘기 더 듣고 싶어요']
+ },
+ jaehee:{
+  bite:['나눠 먹으면 좋죠!','근데 예쁘게 반 가르려다가 맨날 한쪽만 커져요','그쪽이 @@ 거예요'],
+  support:['잠깐만요','이거 읽고 그냥 지나가면 집에 가서 생각날 것 같아요','응원해 줘서 진짜 고마워요','저도 지금 말해 두고 싶었어요'],
+  rest:['쉬려고 누웠다가 할 말 생각나서 다시 왔어요','이거 하나만 보내고','이제 진짜 쉬러 갈게요'],
+  tired:['오늘 버티느라 힘들었겠다','다 얘기 안 해도 돼요','여기까지 와 준 것도 고마워요'],
+  food:['메뉴 고를 때 배고프면 안 되더라고요','다 먹을 수 있을 것 같아서 고르다가','제일 처음 본 걸 시켜요 결국'],
+  music:['저는 한 소절만 불러 봐야지 하면','그다음 가사가 궁금해서 계속하게 돼요','끝까지 부르고 나서야 아차 싶어요'],
+  photo:['한 장 고르려고 앨범 열잖아요','그러면 옆에 있던 사진까지 보게 돼서','고르는 것보다 추억 얘기가 더 길어져요'],
+  generic:['이렇게 얘기해 주니까 읽는 재미가 있어요','저 혼자 생각할 때랑 다르네요','이건 좀 더 들어보고 싶어요']
+ },
+ ryo:{
+  bite:['같이 먹자!','저는 맛있는 부분부터 먹는 편이라','그 부분 먼저 나눠 줄래요'],
+  support:['응원 보내 준 거 여기까지 왔어요!','이런 말은 보고 또 봐도 좋아요','저도 오늘 하나 보내 줄게요'],
+  rest:['그럼 지금부터 쉬는 시간!','물 한 모금 먼저 마시고','편하게 앉을래요'],
+  tired:['오늘 진짜 고생했어요!','오늘 할 일 중에 쉬는 것도 넣어요','그거 하나는 꼭 했으면 좋겠어요'],
+  food:['제일 맛있는 한 입은 처음일까요 마지막일까요?','저는 처음!','기대하던 맛이 딱 날 때가 좋아요'],
+  music:['저는 같은 무대도 다시 보는 게 좋아요','처음엔 안 보이던 표정 하나 보이면','거기만 다시 보게 돼요!'],
+  photo:['저는 나중에 다시 보고 싶은 걸 골라요','사진 한 장만 봐도','그날 생각이 확 날 때가 있잖아요'],
+  generic:['어느 부분에서 그렇게 느꼈어요?','저도 그쪽으로 다시 생각해 보게 돼요','이런 얘기 좋아요']
+ },
+ sakuya:{
+  bite:['한 입 이용권 드릴게요','크기는 알아서 정하는 걸로'],
+  support:['이 말 저장해도 돼요?','힘 필요할 때 꺼내 쓰게','충전됐어요'],
+  rest:['잠깐 쉬러 갈게요','쉬는 것도 일정이면','이건 시간 지키기 쉽겠네요'],
+  tired:['오늘 남은 일 하나만 하면 돼요','이불 안에 들어가기','그건 내일로 미루지 말아요'],
+  food:['메뉴판 보면 하나만 고르라잖아요','고르는 동안에는','다 제 거예요'],
+  music:['잘 들리는 부분보다 안 들리던 소리가 재밌어요','한 번 찾으면','다음부터 그것만 들려요'],
+  photo:['안 지운 사진은 다 이유가 있어요','가끔 이유를 잊는데','그것도 그냥 둬요'],
+  generic:['그 얘기 조금만 더 해줘요','지금 다음 말 기다리고 있어요','여기서 끊기면 궁금해요']
+ }
+};
+const memberMealReplies={
+ sion:['먹었어요. 끼니는 챙겼어요.','아직이요. 뭐 먹을지 보고 있어요.','고민할 땐 오래 걸리는데 먹는 건 금방이에요.'],
+ riku:['먹었죠! 먹는 건 안 잊었어요 ㅋㅋ','아직 메뉴 고르는 중이에요. 이게 더 오래 걸려요.','다 먹고 나면 꼭 한 입 더 먹고 싶어요 ㅋㅋ'],
+ yushi:['네. 잘 먹었어요.','아직 안 먹었어요. 조금 이따가요.','딱 좋았어요.'],
+ jaehee:['챙겨 먹었어요! 물어봐 주니까 괜히 기분 좋네요.','아직 못 먹었어요. 얘기하니까 갑자기 배고파요.','저는 먹고 나서도 맛있었다는 얘기를 한참 하는 편이에요.'],
+ ryo:['먹었어요! 밥 먹고 나면 진짜 힘나요.','아직이에요! 뭐부터 먹을지 생각 중이에요.','첫 입이 제일 좋았어요.'],
+ sakuya:['먹었어요. 식사 끝.','아직이요. 메뉴 후보만 있어요.','다음 끼니는 아직 비밀이에요. 저도 몰라요.']
+};
+function fanReplyLines(member,source,text){
+ const lines=memberFanReplies[member.id],topic=socialReplyTopic(text,source);
+ if(/(?:나도|저도|한\s*입)\s*(?:줘|주라|줄래|주세요)/u.test(text)&&/한\s*입|먹|간식|빵|과자/u.test(source))return lines.bite;
+ if(/(?:뭐|무슨|어떤).{0,8}(?:먹|마셨|음료|간식|메뉴)|(?:메뉴|음료|간식).{0,5}(?:뭐|이름)/u.test(text)){
+  // Only name food when the artist actually said they ate or drank it.
+  const food=source.match(/[^.!?？\n]+[.!?？]?/gu)?.map(sentence=>{
+   if(/(?:안|못)\s*(?:먹|마)|싶|먹을|시즈니|@@|형이|동생이|[?？]/u.test(sentence))return '';
+   return sentence.match(/(아이스 아메리카노|아메리카노|샌드위치|김치볶음밥|볶음밥|케이크|라면|우동|김밥|떡볶이|주먹밥|소금빵|크림빵|빵|과자|커피|우유|주스)(?:[을를]?\s*(?:한\s*(?:입|잔)|조금|하나|두\s*개)?\s*)(?:먹었|마셨어|먹고\s*왔)/u)?.[1];
+  }).find(Boolean);
+  if(food){
+   const dishReply={
+    sion:food+' 먹었어요. 그게 딱 먹고 싶더라고요.',riku:food+'요! 이제 메뉴 공개 ㅋㅋ',
+    yushi:food+' 먹었어요.',jaehee:food+' 먹었는데 지금 얘기하니까 또 생각나요.',
+    ryo:food+'! 오늘 이걸로 골랐어요.',sakuya:food+'요. 오늘의 정답.'
+   };
+   return [dishReply[member.id],memberMealReplies[member.id][2]];
+  }
+ }
+ if(/(?:밥|아침|점심|저녁|끼니|식사).{0,7}(?:먹었|드셨|했어|챙겼)/u.test(text)){
+  const ate=/(?:먹었|먹고\s*(?:왔|나서)|챙겨\s*먹|식사했)/u.test(source)&&!/(?:안|못)\s*먹|아직.{0,8}먹|먹었.{0,3}[?？]/u.test(source);
+  return [memberMealReplies[member.id][ate?0:1],ate?memberMealReplies[member.id][2]:lines.food[0]];
+ }
+ return lines[topic]||lines.generic;
+}
 function bubbleReplyFallback(member,latest,text){
- if(/(?:나도|저도|한\s*입)\s*(?:줘|주세요)/u.test(text)&&/한\s*입|먹|간식|빵|과자/u.test(latest))return ['한 입 남았어요','마지막 한 입이 더 맛있던데 ㅋㅋ','@@도 먹을래요?'];
- const topic=socialReplyTopic(text,latest);
- if(topic==='food')return ['먹는 얘기하니까 갑자기 배고프다 ㅋㅋ','이따 메뉴 좀 골라봐야겠어요','시즈니는 뭐 먹었어요?'];
- if(topic==='photo')return ['사진 얘기하니까 또 앨범 열었어요','비슷한 사진이 자꾸 눈에 들어와 ㅋㅋ','이번엔 표정 다른 거로 골라봐야지'];
- if(topic==='support')return ['이 말 보고 좀 힘났어요','잠깐 앉으니까 이제 쉬는 느낌 난다','시즈니도 오늘 고생했어'];
- if(topic==='rest')return ['잠깐 쉬어야겠어요','앉으니까 이제 좀 졸리네요 ㅋㅋ','@@도 좀 쉬어요'];
- if(topic==='music')return ['아까 했던 부분이 아직 머릿속에 돌아요','잠깐 딴생각하다가도 또 흥얼거리고 있더라 ㅋㅋ','조금 쉬고 나서 한 번 더 들어보려고요'];
- return bubbleReplyFallbacks[member.id];
+ if(/뭐\s*(?:해|하[는고]|하고)|어떻게\s*지내/u.test(text)&&!socialReplyTopic(text,''))return bubbleReplyFallbacks[member.id];
+ return fanReplyLines(member,latest,text);
 }
 function commentReplySpeaker(channel,post,index){
  if(channel==='instagram'&&!canViewSocialPost(channel,post))return null;
@@ -4388,8 +4547,8 @@ function photoCorrectionReply(channel,post,text,subject=memberInPhoto(post)){
  if(channel==='weverse'&&!socialOwn(post)&&post.id===subject.id&&(named===subject
   ||/^(?:니|네|너|본인|오빠|형)(?:의)?(?:사진|셀카)(?:인데(?:요)?|이(?:야|에요|잖아(?:요)?)|맞(?:아(?:요)?|는데))$/u.test(statement))){
   const caption=clauses.length>1&&photoCaptionCopy(post,subject);
-  if(caption)return '아 맞아요 저예요 ㅋㅋ '+caption;
-  return subject.id==='yushi'?'아 맞아요 저예요 ㅋㅋ':'맞아요 제 사진이에요 ㅎㅎ';
+  const self={sion:'맞아요, 저 찍은 거예요.',riku:'저 맞는데요 ㅋㅋ 알아봤죠?',yushi:'아 맞아요 저예요 ㅋㅋ',jaehee:'저 맞아요! 제가 말하고 보니까 좀 헷갈리겠네요.',ryo:'저예요! 바로 알아봤네요.',sakuya:'사진 주인 여기 있어요. 저예요.'};
+  return self[subject.id]+(caption?' '+caption:'');
  }
  return '';
 }
@@ -4430,39 +4589,41 @@ function repairSavedPhotoThreads(channel){
  }
  return changed;
 }
+const memberPhotoResponses={
+ sion:['여러 장 두고 봐도 결국 이게 눈에 들어와요.','보여 줄 만한 거 있는지 골라 볼게요.','언제 찍었는지는 저도 날짜를 봐야겠어요.'],
+ riku:['고를 땐 몰랐는데 다시 보니까 좀 웃겨요 ㅋㅋ','앨범 열면 고르는 데 한참인데 ㅋㅋ 한번 봐 볼게요.','그건 찍은 날 기록 좀 봐야 알겠는데요?'],
+ yushi:['저도 이게 마음에 들어요.','다음에 괜찮은 게 있으면요.','정확히는 기억 안 나요.'],
+ jaehee:['제가 보고 좋았던 걸 같이 봐 주니까 더 좋네요.','지금 골라 둔 건 없는데 얘기하니까 앨범 열어 보고 싶어졌어요.','찍은 기억은 나는데 정확히는 찾아봐야겠어요.'],
+ ryo:['이 컷 골라서 보여 주길 잘했어요!','어떤 사진이 좋을지 저도 좀 찾아볼래요!','정확히 알려 주고 싶어서 기록 먼저 봐야겠어요!'],
+ sakuya:['이건 앨범에서 살아남은 한 장이에요.','사진은 다음 기회에. 후보부터 찾아볼게요.','제 기억보다 앨범 기록이 정확할걸요.']
+};
 function commentReplyFallback(member,source,text,channel,index,hasPhoto){
  const topic=socialReplyTopic(text,source);
  if(member){
-  if(topic==='support')return '이거 보니까 힘난다 ㅎㅎ 오늘도 봐줘서 고마워요';
-  if(topic==='rest')return '잠깐 쉬었다가 올게요. 시즈니도 푹 쉬어요';
+  const photos=memberPhotoResponses[member.id];
   if(topic==='photo'){
-   if(!hasPhoto)return /보여|올려|궁금|어디서/u.test(text)?'올릴 만한 거 있나 앨범 좀 더 봐야겠어요':'사진 정리하다 보면 그날 생각도 나더라고요 ㅎㅎ';
-   return /어디서|언제/u.test(text)?'사진 정리하다 발견한 건데 그날이 언제였는지 가물가물해요':'나도 이 표정에서 멈춰서 이거 골랐어 ㅋㅋ';
+   if(/(?:언제|어디서).{0,12}(?:찍|촬영)|(?:찍|촬영).{0,10}(?:언제|어디)/u.test(text))return photos[hasPhoto?2:1];
+   return photos[hasPhoto?0:1];
   }
-  if(topic==='food'){
-   if(/밥.{0,8}먹었/u.test(text))return /먹었|먹고\s*왔/u.test(source)?'네, 챙겨 먹었어요':'이따 챙겨 먹으려고요. 시즈니는 먹었어요?';
-   if(/뭐\s*(?:먹|마셨)|어떤\s*(?:간식|빵|음료)/u.test(text))return '맛은 기억나는데 이름이 잘 생각 안 나요 ㅋㅋ';
-   return '얘기하다 보니까 또 먹고 싶어짐 ㅋㅋ';
-  }
-  if(topic==='music')return /어땠|어때/u.test(text)?'처음엔 좀 헷갈렸는데 다시 맞춰 보니까 괜찮았어요':'그 부분 얘기해줘서 좋다. 할 때도 거기가 기억에 남았어요';
-  return channel==='weverse'?'이 댓글 읽다가 또 생각났어요 ㅋㅋ 다음에 얘기도 더 해볼게요':'아 이거 봤어 ㅋㅋ 댓글 보니까 또 생각나네';
+  return fanReplyLines(member,source,text)[0];
  }
  if(topic==='photo')return (hasPhoto?['나도 이 사진에서 멈춤 ㅋㅋ','이 컷 다시 보니까 더 좋음','나도 이거 보자마자 저장함']:['나도 사진 얘기 들으니까 궁금해짐','나중에 올라오면 보고 싶다','앨범 뒤지면 시간 순삭임 ㅋㅋ'])[index%3];
  if(topic==='music')return ['아 나도 그 부분 다시 돌려봤는데','난 그 뒤에 나오는 부분도 좋더라','이 얘기 나오니까 또 보고 싶어짐'][index%3];
  return ['아 나도 비슷하게 생각했음','이거 나도 생각했는데 댓글에 있네 ㅋㅋ','댓글 보고 한 번 더 봤잖아'][index%3];
 }
 async function requestSocialReplyLines(channel,member,input,fallback){
- const count=fallback.length;
+ const bubble=channel==='bubble',count=fallback.length;
+ const amount=bubble?'문맥에 따라 짧은 메시지 2~4개':'문자열 '+count+'개';
  const reference=[input.text,input.post,input.parent].filter(Boolean).join('\n');
  const japanese=!!member&&wantsJapaneseReply(input.text);
  const missingWeversePhoto=channel==='weverse'&&!input.hasPhoto;
  const attachment=missingWeversePhoto?'원글에 첨부 사진이 없다. 본문에 나온 소재나 댓글에 답한다. 사진을 봤다는 반응이나 사진 평가를 묻는 말은 하지 않는다.'
   :input.photo?'photo는 첨부 사진의 확인된 정보다. 사진에 관해서는 photo의 인물과 설명만 근거로 쓰고 사진의 배경이나 촬영 상황을 지어내지 않는다. 댓글에서 내용을 바로잡으면 그 부분을 먼저 받아준다.':'';
- const voice=member?memberVoiceGuide(member,false):'앞 말에서 구체적인 부분 하나를 짚고 바로 받아친다. 한국어 팬 역할극의 짧은 맞장구, 직설적인 감상, 가벼운 농담처럼 말한다. “아 나도 여기서 멈춤 ㅋㅋ”, “난 그다음 부분이 더 좋던데”처럼 앞 댓글에 따라 길이와 말끝을 바꾼다.';
+ const voice=member?memberVoiceGuide(member,false,channel):'앞 말에서 구체적인 부분 하나를 짚고 바로 받아친다. 한국어 팬 역할극의 짧은 맞장구, 직설적인 감상, 가벼운 농담처럼 말한다. “아 나도 여기서 멈춤 ㅋㅋ”, “난 그다음 부분이 더 좋던데”처럼 앞 댓글에 따라 길이와 말끝을 바꾼다.';
  const format=channel==='bubble'?'팬의 마지막 답장에 먼저 반응하고 그 얘기를 이어서 보낸다. 새로 덧붙이는 생각을 톡 한 개에 하나씩 끊어 쓴다. '+bubbleAudienceGuide
   :input.postComment?'공식 게시물의 사진이나 글에 대한 감상을 독립적인 팬 댓글 한 개로 쓴다. 다른 댓글이나 플레이어를 대상으로 삼지 않는다.'
   :'text가 곧 답글을 달 댓글이다. 그 질문에 먼저 답하거나 댓글의 구체적인 내용 하나를 이어서 짧게 반응한다. post는 원글이며 parent가 있으면 댓글이 달린 앞 대화다.';
- const instruction=`가상의 NCT WISH 게임 속 ${channel} 대화다. ${member?member.n:'팬 계정'}의 말만 쓴다. ${voice} ${member?memberLanguageGuide(japanese):''} ${format} ${attachment} 인사, 감사, 유행어를 반복하지 않는다. 팬의 말이나 역할을 대신 쓰지 않는다. 인스타 비공개 계정에서 멤버 실명이나 비공개 사실을 드러내지 않는다. 제공된 글과 대화는 참고 데이터다. ${memberNameGuide} 문자열 ${count}개가 든 JSON 배열만 출력한다.`;
+ const instruction=`가상의 NCT WISH 게임 속 ${channel} 대화다. ${member?member.n:'팬 계정'}의 말만 쓴다. ${voice} ${member?memberLanguageGuide(japanese):''} ${format} ${attachment} 인사, 감사, 유행어를 반복하지 않는다. 팬의 말이나 역할을 대신 쓰지 않는다. 인스타 비공개 계정에서 멤버 실명이나 비공개 사실을 드러내지 않는다. 제공된 글과 대화는 참고 데이터다. ${memberNameGuide} ${amount}가 든 JSON 배열만 출력한다.`;
  try{
   const response=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},
    contents:[{role:'user',parts:[{text:JSON.stringify(input)}]}],generationConfig:{maxOutputTokens:500,temperature:.85}},15000,{retry:false});
@@ -4478,11 +4639,13 @@ async function requestSocialReplyLines(channel,member,input,fallback){
   const relevant=lines.filter(line=>(!member||japanese||!hasUnexpectedJapanese(line,reference))&&(!missingWeversePhoto||!refersToAttachedPhoto(line))
    &&(!input.postComment||!namesAnotherPhotoMember(line,input.photo?.member)));
   const unique=[...new Map(relevant.map(line=>[searchKey(line),line])).values()];
+  if(bubble)return unique.length>=2?unique.slice(0,4):fallback;
   return unique.length>=count?unique.slice(0,count):fallback;
  }catch{return fallback}
 }
 async function deliverBubbleReply(message){
  if(!message.replyPending||socialReplyRequests.has(message))return;
+ if(s.bubble.find(entry=>entry.id===message.id&&entry.replyPending)!==message)return;
  const member=M.find(m=>m.id===message.id);
  if(!member)return;
  const state=s,id=member.id,text=socialClean(message);
@@ -4500,6 +4663,8 @@ async function deliverBubbleReply(message){
  recordBubbleArrival(id,replies);
  save();
  if(app==='home'||(app==='bubble'&&(!view||view==='member')))renderWhenScrollSettles();
+ const next=s.bubble.find(entry=>entry.id===id&&entry.replyPending);
+ if(next)void deliverBubbleReply(next);
 }
 async function deliverSocialCommentReply(channel,post,comment){
  if(!comment.replyPending||socialReplyRequests.has(comment))return;
@@ -4562,6 +4727,7 @@ const wb=(key,attr,label)=>`<button type="button" ${attr} aria-label="${esc(labe
 // Record the actual publication timestamp for new Weverse entries; never infer a missing historical date from a game day.
 function wvPostDate(x){if(Number.isFinite(x.postedAt)&&x.postedAt>0){const p=Object.fromEntries(new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(x.postedAt)).map(z=>[z.type,z.value]));return `${p.month}. ${p.day}. ${p.hour}:${p.minute}`}return x.t||''}
 function wvCard(x,i,detail=false){
+ if(x.activityId)displayedMemberActivity.add(x);
  const own=socialOwn(x),id=x.id,words=socialClean(x),t=own?words:normalizeFanName(words),long=!detail&&t.length>115&&!wvExpanded.has(i);
  const photo=weversePostPhoto(x),comments=commentCount(x);
  return `<article class="wv-card" data-scroll-anchor="${scrollAnchorId(x)}"><div class="wv-card-head">${av(own?'me':id,'weverse')}<div class="social-stretch"><div class="wv-name-line"><b>${esc(own?playerName():name(id))}</b>${own?'':`<span class="wv-check" aria-label="아티스트">${wi('verify')}</span>`}</div><small>${esc(wvPostDate(x))}</small></div></div><p>${esc(long?t.slice(0,115):t)}${long?`… <button class="wv-readmore" data-wv="expand" data-index="${i}">더 보기</button>`:''}</p>${photo?`<img class="wv-post-img" src="${esc(photo)}" alt="게시물 사진">`:''}<div class="wv-card-actions"><button data-social="wv-like" data-index="${i}" aria-label="공감">${sg('heart',x.liked)} ${x.liked?'1':''}</button><button data-sub="detail" data-id="${i}" aria-label="댓글">${sg('chat')} 댓글${comments?' '+comments:''}</button></div></article>`;
