@@ -940,7 +940,8 @@ function xFanUsedTextKeys(posts){
  return new Set(posts.filter(post=>post&&!post.privateMember&&!post.quote&&!post.photo
    &&(!post.mine||!s.profile.x?.private)).map(post=>xPostFingerprint(post.text)).filter(Boolean));
 }
-function visibleXPosts(){
+const xDuplicateRepresentatives=new WeakMap();
+function visibleXPosts({keepInteracted=false}={}){
  const seenIds=new Set(),visible=[];
  for(const post of s.posts){
   if(!canViewSocialPost('x',post)||xRedundantSavedQuote(post))continue;
@@ -949,23 +950,36 @@ function visibleXPosts(){
   if(id)seenIds.add(id);
   visible.push(post);
  }
- // Leave all saved data intact, especially a copy the player interacted with.
- const preferred=new Set(visible.filter(post=>!xIsAutomaticFanPost(post)||xPostHasUserActivity(post))
+ // Select one copy for the timeline, while retaining every interaction in the profile.
+ const preferred=new Set(visible.filter(post=>!xIsAutomaticFanPost(post))
   .filter(post=>!post.quote&&!post.photo).map(post=>xPostFingerprint(post.text)).filter(Boolean));
- const preferredActivities=new Set(visible.filter(xPostHasUserActivity).map(xActivityDuplicateKey).filter(Boolean));
- const seen=new Set(),seenActivities=new Set();
+ const fanCopies=new Map(),activityCopies=new Map(),visibleSet=new Set(visible);
+ const remembered=xDuplicateRepresentatives.get(s)||{fans:new Map(),activities:new Map()};
+ const score=post=>(post.comments||[]).filter(comment=>comment.mine&&!comment.deleted).length*8
+  +(post.bookmarked?4:0)+(post.reposted?2:0)+(post.liked?1:0);
+ for(const post of visible){
+  const automatic=xIsAutomaticFanPost(post);
+  const key=automatic?xPostFingerprint(post.text):xActivityDuplicateKey(post);
+  if(!key)continue;
+  const copies=automatic?fanCopies:activityCopies,previous=copies.get(key);
+  const stable=(automatic?remembered.fans:remembered.activities).get(key);
+  if(stable&&visibleSet.has(stable)&&(automatic?xIsAutomaticFanPost(stable)&&xPostFingerprint(stable.text)===key:xActivityDuplicateKey(stable)===key)){
+   copies.set(key,stable);continue;
+  }
+  if(!previous||score(post)>score(previous))copies.set(key,post);
+ }
+ remembered.fans=fanCopies;remembered.activities=activityCopies;
+ xDuplicateRepresentatives.set(s,remembered);
  return visible.filter(post=>{
-  if(xPostHasUserActivity(post))return true;
   if(xIsAutomaticFanPost(post)){
    const key=xPostFingerprint(post.text);
    if(!key)return true;
-   if(preferred.has(key)||seen.has(key))return false;
-   seen.add(key);return true;
+   if(keepInteracted&&xPostHasUserActivity(post))return true;
+   return !preferred.has(key)&&fanCopies.get(key)===post;
   }
   const key=xActivityDuplicateKey(post);
   if(!key)return true;
-  if(preferredActivities.has(key)||seenActivities.has(key))return false;
-  seenActivities.add(key);return true;
+  return (keepInteracted&&xPostHasUserActivity(post))||activityCopies.get(key)===post;
  });
 }
 function visibleXPost(id){
@@ -5230,7 +5244,7 @@ function xThreadComment(comment,post,playerAliases,index){
  const avatar=xAuthorAvatar(comment,by);
  return `<article class="x-entry" data-scroll-anchor="${scrollAnchorId(comment)}">${avatar}<div class="x-entry-main"><div class="x-entry-meta"><b>${esc(by)}</b>${editedCommentLabel(comment)}${commentOptions(comment,'x',index,post.id)}</div>${targetName}<p>${xPostText(comment.text||'')}</p></div></article>`;
 }
-function xProfile(){const p=s.profile.x||{},visible=visibleXPosts(),mine=visible.filter(p=>p.mine);let posts=mine,extra='';if(xProfileTab==='reposts')posts=visible.filter(p=>p.reposted);if(xProfileTab==='media')posts=mine.filter(p=>p.photo);if(xProfileTab==='likes')posts=visible.filter(p=>p.liked);if(xProfileTab==='bookmarks')posts=visible.filter(p=>p.bookmarked);if(xProfileTab==='replies'){posts=[];extra=visible.flatMap(p=>(p.comments||[]).map((c,index)=>c.mine===true?`<article class="x-entry" data-scroll-anchor="${scrollAnchorId(c)}">${socialMe('x')}<div class="x-entry-main"><div class="x-entry-meta"><b>${esc(playerName())}</b><span>@${esc(socialHandle('x'))}</span>${editedCommentLabel(c)}${commentOptions(c,'x',index,p.id)}</div><small>답글 · @${esc(p.mine?socialHandle('x'):p.handle||'wish')}</small><p>${esc(c.text)}</p><button class="social-pill" data-sub="thread" data-id="${esc(p.id)}">원문 보기</button></div></article>`:'')).join('')}
+function xProfile(){const p=s.profile.x||{},visible=visibleXPosts(),interacted=visibleXPosts({keepInteracted:true}),mine=visible.filter(p=>p.mine);let posts=mine,extra='';if(xProfileTab==='reposts')posts=interacted.filter(p=>p.reposted);if(xProfileTab==='media')posts=mine.filter(p=>p.photo);if(xProfileTab==='likes')posts=interacted.filter(p=>p.liked);if(xProfileTab==='bookmarks')posts=interacted.filter(p=>p.bookmarked);if(xProfileTab==='replies'){posts=[];extra=interacted.flatMap(p=>(p.comments||[]).map((c,index)=>c.mine===true?`<article class="x-entry" data-scroll-anchor="${scrollAnchorId(c)}">${socialMe('x')}<div class="x-entry-main"><div class="x-entry-meta"><b>${esc(playerName())}</b><span>@${esc(socialHandle('x'))}</span>${editedCommentLabel(c)}${commentOptions(c,'x',index,p.id)}</div><small>답글 · @${esc(p.mine?socialHandle('x'):p.handle||'wish')}</small><p>${esc(c.text)}</p><button class="social-pill" data-sub="thread" data-id="${esc(p.id)}">원문 보기</button></div></article>`:'')).join('')}
 return sn(esc(playerName()),socialBack(),sb('settings','data-view="editprofile"','프로필 편집'))+socialContent(`<div class="x-banner"></div><div class="x-profile-main"><div class="x-profile-photo">${socialMe('x',true)}<button class="social-pill" data-view="editprofile">프로필 수정</button></div><h2>${esc(playerName())}${p.private?' 🔒':''}</h2><div class="x-handle">@${esc(socialHandle('x'))}</div><p>${esc(p.bio||'')}</p><div class="small">게시물 ${mine.length}개</div><div class="x-follow-stats">${socialFollowStats('x','me')}</div></div><div class="x-switch x-profile-tabs">${[['posts','게시물'],['replies','답글'],['reposts','재게시'],['media','미디어'],['likes','마음에 들어요'],['bookmarks','북마크']].map(([id,t])=>`<button class="${xProfileTab===id?'active':''}" aria-pressed="${xProfileTab===id}" data-social="x-profile-tab" data-index="${id}">${t}</button>`).join('')}</div>${extra||posts.map(xPostNew).join('')||socialBlank('chat','아직 표시할 게시물이 없습니다.')}`)+xTabs()+`<button class="x-fab" data-act="xcompose" aria-label="새 게시물">${sg('plus')}</button>`}
 function xCompose(){
  const publish=`<button class="social-pill social-blue" data-act="post">게시</button>`;
