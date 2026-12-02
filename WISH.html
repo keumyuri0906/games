@@ -488,7 +488,8 @@ body,button,input,textarea,select{font-family:inherit}
  height:var(--notice-icon)!important;
  flex:0 0 var(--notice-icon)!important;
  overflow:hidden
-}#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person) img,#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person) svg{width:100%!important;height:100%!important;object-fit:contain}#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person){border-radius:9px}#phone .notification-toast>:first-child:not(.notification-person) img,#phone .notification-toast>:first-child:not(.notification-person) svg{width:100%!important;height:100%!important;object-fit:contain}#phone .notification-toast{background:rgba(248,248,248,0.12);min-height:var(--notice-height);padding:var(--kit-gap) var(--kit-inset);gap:var(--kit-gap);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}#phone.wall .notification-toast{background:rgba(248,248,248,0.12);color:white}#phone .notification-toast-text{gap:0;font-size:15px;line-height:18px}#phone .notification-toast-text strong{font-size:15px;line-height:17px}#phone .sa-camera-source .src-camera-controls input{opacity:.01;cursor:ns-resize}#phone .sa-camera-source .src-camera-controls .sa-camera-ticks{color:white}#phone .sa-camera-source .src-camera-controls{background:#232323d9}#phone .sa-camera-source .src-camera-top{justify-content:space-between}#phone .sa-camera-source .src-camera-top button{width:50%}#phone .sa-msg-menu .sa-msg-row{height:52px}#phone .sa-msg-sheet .sheet{max-height:calc(100% - 72px);border-radius:30px 30px 0 0}#phone .sa-msg-sheet .sa-msg-menu{padding-top:12px}#phone .sa-busy{display:inline-flex;align-items:center;gap:7px}#phone .sa-busy svg{width:20px;height:20px;animation:sa-spin .85s steps(8) infinite}#phone .sa-source-share .sheet{max-height:calc(100% - 72px);border-radius:30px 30px 0 0}#phone .sa-source-share .kit-activity-preview{min-height:116px;padding:16px 0 16px;gap:14px}#phone .sa-source-share .kit-activity-preview img{height:84px;width:75px;flex:0 0 75px;border-radius:8px}#phone .sa-source-share [data-act="kit-photo-export"]{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:16px 0 0;border-radius:26px;text-align:left;padding:0 16px;background:#f2f2f7;color:#111;font-size:17px}#phone .sa-source-share [data-act="kit-photo-export"] svg{width:24px;height:24px}#phone .sa-source-share h2{display:none}@keyframes sa-spin{to{transform:rotate(360deg)}}</style>
+}#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person) img,#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person) svg{width:100%!important;height:100%!important;object-fit:contain}#phone .sa-lock-source .ios-notification>:first-child:not(.notification-person){border-radius:9px}#phone .notification-toast>:first-child:not(.notification-person) img,#phone .notification-toast>:first-child:not(.notification-person) svg{width:100%!important;height:100%!important;object-fit:contain}#phone .notification-toast{background:rgba(248,248,248,0.12);min-height:var(--notice-height);padding:var(--kit-gap) var(--kit-inset);gap:var(--kit-gap);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}#phone.wall .notification-toast{background:rgba(248,248,248,0.12);color:white}
+#phone .notification-toast.bubble-notification,#phone.wall .notification-toast.bubble-notification{background:rgba(246,246,248,.9);color:#1c1c1e;backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid #ffffffb8}#phone .notification-toast-text{gap:0;font-size:15px;line-height:18px}#phone .notification-toast-text strong{font-size:15px;line-height:17px}#phone .sa-camera-source .src-camera-controls input{opacity:.01;cursor:ns-resize}#phone .sa-camera-source .src-camera-controls .sa-camera-ticks{color:white}#phone .sa-camera-source .src-camera-controls{background:#232323d9}#phone .sa-camera-source .src-camera-top{justify-content:space-between}#phone .sa-camera-source .src-camera-top button{width:50%}#phone .sa-msg-menu .sa-msg-row{height:52px}#phone .sa-msg-sheet .sheet{max-height:calc(100% - 72px);border-radius:30px 30px 0 0}#phone .sa-msg-sheet .sa-msg-menu{padding-top:12px}#phone .sa-busy{display:inline-flex;align-items:center;gap:7px}#phone .sa-busy svg{width:20px;height:20px;animation:sa-spin .85s steps(8) infinite}#phone .sa-source-share .sheet{max-height:calc(100% - 72px);border-radius:30px 30px 0 0}#phone .sa-source-share .kit-activity-preview{min-height:116px;padding:16px 0 16px;gap:14px}#phone .sa-source-share .kit-activity-preview img{height:84px;width:75px;flex:0 0 75px;border-radius:8px}#phone .sa-source-share [data-act="kit-photo-export"]{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:16px 0 0;border-radius:26px;text-align:left;padding:0 16px;background:#f2f2f7;color:#111;font-size:17px}#phone .sa-source-share [data-act="kit-photo-export"] svg{width:24px;height:24px}#phone .sa-source-share h2{display:none}@keyframes sa-spin{to{transform:rotate(360deg)}}</style>
 <style>
 .bubble-list .bubble-room-status{display:grid;justify-items:end;gap:5px;flex:none}
 .bubble-list .bubble-unread-room .social-stretch small{color:#282333;font-weight:600}
@@ -1003,11 +1004,16 @@ function save(){
  else if(!sharedSaveMode())cloudMessage='이 브라우저에 저장';
 }
 function notificationText(n){
- const text=String(n.t||''),separator=text.indexOf(' · ');
+ const raw=String(n.t||'');
+ const text=n.app==='bubble'?bubblePersonalizedText(raw):raw,separator=text.indexOf(' · ');
  const account=privateMemberAccount(n.app,n.id);
  return account&&separator>=0?account.name+text.slice(separator):text;
 }
-function toast(t,n){if(!s.settings.notifications&&t.startsWith('알림:'))return;clearTimeout(toastTimer);let old=document.querySelector('.toast');if(old)old.remove();let el=document.createElement('div');el.className='toast';if(n){const raw=notificationText(n),sep=raw.indexOf(' · '),a=AP[n.app]?n.app:'messages';el.classList.add('notification-toast');el.innerHTML=`${notificationArtwork(n)}<span class="notification-toast-text"><strong>${esc(sep>=0?raw.slice(0,sep):AP[a][0])}</strong><span>${esc(sep>=0?raw.slice(sep+3):raw)}</span></span>`;}else el.textContent=t;$('phone').append(el);toastTimer=setTimeout(()=>el.remove(),3200)}
+function toast(t,n){if(!s.settings.notifications&&t.startsWith('알림:'))return;clearTimeout(toastTimer);let old=document.querySelector('.toast');if(old)old.remove();let el=document.createElement(n?.app==='bubble'?'button':'div');el.className='toast';if(n?.app==='bubble'){
+ el.type='button';el.classList.add('bubble-notification');el.style.textAlign='left';
+ el.setAttribute('aria-label',name(n.id)+' 버블 메시지 열기');
+ el.addEventListener('click',event=>{event.stopPropagation();if(app==='lock'){iosUI.pending={notification:n};iosPin()}else iosOpenNotification(n);el.remove()});
+}if(n){const raw=notificationText(n),sep=raw.indexOf(' · '),a=AP[n.app]?n.app:'messages';el.classList.add('notification-toast');el.innerHTML=`${notificationArtwork(n)}<span class="notification-toast-text"><strong>${esc(sep>=0?raw.slice(0,sep):AP[a][0])}</strong><span>${esc(sep>=0?raw.slice(sep+3):raw)}</span></span>`;}else el.textContent=t;$('phone').append(el);toastTimer=setTimeout(()=>el.remove(),3200)}
 function notificationProfile(n){const a=n.app,kind=a==='phone'?'contacts':a;if(!['kakao','bubble','weverse','phone','messages'].includes(a))return '';const raw=String(n.t||''),title=raw.split(' · ')[0];const id=n.sender||M.find(m=>m.n===title)?.id||n.id;return id?imageFor(id,kind):''}
 function notificationArtwork(n){const a=AP[n.app]?n.app:'messages',src=notificationProfile(n);return src?`<span class="notification-person"><img src="${esc(src)}" alt=""><span class="notification-app-badge">${appArtwork(a)}</span></span>`:appArtwork(a)}
 function notify(a,t,id,sender){const n={app:a,t,id,sender,at:time()};s.notifs.unshift(n);s.notifs=s.notifs.slice(0,80);toast('알림: '+t,n)}
@@ -1141,6 +1147,7 @@ function go(a,v='',id=''){
  if(a==='life'&&v==='talk'&&!canTalkHere(id)){toast('지금 이곳에서 만날 수 없어요.');return}
  if(app!==a||view!==v||selected!==id)history.push([app,view,selected,{key:screenViewKey(),positions:captureScreenScroll()}]);
  app=a;view=v;selected=id;search='';
+ if(a==='weverse')seedTodayWeverse();
  if(a==='kakao'&&v==='chat')repairSavedKakaoConversation(id);
  markAppNotificationsRead(a,v,id);
  repairSavedPhotoThreads(a);
@@ -2013,7 +2020,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
  }
  const deadlines=[...planBeats,...s.orders.filter(o=>o.status!=='완료').map(o=>o.eta)];
  for(let day=s.day;day<=Math.floor(end/1440);day++)for(let i=0;i<memberActivityWindows.length;i++){
-  deadlines.push(day*1440+scheduledActivityMinute(day,i));
+  if(activityWindowEnabled(day,i))deadlines.push(day*1440+scheduledActivityMinute(day,i));
  }
  // Calendar days, half-hour simulation beats, alarms and private commitments use the same clock.
  while(s.day*1440+s.min<end){
@@ -2310,42 +2317,84 @@ const bubbleFallbackLines={
 const memberActivityCopy={
  sion:{
   practice:'연습 가기 전에 이 부분만 다시 들어봤어요. 들을수록 박자가 다르게 느껴지더라구',
-  weverse:['연습할 때 좋았던 부분이 아직 생각나요. 무대에서 보여드릴 때도 그랬으면 좋겠다','오늘 사진 고르면서 지난 무대도 다시 봤어요. 그날 객석에서 손 흔들던 거 기억나요.'],
+  weverse:[
+   '시즈니 오늘 뭐 먹었어요? 메뉴 고르다 보니까 다 괜찮아 보여서 못 정하겠어요.',
+   '요즘 생각나면 메모부터 해요. 나중에 보면 왜 적었는지 모르는 것도 있어요 ㅋㅋ',
+   '시즈니가 요즘 반복해서 보는 영상 있어요? 저는 한번 꽂히면 같은 장면 계속 봐요.',
+   '갑자기 궁금한데 시즈니는 일정 없으면 뭐부터 해요? 저는 일단 천천히 움직여요.',
+   '좋아하는 노래 한 곡 있으면 계속 듣게 되잖아요. 그러다 다른 노래가 낯설어짐',
+   '시즈니 오늘 기억나는 일 하나만 얘기해 줘요. 사소한 것도 좋아요.'
+  ],
   privateX:['플리 바꾸려고 열었는데 결국 어제 듣던 거 틀었소','집 가는 길에 생각난 건데 아까 물 놓고 왔다'],
   publicPhotos:[[3,'가만히 찍으려고 했는데 팔부터 올라갔어요'],[10,'오늘 사진은 이 표정이 제일 마음에 들어요'],[8,'찍고 확인하다가 결국 이 컷으로 골랐어요']],
   privatePhotos:[[2,'카메라 너무 가까운 거 알면서 그냥 찍었소'],[6,'머리 정리하다 말고 찍음'],[9,'이거 찍고 표정 그대로 굳어 있었음']]
  },
  riku:{
   practice:'한 번만 더 들어보려 했는데 이 부분에서 또 처음으로 돌렸어요〜',
-  weverse:['노래 들으면서 무대 생각했는데 벌써 또 하고 싶어졌어요. 다음에 뭐가 제일 보고 싶어요?','비슷한 사진 중에 고른 건데 이 표정이 제일 티 안 나게 웃고 있어요 ㅎ'],
+  weverse:[
+   '시즈니 요즘 혼자 웃은 적 있어요? 저는 생각난 거 있는데 말하면 안 웃길 것 같아요 ㅋㅋ',
+   '골라주세요. 모자 쓰기 vs 그냥 나가기',
+   '메뉴 고를 때 늘 첫 번째로 본 거로 돌아오는 거 저만 그래요?',
+   '노래 한 곡만 듣고 끄려고 했는데 다음 곡까지 들어버렸어요 ㅋㅋ',
+   '시즈니는 뭐 하나 찾을 때 손에 들고 있는 거부터 확인해요? 저는 이제 할 거예요',
+   '오늘 하루 중에 제일 재밌었던 일 하나만 알려줘용'
+  ],
   privateX:['이어폰 귀에 낀 채로 찾았어 또','한 입만 했는데 왜 내 손에 빈 봉지만 있음 ㅋㅋ'],
   publicPhotos:[[3,'단체 사진 찍을 때는 누가 먼저 웃나 꼭 보게 돼요 ㅎ'],[6,'파란색 옷 입은 날〜 이 사진도 좋아요'],[7,'빛 들어오는 쪽 보고 한 컷 찍었어용']],
   privatePhotos:[[1,'끝까지 안 웃으려고 했는데 살짝 웃음'],[2,'머리 아까는 괜찮았는데 사진 찍으니까 저러네'],[10,'이 표정으로 찍고 한참 웃었어요 ㅎ']]
  },
  yushi:{
   practice:'연습 전에 같은 노래 계속 듣고 있어요',
-  weverse:['요즘 이 노래 자주 들어요. 밤에 들으면 더 좋아요.','사진을 다시 봤어요. 생각보다 좋았어'],
+  weverse:[
+   '시즈니 뭐 해요',
+   '지금 뭔가 마시고 싶어요. 따뜻한 거랑 차가운 거 중에 뭐가 좋아요?',
+   '오늘은 조용한 노래 듣고 싶다',
+   '시즈니는 비 오는 날 좋아해요?',
+   '생각이 많을 때는 그냥 가만히 있는 것도 좋아요',
+   '오늘은 어떤 하루였어요? 저는 시즈니 얘기 듣고 싶어요'
+  ],
   privateX:['좀 졸려요','이 곡 또 듣는 중'],
   publicPhotos:[[4,'분홍 배경에서 윙크한 거예요'],[6,'여기 색이 예뻤어'],[9,'이 사진 마음에 들어요']],
   privatePhotos:[[2,'팔 올리고 찍었어요'],[5,'그냥 여기 누워 있었어'],[8,'이 사진 있었네']]
  },
  jaehee:{
   practice:'오늘 연습할 부분 틀어뒀는데 듣기만 하려다가 결국 따라 불렀어여ㅎㅎ',
-  weverse:['노래 들을 때 첫 소절이 제일 기억에 남는 날이 있더라구요. 요즘은 제가 먼저 거기만 다시 들어요ㅎㅎ','전에 찍은 사진들 쭉 봤는데 보자마자 그날 들었던 노래도 생각났어요. 되게 신기해여'],
+  weverse:[
+   '시즈니는 멜로디 먼저 들어요 가사 먼저 들어요? 저는 그날마다 달라여 ㅎㅎ',
+   '생각난 얘기가 있어서 왔는데 막상 쓰려니까 뭐부터 말할지 모르겠어여',
+   '오늘도 시즈니가 한 얘기 읽다가 시간 가는 줄 몰랐어요 ㅋㅋ',
+   '오늘 하루에 별점 몇 점 줄래요? 이유도 궁금해여',
+   '방금 머릿속에서 노래가 계속 반복돼요. 다음 부분까지 생각나야 멈출 것 같은데',
+   '시즈니 요즘 맛있게 먹은 거 있어요? 메뉴 고를 때 참고할래요!'
+  ],
   privateX:['잠깐 흥얼거릴 생각이었는데 다음 곡까지 넘어갔어여','이어폰 한쪽 끼고 왜 소리 작은가 했네ㅎㅎ'],
   publicPhotos:[[1,'브이 하고 나니까 그나마 표정이 편해졌어여ㅎㅎ'],[4,'옷 반짝이는 거 보이죠? 사진 찍고 나서도 계속 보게 됐어요'],[7,'옷 색이 예쁘게 나왔어여 (사진 보고 알았음)']],
   privatePhotos:[[2,'턱 괴고 뭐 찍힌지 이제 봤어요'],[5,'브이 손가락만 제대로 나왔네여'],[8,'거울 든 채로 사진까지 찍어버림ㅎㅎ']]
  },
  ryo:{
   practice:'연습할 곡 다시 들었는데 시작부터 너무 좋아요!! 벌써 두 번째 듣는 중',
-  weverse:['옛날 사진 보다가 엄청 웃었어요ㅋㅋ 시즈니는 사진 정리하면 몇 장이나 남겨요?','오늘 좋았던 소리 하나 생각나서 자기 전에 또 들으려고요. 여러분도 좋은 밤 보내세요!'],
+  weverse:[
+   '오늘 처음 본 색 중에 제일 좋았던 거 있어요? 저는 이런 거 은근 오래 기억해요!',
+   '시즈니는 가방에 꼭 넣어 다니는 거 있어요? 하나만 골라 봐요!',
+   '한 번 마음에 들면 계속 보게 되는 거 있잖아요. 시즈니도 그래요?',
+   '오늘 웃긴 얘기 들은 사람! 저도 하나씩 읽고 싶어요 ㅋㅋ',
+   '노래 듣다가 평소에 못 들었던 소리 찾으면 괜히 기분 좋아져요',
+   '시즈니 오늘의 소소한 발견 하나만 알려주세요!'
+  ],
   privateX:['가방 앞에 두고 가방만 안 들고 나갔어요ㅋㅋ','밖에 나왔는데 생각보다 바람 좋아서 조금 더 걷는 중'],
   publicPhotos:[[5,'이 모자 재미있죠!! 거울 보자마자 마음에 들었어요'],[8,'흰 옷 입은 날 사진도 가져왔어요!'],[9,'옷 색 괜찮죠? 사진 고르다가 또 봤어요']],
   privatePhotos:[[2,'위에서 찍으면 이렇게 나오는구나ㅋㅋ'],[3,'브이 옆에 얼굴 겨우 들어갔어요'],[7,'사진 찍을 때 손이 먼저 나왔어ㅋㅋ']]
  },
  sakuya:{
   practice:'연습곡 들으려고 이어폰 꼈는데 잠깐 노래 안 틀고 있었어요',
-  weverse:['빵 사러 가면 고를 때가 제일 재밌어요. 아는 맛이랑 처음 보는 맛 한 개씩','카메라 앨범 봤는데 같은 얼굴인데도 손이 다 달라요. 이걸 골랐어요'],
+  weverse:[
+   '시즈니 질문이 있어요. 간식은 숨겨 놓는 쪽이에요 찾는 쪽이에요?',
+   '주머니에 뭐 넣어 둔 줄 알고 확인했는데 아무것도 없었어요 ㅋㅋ',
+   '고르는 시간이 길면 더 맛있을까요? 일단 더 골라볼게요',
+   '시즈니는 쉴 때 영상 봐요? 이것저것 켜다가 하나만 계속 보게 돼요',
+   '게임 한 판만 더 하려 했는데 시간이 이렇게 됐어요',
+   '오늘 남은 할 일 하나. 시즈니 얘기 읽기'
+  ],
   privateX:['빵 두 개 샀는데 사진엔 왜 하나지','이어폰 꼈는데 노래는 안 틀음. 조용하다'],
   publicPhotos:[[1,'오늘은 회색 옷. 잠깐 찍었어요'],[7,'이 옷 입고 사진 찍었어요. 머리색도 보인다'],[8,'손이 많이 나왔어요. 세어 봄']],
   privatePhotos:[[3,'볼 또 이러고 있음'],[4,'누운 채로 찍으면 안 일어나도 돼요'],[9,'어두워서 화면 가까이 봤어요']]
@@ -2359,8 +2408,21 @@ const memberActivityWindows=[
  ['weverse',935,178,4],
  ['instagram',1070,130,2],
  ['x',1095,214,5,true],
- ['instagram',1180,145,4,true]
+ ['instagram',1180,145,4,true],
+ ['weverse',625,130,1],
+ ['weverse',1180,130,2]
 ];
+const extraWeverseWindows=new Set([7,8]);
+function activityWindowEnabled(day,index){
+ if(index===7)return day%5!==2;
+ if(index===8)return day%4!==1;
+ return true;
+}
+function seedTodayWeverse(){
+ if(!s.playerName||s.flags.moreWeverseActivityV1)return;
+ s.flags.moreWeverseActivityV1=true;
+ publishMemberActivity(s.day*1440,extraWeverseWindows);
+}
 function officialHistoryPost(channel,id){
  const {name,handle}=officialAccount(channel);
  const image=channel==='instagram'?{photo:'riku-3'}:{};
@@ -2408,12 +2470,13 @@ function scheduledActivityMinute(day,index){
  const [,start,range]=memberActivityWindows[index];
  return start+(day*47+index*37+(day%7)*(index+7))%range;
 }
-function publishMemberActivity(previous){
+function publishMemberActivity(previous,onlyWindows){
  const now=s.day*1440+s.min;
  if(!s.playerName||now<=previous)return;
  const due=[];
  for(let day=Math.floor(previous/1440);day<=s.day;day++){
   for(const [index,[channel,,,offset,privateAccount]] of memberActivityWindows.entries()){
+   if((onlyWindows&&!onlyWindows.has(index))||!activityWindowEnabled(day,index))continue;
    const minute=scheduledActivityMinute(day,index), at=day*1440+minute;
    if(at<=previous||at>now||(privateAccount&&!s.met))continue;
    due.push({channel,day,minute,at,index,privateAccount,member:M[(day-1+offset)%M.length]});
@@ -2424,7 +2487,7 @@ function publishMemberActivity(previous){
  const xTimeline=[...s.posts,...(s.pendingXPosts||[])];
  for(const slot of due.sort((a,b)=>a.at-b.at)){
   const {channel,day,minute,index,privateAccount,member}=slot;
-  const id=`member-activity-${day}-${index}`;
+  const id=extraWeverseWindows.has(index)?`weverse-extra-${day}-${index}`:`member-activity-${day}-${index}`;
   const social=isDirectMessageApp(channel),official=social&&!privateAccount;
   const list=channel==='x'?xTimeline:channel==='instagram'?s.ig:s[channel];
   if(list.some(post=>post.activityId===id))continue;
@@ -2445,8 +2508,13 @@ function publishMemberActivity(previous){
   if(!photo&&!official){
    const lines=channel==='bubble'?bubbleFallbackLines[member.id]:privateAccount?copy.privateX:copy.weverse;
    const indexInCopy=(sequence+index)%lines.length;
-   text=channel==='bubble'&&scene==='연습 전후'&&copy.practice!==recent[0]?.text?copy.practice
-    :lines[indexInCopy]===recent[0]?.text?lines[(indexInCopy+1)%lines.length]:lines[indexInCopy];
+   if(channel==='weverse'){
+    text=Array.from({length:lines.length},(_,offset)=>lines[(indexInCopy+offset)%lines.length])
+     .find(line=>!recent.some(item=>item.text===line))||lines[indexInCopy];
+   }else{
+    text=channel==='bubble'&&scene==='연습 전후'&&copy.practice!==recent[0]?.text?copy.practice
+     :lines[indexInCopy]===recent[0]?.text?lines[(indexInCopy+1)%lines.length]:lines[indexInCopy];
+   }
   }
   const recentTexts=recent.map(item=>String(item.text||''));
   const author=official?'':member.id;
@@ -2467,18 +2535,38 @@ function publishMemberActivity(previous){
   else entries.push({post,channel,member,scene,privateAccount,photoCaption:photo?caption:undefined,recent:recentTexts});
  }
  publishXPosts(readyXPosts);
- queueMemberActivityNotifications(entries.filter(entry=>entry.channel!=='x'));
+ const bubbleNotes=queueMemberActivityNotifications(entries.filter(entry=>entry.channel!=='x'));
  const xDrafts=entries.filter(entry=>entry.channel==='x').map(entry=>entry.post).reverse();
- generateMemberActivity(entries,xDrafts.length?stageXPostDrafts(xDrafts):undefined);
+ const state=s;
+ const generated=generateMemberActivity(entries,xDrafts.length?stageXPostDrafts(xDrafts):undefined);
+ if(bubbleNotes.length){
+  let finished=false;
+  const finish=()=>{
+   if(finished||s!==state)return;
+   finished=true;
+   let changed=false;
+   for(const {note,messages} of bubbleNotes)changed=showBubbleNotification(note,messages)||changed;
+   if(changed)save();
+  };
+  // If generation is slow, show the stable local message promptly.
+  const popupTimer=setTimeout(()=>{if(s.settings.notifications)finish()},2500);
+  generated.then(()=>{clearTimeout(popupTimer);finish()},()=>{clearTimeout(popupTimer);finish()});
+ }
 }
 function queueMemberActivityNotifications(entries){
+ const bubbleNotes=[];
  for(const {post,channel,member} of entries){
-  if(channel==='bubble'){recordBubbleArrival(member.id,[post]);continue}
+  if(channel==='bubble'){
+   const messages=[post],note=recordBubbleArrival(member.id,messages,true);
+   if(note)bubbleNotes.push({note,messages});
+   continue;
+  }
   const followKey=post.privateMember||officialFollowKey;
   if(app===channel||(isDirectMessageApp(channel)&&!followsMember(channel,followKey)))continue;
   s.notifs.unshift({app:channel,t:(post.by||member?.n)+' · 새 게시물',at:post.t});
  }
  if(entries.length)s.notifs=s.notifs.slice(0,80);
+ return bubbleNotes;
 }
 // Background writing may finish while a player is reading or replying to the first version.
 const displayedMemberActivity=new WeakSet();
@@ -4543,11 +4631,26 @@ function readBubbleNotifications(targetView,id){
  s.notifs=remaining;
  return changed;
 }
-function recordBubbleArrival(id,messages){
- if(app==='bubble'&&view==='member'&&selected===id)return;
+function showBubbleNotification(note,messages){
+ if(!s.notifs.includes(note)||!messages.some(message=>message.unread))return false;
+ const message=messages.at(-1);
+ const entry=bubbleThreadMessages(note.id).find(item=>item.message===message);
+ const preview=entry?.text||'새 메시지';
+ note.t=name(note.id)+' · '+preview;
+ if(s.settings.notifications){
+  if(message.activityId)displayedMemberActivity.add(message);
+  toast('알림: '+note.t,note);
+ }
+ return true;
+}
+function recordBubbleArrival(id,messages,deferPopup=false){
+ if(!messages.length||(app==='bubble'&&view==='member'&&selected===id))return;
  for(const message of messages)message.unread=true;
- s.notifs.unshift({app:'bubble',id,sender:id,t:name(id)+' · 새 메시지',at:messages.at(-1).t});
+ const note={app:'bubble',id,sender:id,t:name(id)+' · 새 메시지',at:messages.at(-1).t};
+ s.notifs.unshift(note);
  s.notifs=s.notifs.slice(0,80);
+ if(!deferPopup)showBubbleNotification(note,messages);
+ return note;
 }
 function bubbleThreadMessages(id){
  const scheduled=[],conversation=[];
