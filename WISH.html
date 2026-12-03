@@ -8480,8 +8480,8 @@ const ahContextualReplies=[
  ]
 ];
 function ahClipPerspective(ctx,member){
- if(ctx.v===1)return member==='riku'?'봤어요. 제 자리에서는 이어폰 주워주는 데까지만 보였어요. 누가 누구한테 줬는지는 영상만 봐도 잘 모르겠던데요.':'봤어요. 제 자리에서는 이어폰을 줍는 데까지만 보였어요. 건네는 건 영상 보고 알았고요.';
- return member==='riku'?'봤어요. 끝나고 다들 짐 챙길 때였잖아요. 제 자리에서는 누굴 보고 돌아본 건지 안 보였어요. 근데 매니저님은 그때 뭐 하고 있었어요?':ahContextualReplies[0][1];
+ if(ctx.v===1)return member==='riku'?'봤어용. 저는 이어폰 줍는 것까지만 봤어요. 누구한테 준 건지는 저도 모르겠던데요 ㅋㅋ':'봤어요. 제 자리에서는 이어폰을 줍는 데까지만 보였어요. 건네는 건 영상 보고 알았고요.';
+ return member==='riku'?'봤어용. 근데 제가 있던 데선 누굴 봤는지 잘 안 보였어요 ㅋㅋ 매니저님은 그때 뭐 하고 있었어요?':ahContextualReplies[0][1];
 }
 function ahContextualReply(ctx,i,chosen,member){
  if(i===0&&chosen===0&&ctx.v===1)return '이어폰 주워주고 바로 물어보려다 말았어요. 걸으면서 아까 못 한 말 해도 돼요?';
