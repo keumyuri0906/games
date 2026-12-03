@@ -1357,9 +1357,7 @@ function kakaoQuickReplies(id,messages){
   return pattern===kakaoMovingMessage&&/잘\s*부탁/u.test(text)?[...replies.slice(0,2),'저도 잘 부탁드려요.']:replies;
  }
  if(last.photo||/사진|영상/u.test(text))return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
- return /[?？]|(?:까요|나요|래요)[.!~ ]*$/u.test(text)
-  ?['조금 더 자세히 알려줄 수 있어요?','잠깐만요, 생각해 볼게요.']
-  :['그다음에 어떻게 됐어요?','조금 더 얘기해 줘요.'];
+ return [];
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
  const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
@@ -8606,6 +8604,21 @@ function ahPromptFor(id){
  const ctx=ahContext(f,i),side=ctx.ids.indexOf(id);
  return side<0?null:{f,i,side,ctx};
 }
+const ahRikuRehearsal=[
+ {text:'나도 그때 네가 무슨 말 하려던 건지 궁금했어.',answer:'그때 바로 물어보고 싶었는데 사람들 다 있길래 참았어용. 매니저님은 제가 돌아본 거 알고 있었어요?',route:true},
+ {text:'난 그냥 짐 챙기고 있었어. 네가 할 말 있는 줄은 몰랐어.',answer:'아 그래서 몰랐구나 ㅋㅋ 제가 말 걸까 말까 하다가 타이밍 놓쳤어용. 지금 얘기해도 돼요?',route:false},
+ {text:'응, 무슨 얘기였어?',answer:'그때 매니저님도 저처럼 다시 보고 싶다고 생각했는지 궁금했어용. 아 그냥 바로 물어볼걸 ㅋㅋ',route:true},
+ {text:'이어폰보다 내가 어떻게 보였는지가 궁금한 거야?',answer:'네 ㅋㅋ 이어폰이야 다시 주우면 되잖아요. 그땐 매니저님 표정부터 봤어용.',route:true}
+];
+function ahRikuRehearsalChoices(id,messages){
+ const last=messages.at(-1);
+ if(id!=='riku'||last?.from!==id||last.ahEpisode!==0)return [];
+ const line=last.text;
+ if(line===ahStories[0].dm[1][1]||line===ahClipPerspective({v:0},id))return ahRikuRehearsal.slice(0,2);
+ if(line===ahRikuRehearsal[1].answer)return [ahRikuRehearsal[2]];
+ if(line==='팬들은 이어폰 얘기만 하던데 나는 그 전에 네 표정이 더 신경 쓰였어요. 잠깐 얘기해요.'||line===ahClipPerspective({v:1},id))return [ahRikuRehearsal[3]];
+ return [];
+}
 function ahChoices(p){
  const arr=p.side===1?[1]:[0,2];
  if(p.side===0&&p.i===5)arr.push(3);
@@ -8623,12 +8636,12 @@ function ahReplyIndex(p,text){
  if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나자|보고 싶|보자|같이.{0,8}(?:가|걸)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
  return null;
 }
-function ahWriteAfter(p,index,text){
+function ahWriteAfter(p,index,text,contextAnswer){
  const {f,i,ctx}=p;
  const result=ahAfterChoice(f,i,index);
  const id=result.member,keys=ahIds(i);
  ahIncoming(id,'me',text,i);
- ahIncoming(id,id,result.say,i);
+ ahIncoming(id,id,contextAnswer||result.say,i);
  // Put the result in the same private chat, not in a separate episode screen.
  if(i===0&&index===0)ahIncoming(id,id,'그럼 정문 반대편에서 잠깐 걸어요. 아까 하려던 말 거기서 할게요.',i);
  f.steps.push(index);f.seen=0;f.nextAt=(s.day+1)*1440+(ahWhen[i+1]||9*60);
@@ -8648,13 +8661,23 @@ function ahWriteAfter(p,index,text){
 }
 const ahBaseQuick=kakaoQuickReplies;
 kakaoQuickReplies=function(id,messages){
- const p=ahPromptFor(id);
- if(p&&!busy.has(id))return ahChoices(p).map(([,line])=>line);
+ if(busy.has(id))return [];
+ const last=messages.at(-1),riku=ahRikuRehearsalChoices(id,messages),p=ahPromptFor(id);
+ if(riku.length)return riku.map(choice=>choice.text);
+ if(p&&last?.from===id&&last.ahEpisode===p.i)return ahChoices(p).map(([,line])=>line);
+ if(last?.ahEpisode!=null)return [];
  return ahBaseQuick(id,messages);
 };
 const ahBaseSend=send;
 send=function(id,text,channel='kakao'){
  const p=channel==='kakao'&&ahPromptFor(id),draft=String(text||'').trim();
+ if(channel==='kakao'&&draft&&!busy.has(id)){
+  const riku=ahRikuRehearsalChoices(id,chatMessages(id)).find(choice=>choice.text===draft);
+  if(riku){
+   if(riku.route&&p?.i===0&&p.side===1){ahWriteAfter(p,1,draft,riku.answer);return}
+   ahIncoming(id,'me',draft,0);ahIncoming(id,id,riku.answer,0);save();render();return;
+  }
+ }
  if(p&&draft&&!busy.has(id)){
   const index=ahReplyIndex(p,draft);
   const asksClip=p.i===0&&/(영상|원본|짤|리허설)/u.test(draft)&&/(봤|어디|누굴|누구|뭐.{0,4}보|보고 싶|어떻)/u.test(draft)&&!/(만나|같이.{0,5}(?:걷|걸|가자))/u.test(draft);
