@@ -1363,7 +1363,7 @@ function kakaoQuickReplies(id,messages){
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
  const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
- return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(x.text)}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<div class="small" style="padding:6px 12px;background:#f7f7f9"><b>이야기 이어가기</b> · ${esc(arc.prompt)}</div>`:''}${choices.length?`<div class="choices" role="group" aria-label="${resume?'이야기 답장':'추천 답장'}">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
+ return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(ahDisplayedChatText(id,arr,i))}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<div class="small" style="padding:6px 12px;background:#f7f7f9"><b>이야기 이어가기</b> · ${esc(arc.prompt)}</div>`:''}${choices.length?`<div class="choices" role="group" aria-label="${resume?'이야기 답장':'추천 답장'}">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
 if(view==='profile')return profilePage('kakao');if(view==='friends')return head('친구','<button data-view="profile">편집</button>')+content(panel(row(playerName(),'내 프로필','data-view="profile"',av('me','kakao')))+section('친구')+panel(row('한서연 팀장','매니지먼트팀','data-chat="staff"',av('staff'))+(s.met?M.map(m=>row(m.n,'','data-chat="'+m.id+'"',av(m.id))).join(''):'')),'white')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']]);return `<div class="listhead kakao-chat-listhead"><h1>채팅</h1><button data-act="chatsearch">${svg('search')}</button><button data-view="friends">${svg('contact')}</button></div>`+content(`<input class="searchbox" id="kakaoSearchInput" type="search" enterkeyhint="search" placeholder="채팅방 검색" aria-label="채팅방 검색" value="${esc(kakaoSearchQuery)}"><div id="kakaoChatResults">${kakaoChatRows()}</div>`,'white kakao')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']])}
 function renderContactDetail(id){
  const label=esc(s.contacts[id]?.name||name(id));
@@ -8449,16 +8449,61 @@ const ahVoice={
  jaehee:['아까 보내려다가 멈춘 문장이 하나 있는데… 지금 보내도 돼요?','밖에 되게 조용하더라고요. 그래서 술술 말할 줄 알았는데 그건 아니네 ㅎㅎ','좋아요. 말하고 나니까 화면 다시 보기 좀 부끄럽네요 (그래도 안 지울게요).','괜찮아요. 기다리는 게 나쁜 뜻인 것처럼 듣지 않을게요.']
 };
 
+// A reply answers the choice in this scene. Relationship outcomes are evaluated separately.
+const ahContextualReplies=[
+ [
+  '봤어요? 끝나고 아까 못 한 말 하려고 돌아본 거예요.',
+  '봤어요. 다들 짐 챙길 때였잖아요. 제 자리에서는 누굴 보고 돌아본 건지 안 보였어요.',
+  '저는 괜찮아요. 영상 얘기 말고 제 안부부터 물어봐 줘서 고마워요. 매니저님도 푹 쉬어요.'
+ ],[
+  '나도 그 말이 더 좋았어요. 처음부터 너한테만 하려고 한 말이었거든요.',
+  '연습실 건물 뒤에 편의점 있죠? 저녁 먹고 거기서 봐요. 천천히 와도 돼요.',
+  '그 말, 소리 끄고 나서 너랑 잠깐 얘기하고 싶다는 뜻이었어요. 그게 다예요.'
+ ],[
+  '응, 만나서 얘기해요. 저도 뭐가 불편했는지부터 말할게요. 너는 어땠는지도 듣고 싶고요.',
+  '밖에 있어요? 나갈게요. 아까 아무렇지 않은 척한 거부터 얘기해도 돼요?',
+  '응, 두 영상 날짜만 알려줘요. 우리끼리 한 얘기는 올리지 말고요.',
+  '기자한테는 두 영상 날짜랑 원본만 보내요. 우리가 따로 얘기한 건 빼줘서 고마워요.'
+ ],[
+  '그럼 편곡 얘기는 제가 해볼게요. 불편한 질문은 넘기고요. 저녁에는 일 얘기 금지예요.',
+  '좋아요. 질문지 얘기 말고 아까 못 한 얘기부터 할래요. 끝나고 어디서 볼까요?',
+  '응, 그 질문은 빼요. 대신 후렴 바꾸던 날 얘기는 내가 해볼게요.'
+ ],[
+  '자리 남겨뒀어요. 들어오면 창가 말고 안쪽 봐요. 비 오니까 뛰지 말고요.',
+  '나도 보고 싶었어요. 입구 쪽에 있을게요. 도착하면 톡 줘요.',
+  '오늘은 푹 쉬어요. 다음에 시간 정해지면 알려줘요. 그날 보고 싶어요.'
+ ],[
+  '저도 같은 마음이에요. 다음번엔 일 끝나고 남는 시간이 아니라 우리 약속으로 만나고 싶어요.',
+  '좋아요. 마음은 알았으니까 이제 괜히 눈치 보지 말고, 우리 편할 때 하나씩 해봐요.',
+  '나도 좋아해요. 지금 당장 이름 붙이지 않아도 괜찮아요. 우리 편한 속도로 가요.',
+  '알겠어요. 같이 보낸 시간이 싫었다는 뜻은 아니잖아요. 솔직하게 말해줘서 고마워요.'
+ ]
+];
+function ahClipPerspective(ctx,member){
+ if(ctx.v===1)return member==='riku'?'봤어요. 제 자리에서는 이어폰 주워주는 데까지만 보였어요. 누가 누구한테 줬는지는 영상만 봐도 잘 모르겠던데요.':'봤어요. 제 자리에서는 이어폰을 줍는 데까지만 보였어요. 건네는 건 영상 보고 알았고요.';
+ return member==='riku'?'봤어요. 끝나고 다들 짐 챙길 때였잖아요. 제 자리에서는 누굴 보고 돌아본 건지 안 보였어요. 근데 매니저님은 그때 뭐 하고 있었어요?':ahContextualReplies[0][1];
+}
+function ahContextualReply(ctx,i,chosen,member){
+ if(i===0&&chosen===0&&ctx.v===1)return '이어폰 주워주고 바로 물어보려다 말았어요. 걸으면서 아까 못 한 말 해도 돼요?';
+ if(i===0&&chosen===1)return ahClipPerspective(ctx,member);
+ if(i===1&&chosen===2&&ctx.v===1)return '그 노래는 그냥 제가 좋아해서 부른 거예요. 너한테 따로 하고 싶었던 말은 지금 하는 거고요.';
+ if(i===5&&chosen===1&&ctx.trust[member]<5)return '나도 네 마음이 궁금했어요. 급하게 정하지 말고 다음에도 우리 둘이 봐요.';
+ if(i===5&&chosen===0&&ctx.trust[member]<5)return '좋아한다고 말해줘서 기뻐요. 오늘 바로 사귀기로 정하기보다는 다음에도 둘이 만나 봐요.';
+ return ahContextualReplies[i][chosen];
+}
+// Correct only this exact old canned exchange on display. Do not rewrite saves, choices, or the player's words.
+function ahDisplayedChatText(id,arr,i){
+ const x=arr[i],prior=arr[i-1];
+ if(id==='riku'&&x?.from==='riku'&&x.ahEpisode===0&&x.text===ahVoice.riku[2]&&prior?.from==='me'&&prior.ahEpisode===0&&prior.text===ahConversation[0][1]){
+  return ahClipPerspective({v:s.afterhoursFlow?.lens===1?1:0},id);
+ }
+ return x.text;
+}
+
 function ahAfterChoice(d,i,chosen){
  if(chosen===undefined)return null;
  const j=ahContext(d,i),row=ahStories[i],side=chosen===1?1:0,member=j.ids[side];
- let say=ahVoice[member][chosen<=1?2:3];
- if(chosen===3&&i===2)say='내가 너한테 한 말까지 공개되는 줄 알았어요. 날짜만 보낸 거 보고 안심했어요.';
- if(chosen===2&&i===2)say='그날 다르게 보인 이유만 말해줘서 고마워요. 우리 얘기까지 대신 답하지 않았잖아요.';
- if(chosen===2&&i===3)say='다음에 기사 나가면 무슨 곡 썼는지부터 우리 같이 볼래요?';
- if(chosen===3&&i===5)say='알겠어요. 지난 약속들이 거짓말이 되는 건 아니잖아요. 오늘은 여기에서 인사할게요.';
- if(i===5&&chosen<=1&&j.trust[member]<5)say='좋다는 말을 이제 듣는 건 기쁜데, 오늘 당장 이름 붙이기보다 다음에도 둘이 만나봐요.';
- return {side,member,scene:row.outcome[chosen],say};
+ return {side,member,scene:row.outcome[chosen],say:ahContextualReply(j,i,chosen,member)};
 }
 function ahOutcome(d){
  const i=ahStories.length-1,c=d.steps[i],ctx=ahContext(d,i),r=ahAfterChoice(d,i,c);
@@ -8565,7 +8610,7 @@ function ahChoices(p){
  const arr=p.side===1?[1]:[0,2];
  if(p.side===0&&p.i===5)arr.push(3);
  if(p.side===0&&p.i===2&&(p.f.seen&3)===3)arr.push(3);
- return arr.map(index=>[index,ahConversation[p.i][index]]);
+ return arr.map(index=>[index,p.i===0&&p.ctx.v===1&&index===0?'아까 이어폰 주워줘서 고마워요. 잠깐 걸을까요?':ahConversation[p.i][index]]);
 }
 function ahReplyIndex(p,text){
  const match=ahChoices(p).find(([,line])=>line===text);
@@ -8586,8 +8631,6 @@ function ahWriteAfter(p,index,text){
  ahIncoming(id,id,result.say,i);
  // Put the result in the same private chat, not in a separate episode screen.
  if(i===0&&index===0)ahIncoming(id,id,'그럼 정문 반대편에서 잠깐 걸어요. 아까 하려던 말 거기서 할게요.',i);
- if(i===1&&index===0)ahIncoming(id,id,'두 번 읽었어요. 어디 잘라서가 아니라 처음부터 끝까지. 고마워요.',i);
- if(i===4&&index<=1)ahIncoming(id,id,'왔어요? 우산 세워두고 와요. 창가 말고 안쪽 자리에 있어요.',i);
  f.steps.push(index);f.seen=0;f.nextAt=(s.day+1)*1440+(ahWhen[i+1]||9*60);
  const updated=ahContext(f,i+1);
  const old=s.posts.find(post=>post.id===keys.post);
@@ -8614,6 +8657,12 @@ send=function(id,text,channel='kakao'){
  const p=channel==='kakao'&&ahPromptFor(id),draft=String(text||'').trim();
  if(p&&draft&&!busy.has(id)){
   const index=ahReplyIndex(p,draft);
+  const asksClip=p.i===0&&/(영상|원본|짤|리허설)/u.test(draft)&&/(봤|어디|누굴|누구|뭐.{0,4}보|보고 싶|어떻)/u.test(draft)&&!/(만나|같이.{0,5}(?:걷|걸|가자))/u.test(draft);
+  if(asksClip&&!ahChoices(p).some(([,line])=>line===draft)){
+   ahIncoming(id,'me',draft,p.i);
+   const answer=p.side===1?ahClipPerspective(p.ctx,id):p.ctx.v===1?'봤어요. 이어폰 주운 데서 영상이 끝나더라고요. 그 뒤에 하고 싶었던 말은 따로 있었어요.':'봤어요. 영상 끝에서 돌아본 건 저예요. 아까 못 한 말이 있어서요.';
+   ahIncoming(id,id,answer,p.i);save();render();return;
+  }
   if(index!==null){ahWriteAfter(p,index,draft);return}
  }
  return ahBaseSend(id,text,channel);
