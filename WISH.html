@@ -3581,12 +3581,12 @@ function xFanReplyCast(post,aliases,attempt,attention){
  const mentioned=attention?M.find(member=>member.n===attention.member)?.id:'';
  const add=entry=>{
   if(!entry?.by||xMatchesAuthorAlias(entry.by,aliases)||(entry.handle&&aliases.has(xAuthorKey(entry.handle))))return;
-  const identity=xFanIdentity(entry),nameKey=xAuthorKey(entry.by);
-  if(seen.has(identity)||seenNames.has(nameKey))return;
+  const identity=xFanIdentity(entry),by=xFanNickname(entry,aliases),nameKey=xAuthorKey(by);
+  if(!nameKey||seen.has(identity)||seenNames.has(nameKey))return;
   const profile=xFanPersona(entry),known=xKnownFanPersona(entry);
-  const person={by:known?.name||entry.by,handle:known?.id||entry.handle||'',voice:profile.voice};
+  const person={by,sourceBy:known?.name||entry.by,handle:known?.id||entry.handle||'',voice:profile.voice};
   if(known&&mentioned&&xFanAffinity[known.id]===mentioned)person.supporterOf=attention.member;
-  const recent=xFanRecentSamples({by:person.by,handle:person.handle},post);
+  const recent=xFanRecentSamples({by:person.sourceBy,handle:person.handle},post);
   if(recent.length)person.recent=recent;
   seen.add(identity);seenNames.add(nameKey);chosen.push(person);
  };
@@ -5763,11 +5763,44 @@ function xMatchesAuthorAlias(by,aliases){
  const handles=label.match(/@[\p{L}\p{M}\p{N}_]+/gu)||[];
  return [label,name,...handles].some(alias=>aliases.has(xAuthorKey(alias)));
 }
+// Display names belong to the simulated X accounts, not to their handles or posts.
+const xFanNicknames={
+ wish_log:'미우',star_collect:'모모',wish_today:'쪼',wish_drawer:'잔',
+ justwatched_:'리리',nightwish_:'zZ',cloud_wish6:'유자',wish_optimist:'mio',
+ beside_wish:'수수',vitamin_day6:'9',after_wish:'여름',green_note6:'mumu',wish_alerts:'네모',
+ wish_sight:'우니',wish_talk:'조각'
+};
+const xFanLabelAliases={
+ 위시로그:'미우',별모으는중:'모모',오늘도위시:'쪼',보관함:'잔',방금봄:'리리',
+ 밤샘:'zZ',구름:'유자',낙관주의자:'mio',옆자리:'수수',비타민:'9',오후:'여름',
+ 초록메모:'mumu',알림켜둠:'네모','위시 목격계':'우니','위시 이야기':'조각',
+ 위시구경중:'뭉',위시만봄:'꼬미',귤껍질:'귤',밤하늘:'밤톨',별사탕:'삐',
+ 초록별:'솔',파란별:'냐',소다:'soda',새싹:'나나','팬덤 기록':'라운드',
+ 'wish archive':'필름','위시 스케줄':'위시 일정'
+};
+const xExtraNicknames=['단추','이브','누리','솜','루','poyo','모카','미미','도리','온도','재재','밤비','하무','메리','늘','kiki','다다','코코','포포','밍','새벽','누누','치치','쥬','나무','melt','오리','베리','휘','이오','단','모'];
+function xFanNickname(entry,playerAliases){
+ const raw=String(entry.by??'').trim(),handle=xAuthorKey(entry.handle);
+ if(xMatchesAuthorAlias(raw,playerAliases))return '';
+ const known=Object.hasOwn(xFanNicknames,handle)?xFanNicknames[handle]:
+  Object.hasOwn(xFanLabelAliases,raw)?xFanLabelAliases[raw]:'';
+ if(known&&!xMatchesAuthorAlias(known,playerAliases))return known;
+ // Previous versions accepted arbitrary AI names. Their persisted handle is kept,
+ // but it now gets the same short nickname everywhere (including saved threads).
+ if(known||xSyntheticFanHandle(handle)){
+  const start=xFanHash(handle||raw)%xExtraNicknames.length;
+  for(let i=0;i<xExtraNicknames.length;i++){
+   const candidate=xExtraNicknames[(start+i)%xExtraNicknames.length];
+   if(!xMatchesAuthorAlias(candidate,playerAliases))return candidate;
+  }
+ }
+ return raw;
+}
 function xDisplayAuthor(entry,playerAliases){
  if(entry.mine===true)return playerName();
  const account=memberPostAccount('x',entry);
  if(account)return account.name;
- const by=String(entry.by??'').trim();
+ const by=entry.member?String(entry.by??'').trim():xFanNickname(entry,playerAliases);
  if(xAuthorKey(by)&&!xMatchesAuthorAlias(by,playerAliases))return by;
  let name='익명 팬';
  for(let index=2;playerAliases.has(xAuthorKey(name));index++)name=`익명 팬 ${index}`;
@@ -5779,9 +5812,11 @@ function xGeneratedFanContent(entry,playerAliases,cast=[]){
  const text=xNaturalFanText(entry.text.trim().slice(0,500));
  if(!xAuthorKey(rawBy)||!text||xMatchesAuthorAlias(entry.by,playerAliases)||xMatchesAuthorAlias(rawBy,playerAliases))return null;
  const account=cast.find(person=>xAuthorKey(person.by)===xAuthorKey(rawBy)
+  ||(person.sourceBy&&xAuthorKey(person.sourceBy)===xAuthorKey(rawBy))
   ||(person.handle&&xAuthorKey(person.handle)===xAuthorKey(rawBy)));
+ if(!account&&cast.length)return null;
  const known=account?null:xKnownFanPersona({by:rawBy});
- const by=account?.by||known?.name||rawBy;
+ const by=account?.sourceBy||account?.by||known?.name||rawBy;
  const handle=account?.handle||known?.id||xExistingFanHandle(by)||'fan_'+xFanHash(xAuthorKey(by)).toString(36);
  if(xMatchesAuthorAlias(by,playerAliases)||(handle&&playerAliases.has(xAuthorKey(handle))))return null;
  return {by,text,mine:false,...(handle?{handle}:{})};
@@ -5868,7 +5903,7 @@ function xPlaylistAnswer(post,focus,track=xPlaylistTrack(post)){
  if(!track||!xSongQuestion.test(question))return null;
  const aliases=xPlayerAliases(post);
  const author=xDisplayAuthor(post,aliases);
- const reply=xGeneratedFanContent({by:author,text:track+'요 ㅋㅋ'},aliases,[{by:author,handle:post.handle||''}]);
+ const reply=xGeneratedFanContent({by:author,text:track+'요 ㅋㅋ'},aliases,[{by:author,sourceBy:post.by,handle:post.handle||''}]);
  return reply?{...reply,replyTo:focus}:null;
 }
 function xAlreadyHasReply(post,entry){
@@ -5980,7 +6015,7 @@ async function xGenerateReplies(id,connect=false){
    if(remaining<2500)break;
    const fanAccounts=xFanReplyCast(post,aliases,attempt,heated?fanAttention:null);
    const context={
-    post:{...speaker(post),text:post.text,quote,hasPhoto:!!post.photo,track},fanAccounts,
+    post:{...speaker(post),text:post.text,quote,hasPhoto:!!post.photo,track},fanAccounts:fanAccounts.map(({sourceBy,...entry})=>entry),
     replies:post.comments.filter(comment=>!comment.deleted).slice(-12).map(comment=>({...speaker(comment),text:comment.text})),
     focus:focusText,day:s.day,suggestedTracks,...(publicIssue?{publicIssue}:{}),...(fanAttention?{fanAttention}:{}),
     ...(heated?{discussion:'서로 다른 입장의 팬과 구경하는 계정이 인용과 답글로 반응'}:{})
