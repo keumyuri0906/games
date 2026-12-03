@@ -91,7 +91,8 @@ async function generation(browser){
  assert.deepEqual(drafts.map(d=>d.author.handle),['wish_log','star_collect','wish_today']);
  assert.deepEqual(drafts.map(d=>d.author.recent),[['원문 어디에 올라왔는지 찾는 중'],['포카 바인더 속지를 다시 샀어'],['아니 이걸 왜 이제 알려줘']]);
  assert.ok(!JSON.stringify(result.calls[0].input).includes('MEMBER_SECRET')&&!JSON.stringify(result.calls[0].input).includes('PLAYER_PRIVATE'));
- assert.ok(result.calls[0].system.includes('author.voice')&&result.calls[0].system.includes('같은 어미'));
+ assert.ok(result.calls[0].system.includes('author.voice')&&result.calls[0].system.includes('author.examples'));
+ assert.ok(drafts.every(d=>d.author.examples.length>=2));
  assert.deepEqual(result.published.map(p=>p.text),['원본은 어디 올라온 거야','속지 크기 다시 확인해봐야겠다','아니 진짜 이게 뭐야']);
  assert.deepEqual(result.old,JSON.parse(result.before));assert.equal(result.unknown[0],result.unknown[1]);assert.deepEqual(errors,[]);
  await page.close();console.log('AI posts receive the actual author-specific voice and public history, without player/private leaks or old-post rewrites.');

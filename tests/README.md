@@ -4,6 +4,7 @@ These checks use Node.js and Playwright with Chromium installed. From the reposi
 
 ```sh
 node tests/x-fan-personas.test.cjs
+node tests/x-ai-tone.test.cjs
 node tests/x-post-incident.test.cjs
 ```
 
