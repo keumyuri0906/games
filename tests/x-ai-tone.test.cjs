@@ -4,6 +4,11 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(path.join(__dirname,'..','WISH.html'),'utf8');
 const url='http://127.0.0.1:3261/WISH.html';
+const photosPath=html.match(/<script src="\.\/(assets\/wish-photos-[^"]+\.js)"/)[1];
+const photos=fs.readFileSync(require('node:path').join(__dirname,'..',photosPath));
+const photoUrl=new URL(photosPath,url).href;
+const mockAssets=route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):
+ route.request().url()===photoUrl?route.fulfill({body:photos,contentType:'application/javascript; charset=utf-8'}):route.abort();
 const screenshotOutputs=[
  '리쿠 볼 콕 한 거 원본 찾으려고 다들 탐라 뒤지는데 정작 출처 물어보면 다들 탐라 어딘가라고만 해. 귀신도 아니고 다들 어디서 본 건지 말은 안 하고 그냥 앓기만 하네.',
  '랜덤 네 개 샀는데 네 개 다 같은 거 나올 확률 계산해 볼 사람. 중복 방지 시스템 같은 건 없는 거지? 내 지갑만 랜덤하게 털렸네.',
@@ -17,7 +22,7 @@ const conciseOutputs=[
 async function scenario(browser,width,mode){
  const page=await browser.newPage({viewport:{width,height:852},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.abort());
+ await page.route('**/*',mockAssets);
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');
  await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  const result=await page.evaluate(async({mode,screenshotOutputs,conciseOutputs})=>{
@@ -44,6 +49,7 @@ async function scenario(browser,width,mode){
  assert.deepEqual(result.oldAfter,JSON.parse(result.previous));
  assert.ok(result.limits.every(item=>!item.badAccepted&&item.goodAccepted));
  assert.equal(result.request.input.drafts.length,3);
+ assert.deepEqual(result.request.input.drafts.map(d=>d.author.by),['미우','모모','쪼']);
  assert.ok(result.request.input.drafts.every((draft,i)=>draft.author.examples.length>=2&&draft.author.recent.length===0&&draft.maxCharacters===result.limits[i].limit));
  assert.ok(result.request.instruction.includes('이미 게시할 수 있는 초안')&&result.request.instruction.includes('길게 풀어 쓰지 않는다'));
  const expected=mode==='verbose'?result.drafts.map(d=>d.text):mode==='mixed'?[result.drafts[0].text,conciseOutputs[1],result.drafts[2].text]:conciseOutputs;
@@ -56,7 +62,7 @@ async function scenario(browser,width,mode){
 }
 async function timeline(browser){
  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
- await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.abort());
+ await page.route('**/*',mockAssets);
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');
  await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  const stamps=await page.evaluate(()=>{

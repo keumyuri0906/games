@@ -3,10 +3,15 @@ const fs=require('node:fs');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','WISH.html'),'utf8');
 const url='http://127.0.0.1:3257/WISH.html';
+const photosPath=html.match(/<script src="\.\/(assets\/wish-photos-[^"]+\.js)"/)[1];
+const photos=fs.readFileSync(require('node:path').join(__dirname,'..',photosPath));
+const photoUrl=new URL(photosPath,url).href;
+const mockAssets=route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):
+ route.request().url()===photoUrl?route.fulfill({body:photos,contentType:'application/javascript; charset=utf-8'}):route.abort();
 async function scenario(browser,width,mode){
  const page=await browser.newPage({viewport:{width,height:852},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.abort());
+ await page.route('**/*',mockAssets);
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');
  await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  await page.evaluate(privateAccount=>{

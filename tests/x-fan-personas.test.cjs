@@ -3,10 +3,15 @@ const fs=require('node:fs');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','WISH.html'),'utf8');
 const url='http://127.0.0.1:3225/WISH.html';
+const photosPath=html.match(/<script src="\.\/(assets\/wish-photos-[^"]+\.js)"/)[1];
+const photos=fs.readFileSync(require('node:path').join(__dirname,'..',photosPath));
+const photoUrl=new URL(photosPath,url).href;
+const mockAssets=route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):
+ route.request().url()===photoUrl?route.fulfill({body:photos,contentType:'application/javascript; charset=utf-8'}):route.abort();
 async function setup(browser,width){
  const page=await browser.newPage({viewport:{width,height:852},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.abort());
+ await page.route('**/*',mockAssets);
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');
  await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  return {page,errors};
@@ -112,7 +117,7 @@ async function replies(browser){
   const calls=[];let batch=0;
   gemRequest=async(path,key,body)=>{
    const input=JSON.parse(body.contents[0].parts[0].text);calls.push({input,system:body.systemInstruction.parts[0].text});
-   const roster=input.fanAccounts,n=batch++,others=roster.filter(a=>a.by!=='위시로그');
+   const roster=input.fanAccounts,n=batch++,others=roster.filter(a=>a.handle!=='wish_log');
    return {candidates:[{content:{parts:[{text:JSON.stringify({replies:Array.from({length:10},(_,i)=>({by:roster[i%roster.length].by,text:'반응 '+n+' '+i+' 각자 다른 이야기',replyTo:i===1?0:null})),
     quotes:n===0?[{by:'위시로그',text:'다른 말이지만 원작성자'},
      {by:others[0].by,text:'그 얘긴 처음 듣는데'}, {by:others[0].by,text:'그 얘긴 처음 듣는데'},
@@ -123,7 +128,8 @@ async function replies(browser){
   const cast1=calls[0].input.fanAccounts,cast2=calls[1].input.fanAccounts;
   const targetCast=xFanReplyCast(post,xPlayerAliases(post),0,{member:'유우시'});
   const knownQuote=quotes[0];
-  const expectedHandle=cast1.find(p=>p.by===knownQuote.by)?.handle;
+  const displayedQuoteBy=xDisplayAuthor(knownQuote,xPlayerAliases(post));
+  const expectedHandle=cast1.find(p=>p.by===displayedQuoteBy)?.handle;
   const sourceOld={id:'old',by:'낯선사람',handle:'user_1188',text:'예전 게시물',comments:[],mine:false};
   const castOld=xFanReplyCast(sourceOld,xPlayerAliases(sourceOld),0);
   const oldReply=xGeneratedFanContent({by:'낯선사람',text:'다시 한마디'},xPlayerAliases(sourceOld),castOld);
@@ -139,21 +145,21 @@ async function replies(browser){
   s.playerName='위시로그';s.profile.x={...s.profile.x,handle:'wish_log'};
   const aliasSet=xPlayerAliases(post),aliasCast=xFanReplyCast({...post,mine:true},aliasSet,0);
   const rejected=xGeneratedFanContent({by:'위시로그',text:'내 닉으로 쓰지마'},aliasSet,aliasCast);
-  return {calls,generated,quotes,cast1,cast2,targetCast,expectedHandle,oldReply,oldVoice,newVoice,redundant,unknownStable,priorOfficial,priorPrivate,aliasCast,rejected};
+  return {calls,generated,quotes,cast1,cast2,targetCast,expectedHandle,displayNames:xFanNicknames,oldReply,oldVoice,newVoice,redundant,unknownStable,priorOfficial,priorPrivate,aliasCast,rejected};
  });
  assert.equal(result.generated.length,20);assert.equal(result.quotes.length,2);
  assert.ok(result.quotes.every(q=>q.xAutoQuote));assert.equal(result.quotes[0].handle,result.expectedHandle);
  assert.notEqual(result.quotes[0].by,'위시로그');assert.equal(new Set(result.quotes.map(q=>q.text)).size,2);
  assert.equal(result.generated[0].replyTo,2);assert.equal(result.generated[1].replyTo,3);
  assert.ok(result.generated.some(c=>c.handle==='star_collect'));
- assert.ok(result.cast1.some(a=>a.by==='위시로그'&&a.handle==='wish_log'));
- assert.ok(result.cast1.some(a=>a.by==='별모으는중'&&a.handle==='star_collect'));
+ assert.ok(result.cast1.some(a=>a.by===result.displayNames.wish_log&&a.handle==='wish_log'));
+ assert.ok(result.cast1.some(a=>a.by===result.displayNames.star_collect&&a.handle==='star_collect'));
  assert.ok(new Set(result.cast1.map(a=>a.voice)).size>=9);
  assert.ok(result.targetCast.filter(a=>a.supporterOf==='유우시').length>=3);
  const first=new Map(result.cast1.map(a=>[a.by,a.voice]));
  for(const a of result.cast2)if(first.has(a.by))assert.equal(a.voice,first.get(a.by));
  assert.ok(!JSON.stringify(result.cast1).includes('PRIVATE_MEMBER_SENTINEL')&&!JSON.stringify(result.cast1).includes('PRIVATE_COMMENT_SENTINEL'));
- assert.ok(result.cast1.find(a=>a.by==='옆자리').recent.includes('지난번에도 그 얘긴 다르다고 했잖아'));assert.equal(result.unknownStable,true);
+ assert.ok(result.cast1.find(a=>a.handle==='beside_wish').recent.includes('지난번에도 그 얘긴 다르다고 했잖아'));assert.equal(result.unknownStable,true);
  assert.equal(result.priorOfficial.handle,'user_258');assert.notEqual(result.priorPrivate.handle,'private_x');
  assert.ok(result.calls[0].system.includes('fanAccounts')&&result.calls[0].system.includes('같은 계정이 다시 말하면'));
  assert.equal(result.oldReply.handle,'user_1188');assert.equal(result.oldVoice,result.newVoice);assert.equal(result.redundant,true);
