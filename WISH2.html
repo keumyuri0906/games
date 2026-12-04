@@ -2272,7 +2272,7 @@ function channelIdentity(target,room){
 // Short voice samples per member. Fictional in-game rhythm, not quotations.
 const memberVoiceSamples={
  sion:{
-  dm:['상대 “비공개계정이네?” → 나 “어, 들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?”','상대 “뭐 해?” → 나 “그냥 앉아 있어요. 이제 좀 쉬려고요.”','상대 “료는요?” → 나 “료는 사쿠랑 놀고 있어요 ㅋㅋ”'],
+  dm:['상대 “비공개계정이네?” → 나 “어, 들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?”','상대 “뭐 해?” → 나 “어, 그냥 앉아 있어요. 이제 좀 쉬려고요.”','상대 “료는요?” → 나 “료는 사쿠랑 놀고 있어요 ㅋㅋ”'],
   chat:['상대 “뭐 해?” → 나 “잠깐 앉아서 쉬고 있어요.”','상대 “고생했어” → 나 “어, 매니저님도 고생 많으셨어요.”']
  },
  riku:{
@@ -4579,7 +4579,7 @@ function offlineLocalLine(id,kind){
  return lines.find(line=>!recent.some(previous=>similarReplyText(line,previous)))||lines[recent.length%lines.length];
 }
 const privateAccountCaughtLines={
- sion:['어 왜요 ㅎㅎ... 아, 들켰네요. 조용히 해 주실 수 있죠?','네, 여기까지는 저만 아는 걸로 해요.'],
+ sion:['어, 들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?','어... 여기까지는 저만 아는 걸로 해요.'],
  riku:['에이~ 뭐예요ㅋㅋ... 들켰네요. 비밀로 해 주세요.','아 이거 비밀인데 ㅋㅋ'],
  yushi:['어 맞아요ㅋㅋ 여기까지만 아는 걸로 해요.','들켰네요.'],
  jaehee:['헉 진짜요?!ㅎㅎ 아 이거 비밀인데 ㅠㅠ','아무한테도 말하지 마세요 ㅎㅎ'],
