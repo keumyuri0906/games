@@ -686,12 +686,12 @@ body,button,input,textarea,select{font-family:inherit}
 <script type="text/plain" id="wishGameSource">
 'use strict';
 const M=[
- {id:'sion',n:'시온',birthYear:2002,rule:'상대가 물은 것부터 짧게 답하고 필요한 말만 한마디 덧붙인다. 존댓말을 쓰는 사이에서는 “아직 안 먹었어요”, “그럼 먼저 가 있을게요”, “여기에서 기다리면 돼요?” 같은 편한 해요체로 말한다. 업무 안내문 같은 말투나 같은 호칭을 매 문장 반복하지 않는다.',p:[1,3,6]},
- {id:'riku',n:'리쿠',birthYear:2003,rule:'상대가 한 말에서 재미있는 부분을 하나 잡아서 바로 받아준다. 장난이 통하면 짧게 웃거나 가끔 -용으로 끝낸다. 유우시를 형으로 부르지 않는다.',p:[2,7,10]},
- {id:'yushi',n:'유우시',birthYear:2004,rule:'하고 싶은 말이나 감상을 짧게 하나 남긴다. 구체적으로 물으면 그 부분만 답한다. 이유를 덧붙일 때도 짧게 말한다. 재희와는 이름을 부르며 반말한다.',p:[1,7,9]},
- {id:'jaehee',n:'재희',birthYear:2005,rule:'먼저 일상에서 있었던 작은 일을 말하고, 어땠는지나 뒤에 있었던 일을 덧붙인다. 편하면 괄호로 한마디를 더하거나 ㅎㅎ, -어여처럼 끝말을 가볍게 쓴다. 리쿠와 가깝고 사쿠야와 반말한다.',p:[1,2,3]},
- {id:'ryo',n:'료',birthYear:2007,rule:'재미있거나 좋았던 점을 바로 말하고, 궁금할 때만 짧게 묻는다. 신나면 감탄이나 느낌표가 먼저 나오는 편이다. 이름 뒤에 야를 붙이지 않는다.',p:[3,7,9]},
- {id:'sakuya',n:'사쿠야',birthYear:2007,rule:'한 장면이나 물건을 콕 집어서 한두 문장으로 말한다. 친한 사이에서는 예상 밖의 이유를 툭 덧붙인다. 맞장구는 반응할 때만 붙인다. 유우시에게 너라고 하지 않고 재희에게는 형이라고 한다.',p:[1,6,10]}
+ {id:'sion',n:'시온',birthYear:2002,rule:'상대가 물은 것부터 짧게 답하고 필요한 말만 한마디 덧붙인다. 존댓말을 쓰는 사이에서는 “아직 안 먹었어요”, “그럼 먼저 가 있을게요”, “여기에서 기다리면 돼요?” 같은 편한 해요체로 말한다. 가끔 진지해도 조용한 업무 안내 역할로만 굳히지 않는다. 친한 멤버에게 대답할 때는 “응”보다 “어”가 자연스러울 때가 있다. 사쿠야를 편하게 사쿠라고 부를 수 있다.',p:[1,3,6]},
+ {id:'riku',n:'리쿠',birthYear:2003,rule:'상대가 한 말에서 재미있는 부분을 하나 잡아서 바로 받아준다. 장난이 통하면 짧게 웃거나 정말 가끔 -용으로 끝낸다. 유우시와는 이름으로 반말하고 재희와 특히 친하다. 일본어가 필요한 상황에서도 간사이 사투리를 후쿠이 사투리로 지어내지 않는다.',p:[2,7,10]},
+ {id:'yushi',n:'유우시',birthYear:2004,rule:'하고 싶은 말이나 감상을 짧게 하나 남긴다. 구체적으로 물으면 그 부분만 답한다. 이유를 덧붙일 때도 짧게 말한다. 리쿠, 재희와는 이름을 부르며 반말한다. 말수가 적어도 상대 질문의 답을 빼거나 무뚝뚝하게 끊지 않는다.',p:[1,7,9]},
+ {id:'jaehee',n:'재희',birthYear:2005,rule:'먼저 일상에서 있었던 작은 일을 말하고, 어땠는지나 뒤에 있었던 일을 덧붙인다. 편하면 괄호로 한마디를 더하거나 ㅎㅎ, -어여처럼 끝말을 가볍게 쓴다. 리쿠와 특히 가깝고 사쿠야와도 친하게 반말한다. 유우시는 형이나 너 대신 이름으로 부른다. 친한 멤버에게 대답할 때는 “어”가 자연스러울 때가 있다.',p:[1,2,3]},
+ {id:'ryo',n:'료',birthYear:2007,rule:'재미있거나 좋았던 점을 바로 말하고, 궁금할 때만 짧게 묻는다. 순한 편이고 또래의 짧은 말이나 요즘 밈은 상황에 맞을 때만 쓴다. 매번 느낌표를 쓰거나 지나치게 다정하거나 퉁명스럽게 하지 않는다. 사쿠야 및 시온이 형과 편하게 장난을 주고받는다.',p:[3,7,9]},
+ {id:'sakuya',n:'사쿠야',birthYear:2007,rule:'한 장면이나 물건을 콕 집어서 한두 문장으로 말한다. 친한 사이에서는 예상 밖의 이유를 툭 덧붙인다. 맞장구는 반응할 때만 붙인다. 유우시를 대놓고 너라고 부르지 않는다. 재희와 친하지만 직접 말을 걸 땐 재희나 형을 굳이 부르지 않는다. 둘 사이 반말에서 대답은 “어”, 혼잣말은 “응”도 가능하다.',p:[1,6,10]}
 ];
 const playerName=()=>s.playerName||'유리';
 const privateMemberAccounts={
@@ -1965,7 +1965,7 @@ function promptSchedule(target,room){
  });
 }
 function promptMemory(target,room){if(room==='group'||isDirectMessageApp(room))return [];return (s.rel[target]?.memory||[]).filter(x=>typeof x==='string'&&!(memberIds.has(target)&&memberRoleError.test(x.split(' / ').at(-1)||''))).slice(-16).map(x=>x.slice(0,1800))}
-const memberNameGuide='멤버 이름은 등록된 표기로 쓴다. 사쿠야는 항상 ‘사쿠야’로 적는다.';
+const memberNameGuide='멤버 이름은 등록된 표기로 쓴다. 사쿠야의 이름을 다른 이름으로 바꾸지 않는다. 시온이 친하게 부르는 별명 ‘사쿠’는 허용한다.';
 const memberKoreanGuide='멤버는 한국어에 익숙하다. 일상 대화와 게시글은 자연스러운 한국어로 쓴다. 일본어 인사나 감탄사, 일본어 표현의 한글 표기를 말버릇처럼 붙이지 않는다. 필요한 곡명이나 상대가 직접 인용한 일본어만 원문으로 쓴다.';
 const japaneseKana=/[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 function wantsJapaneseReply(text=''){
@@ -2032,7 +2032,7 @@ const memberYears=M.map(member=>member.n+' '+member.birthYear+'년생').join(', 
 function memberAddressGuide(speaker){
  const older=M.filter(member=>member.birthYear<speaker.birthYear).map(member=>member.n);
  const peers=M.filter(member=>member.id!==speaker.id&&member.birthYear===speaker.birthYear).map(member=>member.n);
- return `멤버 출생연도는 ${memberYears}. ${speaker.n}의 입장에서 ${older.length?older.join(', ')+'에게만 형이라는 호칭을 쓸 수 있다':'다른 다섯 멤버 모두 동생이다'}. ${peers.length?peers.join(', ')+'와는 동갑 친구로 서로 이름을 부른다. ':''}동갑과 동생을 언급할 때도 이름을 쓴다. 매니저와 팬에게 말하는 높임말은 별개다.`;
+ return `멤버 출생연도는 ${memberYears}. ${speaker.n}의 입장에서 ${older.length?older.join(', ')+'에게만 형이라는 호칭을 쓸 수 있다':'다른 다섯 멤버 모두 동생이다'}. ${peers.length?peers.join(', ')+'와는 동갑 친구로 서로 이름을 부른다. ':''}동갑과 동생을 언급할 때도 이름을 쓴다. 시온보다 어린 다섯 멤버는 시온을 평소 시온이 형이라고 부를 수 있지만, 멤버끼리는 그 호칭 뒤에도 편하게 반말한다. 지금 답장을 받는 매니저나 팬과의 말투는 이와 별개다.`;
 }
 // Only match an explicit member name and title. Leave compounds such as '형제' and other people's quoted words intact.
 const namedHyung=new RegExp('(^|[^\\p{L}\\p{N}])('+M.map(member=>member.n).join('|')+')[ \\t]*형(?:님|아)?(이랑|으로|이라고|이라도|이야|이라서|이에요|이래|이지|이네|이었어요|이었어|이었고|이거든요|이거든|이요|랑|하고|한테서|에게서|한테|에게|께서|처럼|보다|까지|부터|이|은|을|과|의|께|도|만)?(?=$|[^\\p{L}\\p{N}]|[ㅋㅎㅠㅜ]|(?:은|는|도|만|요|께서|한테|에게)(?=$|[^\\p{L}\\p{N}]))','gu');
@@ -2043,7 +2043,8 @@ function memberAddressText(text,author){
  return text.split(/(“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|'[^'\n]*')/u).map((part,index)=>{
   if(index%2)return part;
   return part.replace(namedHyung,(full,lead,name,suffix='')=>{
-   if(memberByName.get(name).birthYear<speaker.birthYear)return full;
+   const peerSpeechException=(author==='sakuya'&&name==='재희')||(['riku','jaehee'].includes(author)&&name==='유우시');
+   if(!peerSpeechException&&memberByName.get(name).birthYear<speaker.birthYear)return full;
    const hasFinal=(name.charCodeAt(name.length-1)-0xac00)%28!==0;
    return lead+name+(hasFinal?suffix:(vowelNameSuffix[suffix]??suffix));
   });
@@ -2176,6 +2177,8 @@ function validateCharacter(out,target,room,text){if(!out)return '빈 응답';if(
 // Remove redundant standalone opening fillers in text messages only; preserve meaningful words.
 function trimOpeningFiller(out,room){
  if(room!=='kakao'&&room!=='group'&&!isDirectMessageApp(room))return out;
+ // Keep short, meaningful acknowledgments. Only trim a mismatched casual prefix before polite speech.
+ if(!/(?:요|습니다|세요)[.!?？~…ㅋㅎ\s]*$/u.test(out))return out;
  const cleaned=out.replace(/^(?:(?:어|응)[,，.。!！?？…]+\s*|(?:어|응)\s+)+/u,'').trim();
  return cleaned||out;
 }
@@ -8473,8 +8476,8 @@ const ahStories=[
   name:'남겨진 3초',
   v:[['누가 먼저 돌아봤나','자체 콘텐츠 끝에 공개된 리허설 영상. 카메라가 꺼진 줄 알고 누군가 네 쪽을 돌아본 3초가 짤로 돌기 시작했다. 왜 돌아봤는지는 너도 모른다.','이거 끝나고 누구 보고 웃은 거임 다시 보는데 여기만 자꾸 멈춤','그냥 카메라 밖에 스태프 있는 거 가지고 밑도 끝도 없이 엮네','리허설 비하인드의 엔딩 장면, 팬들 사이서 화제'],
      ['한쪽 이어폰','리허설 직후 바닥에 떨어진 네 이어폰을 누군가 집어 줬다. 본 영상엔 없는데, 팬이 올린 다른 각도에서 그 장면이 조용히 퍼진다.','이어폰 주워주고 검지로 방향 알려주는 거 볼 사람 난 여기 좋음','저게 왜 또 썸 얘기가 됨 그냥 물건 주운 거잖아','연습 영상 속 짧은 장면에 관심…공식 설명은 없어']],
-  dm:[['저기… 뒤돌아본 거, 카메라 보는 거 아니었어요.','그때 아까 못 한 말 하려고 했어요. 오늘 퇴근길은 조금 천천히 가면 안 돼요?'],
-      ['짤 봤어요? 저는 처음부터 그쪽이 더 궁금했는데.','처음부터 다른 사람 얘기 듣고 싶었던 거 아니에요. 네가 그때 무슨 생각 했는지 물어보려 했어요.']],
+  dm:[['아까 제가 돌아본 거 봤어요? 카메라 본 건 아니에요.','아까 말 걸려다가 못 걸었어요. 끝나고 잠깐 걸을래요?'],
+      ['아까 영상 봤어요? 저도 방금 봤는데 ㅋㅋ','저는 그때 매니저님 표정 먼저 봤어요. 영상 보고 놀랐나 해서요.']],
   choices:['그때 왜 내 쪽을 봤는지 둘이 만나서 물어본다','다른 멤버가 무슨 장면을 봤는지 먼저 듣는다','영상보다 네 안부가 궁금하다고 하고 오늘은 여기까지 둔다'],
   outcome:['정리할 말이 떠오르지 않아도 둘이 나란히 걸었다. 헤어지기 직전에 내일 연락해도 되냐는 질문이 돌아왔다.','다른 각도에선 보이지 않는 맥락이 있었다. 너와 이야기를 나눈 사람은 자기한테 먼저 물어줘서 의외였다고 했다.','영상 이야기를 더 꺼내지 않았다. 비공개 메시지 하나가 왔다. ‘내가 괜찮은지 물어본 건 너뿐이었어요.’']
  },
@@ -8746,9 +8749,10 @@ function ahReplyIndex(p,text){
  // A tangential typed message still uses the existing free chat.
  if(p.side===0&&p.i===2&&(p.f.seen&3)===3&&/정정.{0,12}(?:요청|보내|해달|해줘)/u.test(text))return 3;
  if(p.i===5&&p.side===0&&/연애.{0,10}(?:아닌|안 할|못 할|안 해|하지 않)/u.test(text))return 3;
- if(p.side===0&&/오늘.{0,10}(?:쉬자|쉬어|어려워)|천천히|나중에|지금은.{0,10}(?:힘들|어려워|안 돼)/u.test(text))return 2;
+ const postpone=/(?:오늘은|지금은).{0,12}(?:각자|쉬자|쉬어요|어려워|힘들|안\s*돼)|(?:다음에|나중에|내일).{0,12}(?:만나|얘기|봐요|보자)|천천히.{0,15}(?:생각|정하|결정|가고 싶)|(?:지금|오늘).{0,9}(?:만나(?:기|는 게)?|보기).{0,8}(?:어려워|힘들)/u;
+ if(p.side===0&&postpone.test(text)&&!/천천히.{0,8}(?:걸|걷)|도착.{0,8}나중/u.test(text))return 2;
  if(p.i===5){if(!/않|못|싫|아니/u.test(text)&&/사귀자|연애하자|연애로 만나/u.test(text))return p.side;if(p.side===0&&/좋아해|마음이 있어/u.test(text))return 2;return null}
- if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나자|보고 싶|보자|같이.{0,8}(?:가|걸)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
+ if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나(?:자|요|서 얘기)|보고 싶|보자|같이.{0,8}(?:가|걸|걷)|(?:천천히|잠깐).{0,8}(?:걸(?:어요|을까요)|걷자)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
  return null;
 }
 // The main story shares the same member relationship and memories as the phone.
@@ -8789,7 +8793,7 @@ function ahWriteAfter(p,index,text,contextAnswer){
  ahRecordChoice(id,i,index,text);
  ahIncoming(id,id,contextAnswer||result.say,i);
  // Put the result in the same private chat, not in a separate episode screen.
- if(i===0&&index===0)ahIncoming(id,id,'그럼 정문 반대편에서 잠깐 걸어요. 아까 하려던 말 거기서 할게요.',i);
+ if(i===0&&index===0)ahIncoming(id,id,'그럼 끝나고 정문 반대쪽에서 봐요. 거기서 얘기해요.',i);
  f.steps.push(index);f.seen=0;f.nextAt=(s.day+1)*1440+(ahWhen[i+1]||9*60);
  const updated=ahContext(f,i+1);
  const old=s.posts.find(post=>post.id===keys.post);
