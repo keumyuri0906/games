@@ -1320,6 +1320,59 @@ function activeKakaoStory(id){
  const arc=s.rel[id]?.storyArc;
  return arc?.state==='waiting'&&s.day<=arc.day+3?memberStoryFor(id,arc):null;
 }
+// Replies are suggestions from the manager, not additional character dialogue.
+function kakaoContextualFollowup(text,privateChat){
+ const current=text.split(/(?<=[.!?？。…])\s+|\n/u).filter(part=>part.trim()&&!/^[ㅋㅎ~.!…\s]+$/u.test(part)).at(-1)||text;
+ if(privateChat){
+  if(/(?:할|하려던)\s*말.{0,10}거기서\s*할[게께]/u.test(current)||/(?:걸으면서|만나서|얼굴\s*보고|가서|거기서).{0,24}(?:말씀|말해|말할|얘기|이야기).{0,12}(?:할[게께]|드릴[게께]|줄[게께]|해\s*(?:줄|드릴)?[게께])/u.test(current)){
+   return ['응, 그럼 만나서 얘기해요.','알겠어요. 그쪽으로 가면 톡할게요.','지금은 어려워요. 이따 얘기해도 돼요?'];
+  }
+  if(/(?:(?:잠깐|같이|조금)\s*(?:걸어|걷|산책)|(?:정문|입구|앞에서|쪽에서|근처에서).{0,12}(?:볼래|봐요|만나요))/u.test(current)&&/(?:걸어요|걸을래|걸을까요|산책할|볼래|봐요|만나요)/u.test(current)){
+   return ['좋아요. 어디서 볼까요?','좋아요. 조금 있다가 볼 수 있어요.','오늘은 어려운데 다음에 걸을까요?'];
+  }
+  if(/(?:말할|말해|얘기할|얘기해|꺼내).{0,15}(?:조심|망설|고민|어렵)|(?:긴장|떨리|떨렸)|(?:인사|말).{0,22}(?:신경|마음에 걸)/u.test(current)){
+   return ['편하게 말해도 돼요.','그게 계속 마음에 걸렸어요?','지금 말하기 어려우면 나중에 해도 돼요.'];
+  }
+  if(/오늘\s*.{0,10}(?:어땠|어떠셨어)|오늘\s*뭐가\s*(?:좋았|제일)/u.test(current)){
+   return ['좀 정신없었는데 이제 괜찮아요.','오늘 일 중에 기억에 남는 게 있어요.','저보다 먼저 얘기해 줘요. 오늘 어땠어요?'];
+  }
+  if(/(?:오늘|지금|이따|잠깐).{0,14}(?:시간|통화).{0,8}(?:있어요|돼요|괜찮|할래|할까요)/u.test(current)){
+   return ['네, 지금 잠깐 괜찮아요.','어떤 얘기인지 먼저 물어봐도 돼요?','조금 있다가 얘기해도 될까요?'];
+  }
+  if(/(?:잘\s*자|들어갈[게께]|자러\s*갈[게께]|푹\s*쉬어요|내일\s*봐요)/u.test(current)){
+   return ['네, 푹 쉬어요.','조심히 들어가요. 내일 봐요.'];
+  }
+ }
+ if(/(?:몇\s*시에|언제쯤|언제\s*(?:갈|올|가|오|만나|모이|출발|이동|시작|까지))/u.test(current)){
+  return ['시간 확인하고 알려드릴게요.','몇 시쯤이 편해요?'];
+ }
+ if(/(?:이따|나중에|내일|끝나고|정리되면).{0,13}(?:연락|얘기|보내|공유|말씀).{0,12}(?:할[게께]|드릴[게께]|줄[게께]|해요)/u.test(current)){
+  return ['네, 정리되면 알려 주세요.','좋아요. 급한 건 아니니 천천히 해요.'];
+ }
+ if(/(?:X|댓글|인용|기사|타임라인|팬들).{0,14}(?:반응|올라|돌아|퍼졌|봤|떠들|나오|붙었)|반응.{0,12}(?:봤|어때|보이)/u.test(current)){
+  return ['어떤 얘기가 나오고 있어요?','어디에 올라왔어요? 제가 확인해 볼게요.','원래 올라온 글부터 같이 봐요.'];
+ }
+ if(/(?:제가|저|우리|저희).{0,20}(?:해도|가도|봐도|올려도|보내도|전화해도|물어봐도|들어가도).{0,8}(?:돼요|되나요|될까요|괜찮|돼여)/u.test(current)){
+  return ['네, 괜찮아요.','잠깐만요. 하기 전에 한 가지만 확인할게요.'];
+ }
+ if(/(?:다시|먼저|같이|한번|한\s*번).{0,14}(?:볼래|봐요|볼까요|해볼까요|해\s*볼까요|들어\s*볼래|들어\s*볼까요)/u.test(current)){
+  return ['좋아요. 같이 해요.','뭐부터 할까요?','조금 이따 같이 하면 어때요?'];
+ }
+ return [];
+}
+function kakaoOpenReply(text,privateChat,previous){
+ const question=/[?？]\s*(?:[ㅋㅎ~]+\s*)?$/u.test(text);
+ const topicQuestion=/(?:무슨|어떤|어디|누구|뭐|왜|어떻게|얼마|몇|언제)/u.test(text);
+ const shortAck=/^(?:아[, ]*)?(?:네|넹|응|알겠어요|알겠어|그래요|좋아요|오케이)[.!~…ㅋㅎ\s]*$/u.test(text);
+ let choices;
+ if(shortAck)choices=privateChat?['응, 이따 얘기해요.','저도 하나 물어봐도 돼요?']:['네, 확인했어요.','추가로 확인할 게 있으면 알려 주세요.'];
+ else if(question&&topicQuestion)choices=privateChat?['잠깐만요, 뭐부터 얘기할지 생각 좀 해 볼게요.','왜 궁금했어요?']:['그 부분 확인해서 말씀드릴게요.','어떤 부분부터 확인하면 될까요?'];
+ else if(question)choices=privateChat?['잠깐만요, 생각해 보고 말할게요.','어떤 뜻으로 물어본 거예요?']:['제대로 확인하고 답드릴게요.','그 부분은 한 번 더 확인해도 될까요?'];
+ else choices=privateChat?['아, 그랬구나. 그래서 어떻게 됐어요?','그 얘기 조금 더 듣고 싶어요.']:['네, 내용 확인했어요.','제가 확인할 게 있으면 알려 주세요.'];
+ const kept=choices.filter(choice=>choice!==previous);
+ if(kept.length===choices.length)return choices;
+ return [...kept,privateChat?'잠깐만요, 저도 할 말 있어요.':'네, 더 필요한 내용이 있으면 말씀해 주세요.'];
+}
 function kakaoQuickReplies(id,messages){
  const last=messages.at(-1);
  if(busy.has(id))return [];
@@ -1334,10 +1387,13 @@ function kakaoQuickReplies(id,messages){
    :['안녕하세요!','지금 잠깐 얘기할 수 있어요?'];
  }
  const text=String(last.text||'').trim();
+ const privateChat=memberIds.has(id);
  if(alarmClarification[id]&&text===alarmClarification[id])return alarmQuickReplies(id);
  // Free-chat model output is only the incoming message, never the player's buttons.
  // Previously stored AI choices are intentionally ignored here without altering the chat log.
  if(id!=='group'&&s.rel[id]?.offer?.prompt===text&&cleanKakaoReplies(last.quickReplies).length)return ['좋아요','다음에 봐요'];
+ const followup=kakaoContextualFollowup(text,privateChat);
+ if(followup.length)return followup;
  if(/(?:궁금한|물어보고\s*싶은|물어볼)\s*(?:게|거|것)(?:\s*하나)?\s*있(?:었|었거든|어|어요|는데|고|습니다)|(?:할\s*말|하고\s*싶은\s*말)(?:이|은)?\s*있(?:었|어|어요|는데|습니다)/u.test(text)){
   const recent=messages.slice(-5).some(turn=>turn.from===id&&/아까.{0,10}(?:못\s*한|하려던)\s*말/u.test(turn.text||''));
   return ['뭐가 궁금했어요?',recent?'아까 하려던 말이 그거예요?':'편하게 물어봐요.'];
@@ -1361,8 +1417,10 @@ function kakaoQuickReplies(id,messages){
   const [pattern,replies]=match;
   return pattern===kakaoMovingMessage&&/잘\s*부탁/u.test(text)?[...replies.slice(0,2),'저도 잘 부탁드려요.']:replies;
  }
- if(last.photo||/사진|영상/u.test(text))return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
- return [];
+ if(last.photo)return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
+ if(/(?:사진|영상).{0,15}(?:보냈|올렸|첨부했|공유했)/u.test(text))return ['보낸 거 확인해 볼게요.','언제 찍은 거예요?'];
+ if(!text)return [];
+ return kakaoOpenReply(text,privateChat,messages.findLast(turn=>turn.from==='me')?.text);
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
  const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
@@ -8227,12 +8285,6 @@ const cbLine=(speaker,body,cls='')=>'<div class="cb-chat '+cls+'"><strong>'+esc(
 const cbCard=(tag,title,body)=>'<article class="cb-card"><small>'+esc(tag)+'</small><h3>'+esc(title)+'</h3><p>'+esc(body)+'</p></article>';
 function cbStats(m){return '<div class="cb-stats">'+[['무대 완성도',m.craft],['팀 호흡',m.unity],['팀 체력',m.energy+'/12']].map(([k,v])=>'<span>'+esc(k)+'<b>'+esc(v)+'</b></span>').join('')+'</div>'}
 function cbHeader(title,tag,body=''){return '<header class="cb-hero"><small>'+esc(tag)+'</small><h2>'+esc(title)+'</h2>'+(body?'<p>'+esc(body)+'</p>':'')+'</header>'}
-function comebackEntry(){
- const {run}=comebackData();
- const ready=run&&(comebackDone(run)?'엔딩 및 지나간 이야기 보기':name(run.focus)+' · DAY '+(comebackIndex(run)+1)+' 이어 하기');
- return '<button type="button" class="cb-entry" data-cb="open"><small>WISH · 오리지널 시즌</small><strong>컴백의 온도 <span aria-hidden="true">›</span></strong><span>'+esc(ready||'8일간의 아이돌 육성과 연애')+'</span></button>';
-}
-function injectComeback(html){return html.replace(/<div class="content[^"]*">|<main\b[^>]*>/u,m=>m+comebackEntry())}
 function cbPanel(){
  const {run,archive}=comebackData();
  const rules='컴백을 함께 만드는 신입 매니저가 되어, 연습부터 무대와 휴식까지 선택해요. 퇴근 후엔 일과는 다른 대화가 기다려요.';
@@ -8304,14 +8356,9 @@ function cbCurrent(r){
 function cbHistory(r,i){
  return cbWork(r,i,r.steps[i])+cbPrivate(r,i,r.steps[i])+cb('이 날의 현장 선택부터 다시 하기','branch','data-n="'+i+'"');
 }
+// No standalone season entries in daily apps. Keep archived season data intact.
 const cbBaseLife=renderLife;
-renderLife=function(){if(view.startsWith('comeback'))return cbPanel();const h=cbBaseLife();return !view?injectComeback(h):h};
-const cbBaseCompany=renderCompany;
-renderCompany=function(){const h=cbBaseCompany();return !view?injectComeback(h):h};
-const cbBaseKakao=renderKakao;
-renderKakao=function(){const h=cbBaseKakao();return !view&&comebackData().run?injectComeback(h):h};
-const cbBaseCalendar=renderCalendar;
-renderCalendar=function(){const h=cbBaseCalendar();return !view&&comebackData().run?injectComeback(h):h};
+renderLife=function(){return view.startsWith('comeback')?cbPanel():cbBaseLife()};
 function comebackScroll(selector){
  requestAnimationFrame(()=>{const el=document.querySelector(selector);if(el){const c=el.closest('.content');if(c)c.scrollTop=Math.max(0,c.scrollTop+el.getBoundingClientRect().top-c.getBoundingClientRect().top-10)}});
 }
@@ -8668,7 +8715,6 @@ kakaoQuickReplies=function(id,messages){
  const last=messages.at(-1),riku=ahRikuRehearsalChoices(id,messages),p=ahPromptFor(id);
  if(riku.length)return riku.map(choice=>choice.text);
  if(p&&last?.from===id&&last.ahEpisode===p.i)return ahChoices(p).map(([,line])=>line);
- if(last?.ahEpisode!=null)return [];
  return ahBaseQuick(id,messages);
 };
 const ahBaseSend=send;
