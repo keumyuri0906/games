@@ -1661,11 +1661,46 @@ function kakaoOpenReply(text,privateChat,previous,id){
  if(kept.length>=2)return kept.slice(0,3);
  return [...kept,(privateChat?'잠깐만요, 저도 할 말 있어요.':'확인되는 대로 다시 말씀드릴게요.')].slice(0,3);
 }
+// Use the last independent speech act, not keywords in an earlier sentence.
+function kakaoReplyFocus(text){
+ const parts=text.split(/(?<=[.!?？。…])\s*|\n/u)
+  .map(part=>part.trim()).filter(part=>part&&!/^[ㅋㅎ~.!?？…\s]+$/u.test(part));
+ const last=parts.at(-1)||text;
+ if(parts.length<2)return last;
+ // These endings give the reason for the preceding request, rather than switching topics.
+ if(!/[?？]/u.test(last)&&/(?:거든요|때문이에요|(?:시간|날|우리|거)이?라서요|해서요)[.!…]*$/u.test(last))return parts.slice(-2).join(' ');
+ return last;
+}
+function kakaoDirectReply(text,original){
+ const ask=/[?？]\s*[ㅋㅎ~]*$/u.test(text);
+ if(/(?:못\s*(?:만나|걸어|가요|봐요)|이번엔\s*어려|시간이?\s*안\s*돼|같이\s*(?:걷기|걸어가기).{0,6}어려)/u.test(text)&&!ask)
+  return ['알겠어요. 무리해서 맞추지 않아도 돼요.','괜찮아요. 다음에 시간 맞춰 봐요.'];
+ if(ask&&/(?:읽어|봐|보내|올려|첨부해)도\s*(?:돼|될|되|괜찮)/u.test(text)&&/(?:사진|셀카|영상|원본)/u.test(original)){
+  if(/올려도/u.test(text))return ['네, 올려도 괜찮아요.','잠깐만요. 올리기 전에 저도 볼 수 있어요?','아직은 올리지 말아 주세요.'];
+  if(/보내도|첨부해도/u.test(text))return ['네, 보내 줘요.','나중에 보내 줘도 돼요.','지금 말고 이따 보내 줄래요?'];
+  return ['네, 봐도 괜찮아요.','지금은 안 봤으면 좋겠어요.'];
+ }
+ if(ask&&/(?:집에|숙소에|집에는|숙소에는).{0,10}(?:도착|들어갔|들어가셨어)/u.test(text))
+  return ['네, 지금 막 도착했어요.','아직 가는 중이에요.','도착하면 톡할게요.'];
+ if(ask&&/(?:비밀로|둘만\s*알|우리만\s*알|아무한테도).{0,18}(?:해\s*주|할\s*수|할까|말하지|얘기하지|있죠)/u.test(text))
+  return ['네, 저만 알고 있을게요.','걱정 말아요. 다른 사람한테 말 안 할게요.'];
+ if(ask&&/(?:걷는|걸어가는|산책하는)\s*(?:거|걸).{0,8}좋아/u.test(text))
+  return ['네, 걷는 거 좋아해요.','가끔 혼자 걷는 건 좋아해요.','저는 오래 걷는 건 별로예요.'];
+ if(ask&&/(?:제가|저한테|저를|제\s*(?:말|연락)).{0,22}(?:불편|부담)/u.test(text))
+  return ['아니에요, 불편하지 않아요.','조금 놀랐지만 괜찮아요.','지금은 조금 부담돼요. 천천히 얘기해요.'];
+ if(ask&&/(?:어떻게|무슨\s*뜻|왜).{0,16}(?:들렸|보였|느꼈|생각했)/u.test(text))
+  return ['처음엔 무슨 뜻인지 잘 몰랐어요.','조금 놀라긴 했어요.','저는 나쁘게 받아들이지 않았어요.'];
+ return [];
+}
+function kakaoStoryChoicesHere(id,last){
+ const arc=s.rel[id]?.storyArc;
+ return last?.from===id&&last?.text===arc?.prompt?activeKakaoStory(id):null;
+}
 function kakaoQuickReplyChoices(id,messages){
  const last=messages.at(-1);
  if(busy.has(id))return [];
  const arc=s.rel[id]?.storyArc;
- const story=activeKakaoStory(id);
+ const story=kakaoStoryChoicesHere(id,last);
  if(story)return cleanKakaoReplies(story.choices.map(choice=>choice.text));
  if(last?.from==='me')return [];
  if(last?.storyPrompt||arc?.state==='waiting'&&last?.text===arc.prompt)return [];
@@ -1674,12 +1709,15 @@ function kakaoQuickReplyChoices(id,messages){
    ?['안녕하세요. 오늘 일정부터 확인할게요.','변경된 일정이 있을까요?']
    :['안녕하세요!','지금 잠깐 얘기할 수 있어요?'];
  }
- const text=String(last.text||'').trim();
+ const original=String(last.text||'').trim();
+ const text=kakaoReplyFocus(ahDisplayedChatText(id,messages,messages.length-1)||original);
  const privateChat=memberIds.has(id);
- if(alarmClarification[id]&&text===alarmClarification[id])return alarmQuickReplies(id);
+ if(alarmClarification[id]&&original===alarmClarification[id])return alarmQuickReplies(id);
  // Free-chat model output is only the incoming message, never the player's buttons.
  // Previously stored AI choices are intentionally ignored here without altering the chat log.
- if(id!=='group'&&s.rel[id]?.offer?.prompt===text&&cleanKakaoReplies(last.quickReplies).length)return ['좋아요','다음에 봐요'];
+ if(id!=='group'&&s.rel[id]?.offer?.prompt===original&&cleanKakaoReplies(last.quickReplies).length)return ['좋아요','다음에 봐요'];
+ const direct=kakaoDirectReply(text,original);
+ if(direct.length)return direct;
  const arrival=kakaoArrivalReplies(text);
  if(arrival.length)return arrival;
  const managerAnswer=kakaoManagerQuestion(text);
@@ -1723,8 +1761,8 @@ function kakaoQuickReplyChoices(id,messages){
 // story and invitation buttons are separate actions and must stay reachable.
 function kakaoQuickReplies(id,messages){
  const choices=kakaoQuickReplyChoices(id,messages);
- if(!choices.length||activeKakaoStory(id))return choices;
  const last=messages.at(-1);
+ if(!choices.length||kakaoStoryChoicesHere(id,last))return choices;
  if(id!=='group'&&last?.from===id&&s.rel[id]?.offer?.prompt===last.text&&cleanKakaoReplies(last.quickReplies).length)return choices;
  const memberText=last?.from!=='me'?String(last?.text||''):'';
  const sent=messages.slice(-24).filter(turn=>turn.from==='me').slice(-10).map(turn=>String(turn.text||''));
@@ -1739,8 +1777,9 @@ function kakaoQuickReplies(id,messages){
  return kept.slice(0,3);
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
- const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
- return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(ahDisplayedChatText(id,arr,i))}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<div class="small" style="padding:6px 12px;background:#f7f7f9"><b>이야기 이어가기</b> · ${esc(arc.prompt)}</div>`:''}${choices.length?`<div class="choices" role="group" aria-label="${resume?'이야기 답장':'추천 답장'}">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
+ const pending=activeKakaoStory(id);
+ const resume=pending&&!kakaoStoryChoicesHere(id,arr.at(-1))&&!busy.has(id);
+ return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(ahDisplayedChatText(id,arr,i))}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<details class="small" style="padding:5px 12px;background:#f7f7f9"><summary>이전 이야기 답장</summary><div>${esc(arc.prompt)}</div><div class="choices">${pending.choices.map(item=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(item.text)}">${esc(item.text)}</button>`).join('')}</div></details>`:''}${choices.length?`<div class="choices" role="group" aria-label="추천 답장">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
 if(view==='profile')return profilePage('kakao');if(view==='friends')return head('친구','<button data-view="profile">편집</button>')+content(panel(row(playerName(),'내 프로필','data-view="profile"',av('me','kakao')))+section('친구')+panel(row('한서연 팀장','매니지먼트팀','data-chat="staff"',av('staff'))+(s.met?M.map(m=>row(m.n,'','data-chat="'+m.id+'"',av(m.id))).join(''):'')),'white')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']]);return `<div class="listhead kakao-chat-listhead"><h1>채팅</h1><button data-act="chatsearch">${svg('search')}</button><button data-view="friends">${svg('contact')}</button></div>`+content(`<input class="searchbox" id="kakaoSearchInput" type="search" enterkeyhint="search" placeholder="채팅방 검색" aria-label="채팅방 검색" value="${esc(kakaoSearchQuery)}"><div id="kakaoChatResults">${kakaoChatRows()}</div>`,'white kakao')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']])}
 function renderContactDetail(id){
  const label=esc(s.contacts[id]?.name||name(id));
@@ -9320,7 +9359,7 @@ function ahTick(){
    if(ctx.last?.choice===id&&ctx.last.kind<=1)ahIncoming(id,id,ahFollowUp[id],i);
    const prompt=st.dm[side][i===0&&ctx.v===1?1:0];
    ahIncoming(id,id,prompt,i);
-   ahIncoming(id,id,i===0&&ctx.v===1?(side===0?'아까 이어폰 주워준 거 저였어요. 그때 말할까 하다가 이제 물어봐요. 오늘 조금 같이 걸을래요?':'팬들은 이어폰 얘기만 하던데, 저는 그 전에 표정이 더 신경 쓰였어요. 잠깐 얘기해요.') :st.dm[side][1],i);
+   ahIncoming(id,id,ahChoicePrompt({i,side,ctx}),i);
   }
  }
  if(changed)save();
@@ -9330,6 +9369,13 @@ function ahPromptFor(id){
  if(!f||f.closed||i!==f.arrived||i>=ahStories.length)return null;
  const ctx=ahContext(f,i),side=ctx.ids.indexOf(id);
  return side<0?null:{f,i,side,ctx};
+}
+function ahChoicePrompt({i,side,ctx}){
+ const st=ahStories[i];
+ return i===0&&ctx.v===1?(side===0?'아까 이어폰 주워준 거 저였어요. 그때 말할까 하다가 이제 물어봐요. 오늘 조금 같이 걸을래요?':'팬들은 이어폰 얘기만 하던데, 저는 그 전에 표정이 더 신경 쓰였어요. 잠깐 얘기해요.') :st.dm[side][1];
+}
+function ahIsChoicePrompt(p,id,last){
+ return !!p&&last?.from===id&&last.ahEpisode===p.i&&last.text===ahChoicePrompt(p);
 }
 const ahFollowUp={
  sion:'지난번에 둘이 하던 얘기 있잖아요. 저는 그 뒤로도 가끔 생각났어요.',
@@ -9431,7 +9477,7 @@ kakaoQuickReplies=function(id,messages){
  if(busy.has(id))return [];
  const last=messages.at(-1),riku=ahRikuRehearsalChoices(id,messages),p=ahPromptFor(id);
  if(riku.length)return riku.map(choice=>choice.text);
- if(p&&last?.from===id&&last.ahEpisode===p.i)return ahChoices(p).map(([,line])=>line);
+ if(ahIsChoicePrompt(p,id,last))return ahChoices(p).map(([,line])=>line);
  return ahBaseQuick(id,messages);
 };
 const ahBaseSend=send;
@@ -9446,7 +9492,7 @@ send=function(id,text,channel='kakao'){
  }
  const current=p?chatMessages(id).at(-1):null,otherStory=activeKakaoStory(id);
  const exactOther=otherStory?.choices.some(choice=>reactionKey(choice.text)===reactionKey(draft));
- const inStory=current?.from===id&&current.ahEpisode===p?.i;
+ const inStory=ahIsChoicePrompt(p,id,current);
  const exactStory=p&&ahChoices(p).some(([,line])=>line===draft);
  if(p&&draft&&!busy.has(id)&&!exactOther&&(inStory||(exactStory&&!otherStory))){
   const index=ahReplyIndex(p,draft);
