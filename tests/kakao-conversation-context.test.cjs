@@ -94,9 +94,15 @@ async function checkDistinctVoices(browser,filename) {
   const unrelated=offlineMeetingReply('sion','네, 맞아요.','kakao');
   const sleep=kakaoQuickReplies('sion',[{from:'sion',text:'저 이제 자러 갈게요. 잘 자요.',t:'23:00',day:1}]);
   const restChoice=kakaoQuickReplies('sion',[{from:'sion',text:'푹 쉬세요.',t:'12:00',day:1}]);
-  return {guides,confirmation,late,arrived,thanks,thanksAgain,rest,unrelated,sleep,restChoice};
+  const addresses={sameAge:memberAddressText('료 형이랑 같이 갈게요.','sakuya'),
+   older:memberAddressText('재희 형이랑 같이 갈게요.','sakuya'),
+   younger:memberAddressText('유우시 형이랑 같이 갈게요.','riku')};
+  return {guides,confirmation,late,arrived,thanks,thanksAgain,rest,unrelated,sleep,restChoice,addresses};
  });
  assert.equal(result.unrelated,'','an unrelated confirmation does not invent a meeting');
+ assert.doesNotMatch(result.addresses.sameAge,/형/u,'Sakuya and Ryo are the same age');
+ assert.match(result.addresses.older,/재희 형/u,'Jaehee is older than Sakuya, so his honorific is not erased');
+ assert.doesNotMatch(result.addresses.younger,/형/u,'Yushi is younger than Riku');
  if(filename==='WISH2.html'){
   assert.ok(result.sleep.every(line=>!/이따|그때|내일|오늘 고생/u.test(line)),'a good-night reply does not invent a later meeting');
   assert.ok(result.restChoice.every(line=>!/이따|그때|내일/u.test(line)),'a wish to rest does not invent a meeting');
@@ -186,6 +192,31 @@ async function checkActualChat(browser,filename){
  console.log(`${filename}: two messages sent through the phone UI get context-aware replies and choices.`);
 }
 
+async function checkConcurrentStoryChanges(browser,filename){
+ const {page,errors}=await openGame(browser,filename,{width:393,height:852});
+ const result=await page.evaluate(()=>{
+  s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=4;s.min=900;
+  s.events=[];s.notifs=[];s.settings.notifications=false;s.flags.richDay=s.day;
+  s.afterhoursFlow={version:2,steps:[],lens:0,publicMoves:{},history:[],seen:0,arrived:0,posted:0,opened:true,closed:false,nextAt:0};
+  s.rel.sakuya.trust=20;s.rel.sakuya.interest=10;s.rel.sakuya.stage=1;
+  const prompt=ahPromptFor('sakuya');
+  const walk=ahReplyIndex(prompt,'같이 천천히 걸어요.');
+  const postpone=ahReplyIndex(prompt,'오늘은 각자 쉬어요.');
+  const reply=kakaoContextualFollowup('연습실 가기 전에 잠깐 시간 내줄 수 있어요? 지금은 얘기하기 어려워서요.',true);
+  const repeated='네, 바뀌는 게 있으면 바로 알려드릴게요.';
+  const suggestions=kakaoQuickReplies('sion',[{from:'me',text:repeated,t:'14:00',day:4},
+   {from:'sion',text:'오늘 바뀐 거 있으면 저한테도 알려줘요.',t:'14:01',day:4}]);
+  return {walk,postpone,reply,repeated,suggestions};
+ });
+ assert.equal(result.walk,0,'walking slowly is acceptance, not postponement');
+ assert.equal(result.postpone,2,'an explicit request to rest is postponement');
+ assert.match(result.reply.join(' '),/연습실 가기 전/u,'a later explanation does not erase the earlier plan');
+ assert.ok(!result.suggestions.includes(result.repeated),'a recently sent line is not suggested again');
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log(`${filename}: the simultaneous meetup and recent-reply fixes are preserved.`);
+}
+
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
@@ -195,5 +226,6 @@ async function checkActualChat(browser,filename){
   for(const filename of ['WISH.html','WISH2.html'])await checkDistinctVoices(browser,filename);
   await checkAIContextAndRepeatedOpening(browser);
   for(const filename of ['WISH.html','WISH2.html'])await checkActualChat(browser,filename);
+  for(const filename of ['WISH.html','WISH2.html'])await checkConcurrentStoryChanges(browser,filename);
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
