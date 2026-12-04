@@ -20,19 +20,19 @@ const banned=/기억해\s*둘게요|더\s*있으면\s*편하게|그래서\s*어�
 // AI-written member lines of the everyday kind, each with what the reply must carry.
 const everydayCases=[
  {text:rikuLine,want:/이따 봐요|그때 봐요|눈 좀 붙여/},
- {text:'오늘은 푹 쉬어요. 저도 이제 자려고요.',want:/이따 봐요|눈 좀 붙여|그때 봐요/},
+ {text:'오늘은 푹 쉬어요. 저도 이제 자려고요.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
  {text:'그럼 내일 봐요!',want:/내일 봐요|조심히|수고/},
- {text:'조심히 들어가세요. 저는 먼저 자요.',want:/조심히|눈 좀 붙여|이따 봐요/},
- {text:'잘 자요, 매니저님.',want:/이따 봐요|눈 좀 붙여|그때 봐요/},
+ {text:'조심히 들어가세요. 저는 먼저 자요.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
+ {text:'잘 자요, 매니저님.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
  {text:'오늘 하루도 고생 많으셨어요. 저는 이만 들어갈게요.',want:/조심히|수고|내일/},
  {text:'좀 이따 봐요. 그때 얘기해요.',want:/그때 봐요|이따 봐요/},
  {text:'그때 봐요! 늦지 말아요.',want:/그때 봐요|이따 봐요/},
  {text:'매니저님도 푹 쉬세요.',want:/쉴게요|이따 봐요|푹 쉬/},
  {text:'다음에 또 봐요.',want:/그때 봐요|이따 봐요|수고/},
  {text:'이만 가볼게요. 오늘 정말 수고하셨어요.',want:/조심히|수고|내일/},
- {text:'굿나잇! 좋은 꿈 꾸세요.',want:/이따 봐요|눈 좀 붙여|그때 봐요/},
- {text:'그럼 이만. 좋은 밤 보내요.',want:/이따 봐요|눈 좀 붙여|그때 봐요/},
- {text:'저 이제 자러 갈게요. 안녕히 주무세요.',want:/이따 봐요|눈 좀 붙여|그때 봐요/},
+ {text:'굿나잇! 좋은 꿈 꾸세요.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
+ {text:'그럼 이만. 좋은 밤 보내요.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
+ {text:'저 이제 자러 갈게요. 안녕히 주무세요.',want:/잘 자요|푹 쉬어요|좋은 꿈/},
  {text:'오늘 얘기 많이 했네요. 다음에 또 해요.',want:/그때 봐요|이따 봐요|수고/},
  {text:'좀 있다가 또 톡할게요.',want:/기다릴|톡|그때/},
  {text:'저녁 먹고 다시 연락드릴게요.',want:/드시고|천천히|기다/},
@@ -128,7 +128,7 @@ function v8Everyday(){
   '\nthis.everyday=kakaoEverydayReplies;this.manager=kakaoManagerQuestion;this.fallback=kakaoEverydayFallback;';
  vm.runInContext(source,context,{filename:'WISH2-everyday.js'});
  const bye=context.everyday(rikuLine,true);
- assert.deepEqual([...bye],['네, 이따 봐요!','얼른 눈 좀 붙여요.','네, 그때 봐요!'],'the reported sign-off gets the farewell lines in plain V8');
+ assert.deepEqual([...bye],['네, 이따 봐요!','알겠어요. 그때 봬요.','네, 고마워요.'],'an explicitly planned meeting gets future-facing replies');
  assert.ok(context.everyday('고마워요, 매니저님.',true).includes('별말씀을요, 저도 고마워요.'));
  assert.deepEqual([...context.everyday(rikuLine,false)],[],'group and staff rooms keep their own rules');
  assert.deepEqual([...context.manager('매니저님은 힘들 때 어떻게 해요?')],['저는 그럴 때 잠깐 눈을 감아요.','그냥 멍하니 쉬는 편이에요.','그쪽은 어떻게 풀어요?']);

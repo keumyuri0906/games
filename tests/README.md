@@ -9,6 +9,7 @@ node tests/x-post-incident.test.cjs
 node tests/relationship-context.test.cjs
 node tests/story-context-relationship.test.cjs
 node tests/kakao-reply-quality.test.cjs
+node tests/kakao-conversation-context.test.cjs
 node tests/instagram-dm-tone.test.cjs
 node tests/kakao-canned-dialogue.test.cjs
 node tests/kakao-voice-filler.test.cjs
@@ -16,7 +17,7 @@ node tests/kakao-farewell.test.cjs
 ```
 
 The first three load `WISH.html`; `relationship-context` and `story-context-relationship` cover both versions. `kakao-reply-quality`, `kakao-canned-dialogue`, `kakao-voice-filler`, `kakao-farewell` and `instagram-dm-tone` load `WISH2.html`,
-where the kakao reply quality and the member voice/DM changes live. `kakao-voice-filler` keeps every fixed line, voice sample and
+where the kakao reply quality and the member voice/DM changes live. `kakao-conversation-context` covers both versions and checks saved conversations, arrival versus departure, six character reactions, and a simulated AI retry. `kakao-voice-filler` keeps every fixed line, voice sample and
 AI reply from opening a polite sentence with the filler "어, "; only a light affirmative 반말 may use "어" (or a surprised "어?"). To run the first three against `WISH2.html`, copy them and replace
 `WISH.html` with `WISH2.html` in the file path and the served URL.
 
