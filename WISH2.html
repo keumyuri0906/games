@@ -1124,11 +1124,14 @@ function toast(t,n){if(!s.settings.notifications&&t.startsWith('알림:'))return
 function notificationProfile(n){const a=n.app,kind=a==='phone'?'contacts':a;if(!['kakao','bubble','weverse','phone','messages'].includes(a))return '';const raw=String(n.t||''),title=raw.split(' · ')[0];const id=n.sender||M.find(m=>m.n===title)?.id||n.id;return id?imageFor(id,kind):''}
 function notificationArtwork(n){const a=AP[n.app]?n.app:'messages',src=notificationProfile(n);return src?`<span class="notification-person"><img src="${esc(src)}" alt=""><span class="notification-app-badge">${appArtwork(a)}</span></span>`:appArtwork(a)}
 function notify(a,t,id,sender){const n={app:a,t,id,sender,at:time()};s.notifs.unshift(n);s.notifs=s.notifs.slice(0,80);toast('알림: '+t,n)}
+// Every message carries a running number, so two rooms messaged in the same minute
+// still keep their real order in the chat list.
+function nextChatSeq(){s.flags??={};return s.flags.chatSeq=Number(s.flags.chatSeq||0)+1}
 function addChat(id,from,text,photo,channel='kakao',quickReplies){
  text=memberAddressText(text,from);
  const open=isOpenChat(id,channel),unread=channel==='kakao'&&from!=='me'&&!open;
  if(unread)restoreKakaoUnread();
- chatMessages(id,channel,true).push({from,text,t:time(),day:s.day,...(photo?{photo}:{}),...(quickReplies?.length?{quickReplies}:{}),...(unread?{unread:true}:{})});
+ chatMessages(id,channel,true).push({from,text,t:time(),day:s.day,seq:nextChatSeq(),...(photo?{photo}:{}),...(quickReplies?.length?{quickReplies}:{}),...(unread?{unread:true}:{})});
  if(from==='me'&&channel!=='scene'&&open){
   if(channel==='kakao')kakaoFirstUnread=null;
   pendingScroll=true;
@@ -1282,11 +1285,25 @@ function openSheet(h){$('overlay').innerHTML=`<div class="overlay" data-dismiss>
 function closeSheet(){$('overlay').innerHTML=''}
 function render(){const ph=$('phone');ph.classList.toggle('wall',app==='home'||app==='lock');const background=wallpaperImage(app==='home'?s.wall:app==='lock'?lockWallpaper():'');ph.classList.toggle('home-photo-wallpaper',app==='home'&&!!background);ph.style.backgroundImage=background;$('status').innerHTML=`<button data-go="clock" style="padding:0">${time()}</button><button class="island" data-act="notifications" aria-label="알림센터"></button><button class="status-right" data-act="control" aria-label="제어센터"><span class="signal" style="display:flex;align-items:center;gap:3px"><svg viewBox="0 0 24 18" width="22" height="15" fill="currentColor"><rect x="1" y="12" width="4" height="5" rx="1"/><rect x="7" y="9" width="4" height="8" rx="1"/><rect x="13" y="5" width="4" height="12" rx="1"/><rect x="19" y="1" width="4" height="16" rx="1"/></svg><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0m-11 4a5 5 0 0 1 8 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg></span><span class="battery"></span></button>`;let html='';switch(app){case 'home':html=`<div class="home"><div class="apps">${homeGridIds().map(icon).join('')}</div><div class="homefill"></div><button class="searchpill" data-act="appsearch">⌕ 검색</button><div class="dock">${homeDockIds.map(icon).join('')}</div></div>`;break;case 'lock':html=`<div class="lock"><div>게임 DAY ${s.day}</div><div class="locktime">${time()}</div><div style="margin-top:18px">${s.notifs.length}개의 알림</div>${btn('위로 쓸어올려 열기','data-go="home"')}</div>`;break;case 'kakao':if(!view&&$('kakaoSearchInput')){refreshKakaoChats();return}html=renderKakao();break;case 'phone':case 'contacts':html=renderPhone();break;case 'life':html=renderLife();break;case 'company':html=renderCompany();break;case 'calendar':html=renderCalendar();break;case 'mail':html=renderMail();break;case 'notes':html=renderNotes();break;case 'photos':case 'camera':html=renderPhotos();break;case 'x':seedXFirstDayPosts();seedSocialPostHistory('x');if(view==='search'&&$('xSearchInput')){refreshXSearchResults();return}html=renderX();break;case 'instagram':seedSocialPostHistory('instagram');html=renderSocial();break;case 'bubble':case 'weverse':html=renderSocial();break;case 'settings':html=renderSettings();break;case 'bank':html=renderBank();break;case 'shopping':case 'delivery':html=renderShop();break;case 'map':html=renderMap();break;case 'messages':html=head('메시지')+content(s.sms.length?s.sms.map(x=>panel(row(x.from,x.text,`data-act="showtext" data-text="${esc(x.text)}"`))).join(''):empty('아직 문자 메시지가 없습니다. 결제·배송 알림은 여기에 도착합니다.'));break;case 'files':html=renderFiles();break;case 'clock':html=renderClock();break;case 'translate':html=renderTranslate();break;case 'safari':html=renderSafari();break;case 'weather':html=extraWeather();break;case 'news':html=extraNews();break;case 'wallet':html=extraWallet();break;case 'calculator':html=extraCalculator();break;default:html=head('앱')+content(empty('화면 없음'))} $('screen').innerHTML=html;if(app==='kakao'&&view==='chat')scrollChatToNewMessage($('chatScroll'));if(activeCall&&app==='phone')renderCall();}
 let kakaoSearchQuery='';
+// Real KakaoTalk puts the room whose last message (sent or received) is newest on top.
+// Rooms are compared by their last message on the game clock, then by the order the
+// messages were written in that minute, and only then by story order.
+function kakaoLastActivity(messages){
+ const last=messages.at(-1);
+ if(!last)return[-1,-1];
+ const match=/^(\d{1,2}):(\d{2})$/.exec(String(last.t||''));
+ const minute=match?Number(match[1])*60+Number(match[2]):0;
+ return [Number.isInteger(last.day)?last.day*1440+minute:minute,Number.isInteger(last.seq)?last.seq:0];
+}
 function kakaoChatRows(){
  const query=searchKey(kakaoSearchQuery);
  const chats=Object.entries(s.chats).filter(([id,messages])=>!id.startsWith('scene-')&&
   [name(id),messages.at(-1)?.text].some(text=>searchKey(text).includes(query)));
- chats.sort(([a,m],[b,n])=>ahRoomPriority(b,n)-ahRoomPriority(a,m));
+ const placed=new Map(chats.map(([id],index)=>[id,index]));
+ chats.sort(([a,m],[b,n])=>{
+  const [aAt,aSeq]=kakaoLastActivity(m),[bAt,bSeq]=kakaoLastActivity(n);
+  return bAt-aAt||ahRoomPriority(b,n)-ahRoomPriority(a,m)||bSeq-aSeq||placed.get(a)-placed.get(b);
+ });
  return chats.map(([id,messages])=>{
   const unread=unreadMessageCount(messages);
   return `<button class="row${unread?' kakao-unread-row':''}" data-chat="${esc(id)}">${av(id)}<span class="grow"><strong>${esc(name(id))}</strong><div class="small">${esc(messages.at(-1)?.text||'대화를 시작하세요')}</div></span>${unreadBadge(unread,'kakao')||'<span class="chev">›</span>'}</button>`;
