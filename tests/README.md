@@ -10,6 +10,9 @@ node tests/relationship-context.test.cjs
 node tests/story-context-relationship.test.cjs
 node tests/kakao-reply-quality.test.cjs
 node tests/kakao-conversation-context.test.cjs
+node tests/wish-mobile-smoke.test.cjs
+node tests/wish-reliability.test.cjs
+node tests/wish-social-activity.test.cjs
 node tests/instagram-dm-tone.test.cjs
 node tests/kakao-canned-dialogue.test.cjs
 node tests/kakao-voice-filler.test.cjs
@@ -22,3 +25,5 @@ AI reply from opening a polite sentence with the filler "어, "; only a light af
 `WISH.html` with `WISH2.html` in the file path and the served URL.
 
 Set `CHROMIUM_PATH` to use a specific Chromium binary. The checks run at mobile widths with a locally served game and a simulated AI provider; they do not send player data or call a live AI service.
+
+`wish-mobile-smoke`, `wish-reliability` and `wish-social-activity` target only `WISH.html`. They exercise mobile navigation and connected app flows, check two separate browser saves, verify automatic social activity, and simulate AI service errors without using player data.
