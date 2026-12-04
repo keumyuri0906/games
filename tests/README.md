@@ -8,9 +8,10 @@ node tests/x-ai-tone.test.cjs
 node tests/x-post-incident.test.cjs
 node tests/kakao-reply-quality.test.cjs
 node tests/instagram-dm-tone.test.cjs
+node tests/kakao-canned-dialogue.test.cjs
 ```
 
-The first three load `WISH.html`; `kakao-reply-quality` and `instagram-dm-tone` load `WISH2.html`,
+The first three load `WISH.html`; `kakao-reply-quality`, `kakao-canned-dialogue` and `instagram-dm-tone` load `WISH2.html`,
 where the kakao reply quality and the member voice/DM changes live. To run the first three against `WISH2.html`, copy them and replace
 `WISH.html` with `WISH2.html` in the file path and the served URL.
 
