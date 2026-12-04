@@ -635,6 +635,16 @@ body,button,input,textarea,select{font-family:inherit}
 .bond-group dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:8px 0;border-top:1px solid #edeef0;font-size:14px}
 .bond-group dt{word-break:keep-all}.bond-group dd{margin:0;white-space:nowrap;font-weight:650;font-variant-numeric:tabular-nums}
 .bond-group dd small{font-weight:400;color:#64656d;font-size:11px}
+.bond-history{padding:14px var(--kit-inset);color:#202127}
+.bond-history h2{font-size:15px;margin:0 0 5px}
+.bond-history>p{font-size:12px;line-height:1.4;color:#75757d;margin:0 0 8px}
+.bond-history-entry{padding:10px 0;border-top:1px solid #edeef0;min-width:0}
+.bond-history-entry small{display:block;font-size:12px;color:#75757d;margin-bottom:3px}
+.bond-history-entry strong{display:block;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.bond-history-changes{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.bond-history-changes span{font-size:12px;line-height:1.3;background:#f3f3f6;padding:4px 7px;border-radius:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bond-history details summary{font-size:13px;color:#69717a;cursor:pointer;padding-top:8px}
+.bond-history-more summary{font-size:12px!important;padding-top:6px!important}
 .ai-login{width:min(100%,380px);box-sizing:border-box;background:white;color:#171717;padding:22px;border-radius:18px;font:15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans", sans-serif}
 .ai-login h2{margin:0 0 10px}.ai-login input,.ai-login button{display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:12px;border-radius:8px}
 .ai-login input{border:1px solid #aaa}.ai-login button{border:0}.ai-login button[type=submit]{color:white;background:#087be8}
@@ -1632,7 +1642,7 @@ function shiftBond(r,changes){
 function bondTrace(r,key){
  const trace=r?.bondTrace;if(!trace)return 0;
  const elapsed=Math.max(0,s.day*1440+s.min-(Number(trace.at)||0));
- return Math.round((Number(trace.values?.[key])||0)*Math.pow(.92,elapsed/1440));
+ return (Number(trace.values?.[key])||0)*Math.pow(.92,elapsed/1440);
 }
 function recordBondTrace(r,signal){
  const changes={
@@ -1657,8 +1667,8 @@ function memberScores(member,status=memberCondition(member)){
  const last=dates.at(-1);
  const moment=(...kinds)=>kinds.includes(status.feeling)?status.remaining:0;
  const stage=r.stage||0,shared=Math.min(20,dates.length*4);
- const pressure=bondScore(80*moment('pressure')+25*moment('awkward')+bondTrace(r,'pressure'));
- const hurt=bondScore(75*moment('hurt','breakup')+20*moment('mending')+bondTrace(r,'hurt'));
+ const pressure=bondScore(35*moment('pressure')+18*moment('awkward')+bondTrace(r,'pressure'));
+ const hurt=bondScore(35*moment('hurt')+62*moment('breakup')+14*moment('mending')+bondTrace(r,'hurt'));
  const closeness=bondScore(Math.max(0,trust)*.55+stage*7+shared+bondTrace(r,'closeness'));
  const affection=bondScore(interest*.5+stage*6+shared+10*moment('warmth')-hurt*.25+bondTrace(r,'affection'));
  const contact=Math.max(r.last||0,last?last.day*1440+(last.min||0):0);
@@ -1681,6 +1691,25 @@ function memberScores(member,status=memberCondition(member)){
   부담감:pressure,서운함:hurt,어색함:bondScore(68*moment('awkward')+32*moment('mending')+bondTrace(r,'awkward')),
   아쉬움:bondScore(78*moment('lingering')+35*moment('breakup')+bondTrace(r,'lingering')),기분:status.moodScore,'몸 상태':status.bodyScore
  };
+}
+// Capture only changes caused by a completed in-game interaction.
+const relationshipChangeLabels=['호감도','신뢰','애정','매력','호기심','설렘','그리움','친밀감','편안함','데이트 만족도','의심','경계심','부담감','서운함','어색함','아쉬움','기분','몸 상태'];
+const relationshipChangeSources={kakao:'카카오톡',sms:'문자',scene:'만남 중 대화',call:'통화',x:'X DM',instagram:'인스타 DM',date:'약속',field:'현장 업무',media:'공개 이슈'};
+function relationshipSnapshot(id){
+ const member=M.find(item=>item.id===id);
+ return member&&s.rel[id]?memberScores(member):null;
+}
+function recordRelationshipChange(id,before,action,source){
+ const r=s.rel[id],after=relationshipSnapshot(id);
+ if(!r||!before||!after)return;
+ const changes=relationshipChangeLabels.flatMap(label=>{
+  const previous=before[label],current=after[label];
+  return Number.isFinite(previous)&&Number.isFinite(current)&&previous!==current?[[label,current-previous]]:[];
+ });
+ if(!changes.length)return;
+ const reason=signalMeaning[action]||String(action||'관계를 나눈 순간');
+ const entry={day:s.day,min:s.min,source:relationshipChangeSources[source]||'대화',reason,changes};
+ r.relationshipChanges=[...(Array.isArray(r.relationshipChanges)?r.relationshipChanges:[]),entry].slice(-30);
 }
 function needsSpace(feeling){return feeling==='pressure'||feeling==='hurt'||feeling==='breakup'}
 function memberNeedsSpace(id){
@@ -1788,14 +1817,19 @@ function updateRelationshipStage(r){
  else if(r.stage===2&&r.interest>=(r.routeMemory?32:35)&&s.day>=5)r.stage=3;
 }
 function reactionKey(text){return text.normalize('NFKC').replace(/[\s.!?~ㅋㅎㅠㅜ]/gu,'').toLowerCase()}
+function asksMemberPreference(line){
+ return /좋아|싫어|선호|취향/u.test(line)&&(/[?？]/u.test(line)
+  ||/(?:좋아하|싫어하)(?:세요|나요|니|시나요|는지)[.!…\s]*$/u.test(line));
+}
 function relation(id,text,delta=0,channel='kakao'){
  const r=s.rel[id];if(!r||!privateRoutes[id])return;
+ const before=relationshipSnapshot(id);
  const now=s.day*1440+s.min,prior=currentFeeling(r),route=privateRoutes[id];
- const line=text.normalize('NFKC').trim(),key=reactionKey(line);
+ const line=text.normalize('NFKC').trim(),key=reactionKey(line),preferenceQuestion=asksMemberPreference(line);
  const detail=rememberPersonalDetail(r,line),prev=previousMemberLine(id,channel);
  const breakup=r.stage===4&&isBreakupRequest(line);
  const push=/답장.{0,7}왜\s*안|왜\s*(?:답장|연락)\s*안|당장.{0,6}(답장|대답|나와)|지금.{0,4}당장\s*와/.test(line);
- const harsh=/꺼져|꼴도\s*보기\s*싫|너(?:가|랑|는|를)?\s*싫어|짜증\s*나게|그만\s*연락해/.test(line);
+ const harsh=/꺼져|꼴도\s*보기\s*싫|짜증\s*나게|그만\s*연락해/.test(line)||(!preferenceQuestion&&/너(?:가|랑|는|를)?\s*싫어/.test(line));
  const lie=/(?:내가|제가|아까|사실).{0,12}거짓말(?:을?\s*했|이었)/u.test(line);
  const boundary=/안\s*(?:좋아|괜찮|만나|갈래)|좋아하?지\s*(?:않|못)|별로|싫|불편|못\s*(?:가|만나)|부담|오늘은.{0,10}(?:힘들|어려|힘드)|다음에\s*(?:보|봐|만나)/u.test(line);
  const upset=needsSpace(prior)||prior==='mending'||prior==='awkward'||bondTrace(r,'pressure')>=8||bondTrace(r,'hurt')>=8;
@@ -1808,7 +1842,7 @@ function relation(id,text,delta=0,channel='kakao'){
  else if(/미안|사과할게/.test(line)&&!/안\s*미안|미안하?지\s*않/.test(line)){intent='apology';feeling=upset?'mending':''}
  else if(/푹\s*쉬|무리하지\s*마|쉬어도\s*돼|기다릴게|천천히.{0,6}(답|해|와|말|오)|서두르지\s*않아도|급하게\s*안\s*해도/.test(line)||(boundary&&/피곤|쉬고 싶|졸려|지쳤/.test(prev))){intent='space';feeling=upset?'mending':'relief'}
  else if(upset&&line.includes(route.repair)&&!boundary){intent='repair';feeling='mending'}
- else if(detail==='preference'){intent='curiosity'}
+ else if(detail==='preference'||preferenceQuestion){intent='curiosity'}
  else if(boundary){intent='boundary';feeling=/같이|볼래|갈래|만날|만나|어때/.test(prev)?'lingering':''}
  else if(/들어\s*(?:줄|볼|보고\s*싶|드릴)|얘기(?:를)?\s*(?:듣고|들려|해도\s*돼)|말해도\s*(?:돼|괜찮)|끝까지\s*듣/u.test(line)){intent='listen';feeling='relief'}
  else if(/내기|맞혀\s*(?:보|볼)|번갈아|장난|같이.{0,8}(?:게임|놀자)|한\s*판/u.test(line)){intent='play'}
@@ -1841,6 +1875,7 @@ function relation(id,text,delta=0,channel='kakao'){
   delete r.anniversary;
   r.memory.push(playerName()+'와(과) 연애 관계가 끝났다.');
  }
+ if(intent||delta)recordRelationshipChange(id,before,intent==='boundary'?'내 생각과 거리를 전함':intent||'대화를 나눔',channel);
 }
 const stageNames=['첫 만남','친분','호감','썸','연애'];
 // Fictional in-game dialogue styles, not quotations from real people.
@@ -4217,8 +4252,10 @@ function storyChoiceReply(id,text,channel){
  }
  if(!choice)return null;
  if(!(cue?.channel===channel&&cue.at===s.day*1440+s.min&&cue.key===reactionKey(text))){
+  const before=relationshipSnapshot(id);
   const change=applyPersonalSignal(id,choice.signal,{muted:needsSpace(currentFeeling(r))});
   if(change.trust>0||change.interest>0)updateRelationshipStage(r);
+  recordRelationshipChange(id,before,choice.signal,channel);
  }
  const selected=story.choices.indexOf(choice),revisit=arc.revisit&&Number.isInteger(arc.previousChoice);
  if(story.id!=='preference'){
@@ -4253,6 +4290,7 @@ const mediaEchoLines={
 };
 function rememberMediaChoice(incident,choice){
  const r=s.rel[incident.member];if(!r)return;
+ const before=relationshipSnapshot(incident.member);
  const summary={privacy:'사생활 추측 자제 요청',official:'확인되지 않은 내용이라는 입장 전달',monitor:'추가 상황 관찰'}[choice];
  if(!summary)return;
  (r.mediaEchoes??=[]).push({id:incident.id,choice,dueDay:s.day+1,sent:false});r.mediaEchoes=r.mediaEchoes.slice(-8);
@@ -4260,6 +4298,7 @@ function rememberMediaChoice(incident,choice){
  r.memory.push('DAY '+s.day+' · 온라인 목격담 대응: '+summary+'.');r.memory=r.memory.slice(-80);
  if(choice==='privacy')recordBondTrace(r,'care');
  else if(choice==='official')recordBondTrace(r,'space');
+ recordRelationshipChange(incident.member,before,summary,'media');
 }
 function storyTick(){
  for(const [index,member] of M.entries()){
@@ -4441,8 +4480,10 @@ function dateDialogueReply(id,text,channel){
  }
  if(!option)return null;
  if(!(cue?.channel===channel&&cue.at===s.day*1440+s.min&&cue.key===reactionKey(text))){
+  const before=relationshipSnapshot(id);
   const change=applyPersonalSignal(id,option.signal,{privateDate:true,muted:needsSpace(currentFeeling(r))});
   if(change.trust>0||change.interest>0)updateRelationshipStage(r);
+  recordRelationshipChange(id,before,option.signal,channel);
  }
  if(dialogue.turn===0){
   dialogue.branch=options.indexOf(option);dialogue.turn=1;
@@ -4715,6 +4756,7 @@ function chooseShift(day,choice,expected){
  const option=brief[choice],work=choice==='work',plan=work?upcomingShiftPlan(option.minutes):null;
  const affected=plan||upcomingShiftPlan(option.minutes);
  const id=affected?.plan||M[(day-1)%M.length].id;
+ const before=relationshipSnapshot(id);
  const now=day*1440+s.min,report=option.report;
  const tired=memberCondition(M.find(m=>m.id===id)).tired;
  (s.fieldDecisions??={})[day]={member:id,at:now,energy:option.energy,report,choice,briefId:brief.id,title:brief.title,follow:work?brief.workFollow:brief.follow};
@@ -4749,6 +4791,7 @@ function chooseShift(day,choice,expected){
   (r.storyMemories??=[]).push({day,note:brief.title+' · '+report});
   r.memory.push('DAY '+day+' 현장 · '+report);r.memory=r.memory.slice(-80);
  }
+ recordRelationshipChange(id,before,brief.title+' · '+option.label,'field');
  smRecords().push({id:String(uid()),title:brief.title,status:'완료',body:report,day,time:time()});
  s.mail.unshift({id:uid(),from:'현장 진행팀',subject:brief.title+' · 결정 확인',body:report,read:false});
  closeSheet();advance(option.minutes,false,false,work?'work':'rest');fieldGroupConversation(brief,choice);save();render();toast(report);
@@ -4991,6 +5034,7 @@ function resolveDateMoment(date,decision){
  if(decision==='route'&&!canPlayRoute(date))return;
  const chapter=decision.startsWith('chapter')?nextSharedScene(date):null;
  if(decision.startsWith('chapter')&&!chapter)return;
+ const before=relationshipSnapshot(date.member);
  date.decision=decision;
  if(chapter)recordSharedScene(date,Number(decision.at(-1)),chapter);
  else if(decision==='route'){
@@ -5012,6 +5056,9 @@ function resolveDateMoment(date,decision){
   date.outcome=memberMessages[date.member].goodbye;
   date.satisfaction=58;rememberFeeling(r,'lingering');
  }
+ const choiceLabel=chapter?.options?.[Number(decision.at(-1))]?.[0]
+  ||(decision==='route'?privateRoutes[date.member].choice:{stay:'함께하는 시간을 늘림',leave:'오늘 약속을 마무리함',tastes:'서로의 취향 이야기'}[decision]);
+ recordRelationshipChange(date.member,before,choiceLabel||'약속에서 선택함','date');
  delete date.story;
  r.memory.push('DAY '+date.day+' · '+date.place+'에서의 약속. '+date.outcome);
  if(s.min===date.finishMinute-1)advance(1,false,false,'social');
@@ -5027,6 +5074,7 @@ function attendDate(id,choice,plan){
  const hesitation=memberDateHesitation(member,choice);
  if(hesitation)return toast(hesitation);
  if((!plan&&r.trust<14)||s.fatigue>85)return toast('오늘은 만날 여유가 없어요.');
+ const before=relationshipSnapshot(id);
  const date={member:id,day,min,title:choice.title,place:choice.place,choice:choice.id,wasUneasy:['awkward','mending','lingering'].includes(currentFeeling(r)),needsRest:memberCondition(member).tired,outcome:'함께 보낸 시간'};
  // Freeze the offered choices so reopening the date after chatting or reloading resolves the same scene.
  const story=nextSharedScene(date);
@@ -5035,6 +5083,7 @@ function attendDate(id,choice,plan){
  // Showing up earns trust. The interaction the player chooses determines any attraction.
  r.trust=Math.min(100,r.trust+(choice.id===privateRoutes[id].place?2:1));
  rememberFeeling(r,date.needsRest?'relief':'date');
+ recordRelationshipChange(id,before,choice.title,'date');
  r.memory.push('DAY '+day+' '+choice.place+'에서 '+playerName()+'와 사적인 시간을 보냈다.');
  if(plan)finishPlan(plan,'만남 완료');
  else s.events.push({day,min,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});
@@ -5405,6 +5454,22 @@ function memberStatusList(){
   return `<button class="settings-kit-row" data-sub="member-status" data-id="${m.id}">${av(m.id,'kakao')}<span class="settings-kit-text"><strong class="settings-kit-name">${m.n}</strong><span class="settings-kit-value">호감도 ${s.rel[m.id]?.interest||0} / 100</span><span class="settings-kit-arrow">${uiSystemIcon('chevronright')}</span></span></button>`;
  }).join('')+'</div>';
 }
+function relationshipChangeHistory(r){
+ const entries=(Array.isArray(r.relationshipChanges)?r.relationshipChanges:[]).filter(entry=>entry&&Array.isArray(entry.changes)&&entry.changes.length).slice(-30).reverse();
+ const format=entry=>{
+  const changes=entry.changes.filter(item=>Array.isArray(item)&&relationshipChangeLabels.includes(item[0])&&Number.isFinite(item[1])&&item[1]!==0);
+  if(!changes.length)return '';
+  const when=Number.isInteger(entry.day)?'DAY '+entry.day+' · '+time(Number(entry.min)||0)+' · ':'';
+  const important=changes.filter(([label])=>label==='호감도'||label==='신뢰');
+  const ranked=changes.filter(item=>!important.includes(item)).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const selected=[...important,...ranked].slice(0,5),more=changes.filter(item=>!selected.includes(item));
+  const badges=items=>`<div class="bond-history-changes">${items.map(([label,value])=>`<span>${esc(label)} ${value>0?'+':''}${value}</span>`).join('')}</div>`;
+  return `<div class="bond-history-entry"><small>${esc(when+String(entry.source||'대화'))}</small><strong>${esc(String(entry.reason||'관계를 나눈 순간'))}</strong>${badges(selected)}${more.length?`<details class="bond-history-more"><summary>다른 수치 ${more.length}개 보기</summary>${badges(more)}</details>`:''}</div>`;
+ };
+ const recent=entries.slice(0,3).map(format).join('');
+ const older=entries.slice(3).map(format).join('');
+ return `<section class="settings-kit-group bond-history"><h2>최근 관계 변화</h2><p>선택 직후의 변화예요. 시간이 흐르거나 상황이 바뀌면 현재 수치는 달라질 수 있어요.</p>${recent||(entries.length?'':'<p>아직 기록이 없어요.</p>')}${older?`<details><summary>이전 변화 더 보기</summary>${older}</details>`:''}</section>`;
+}
 function memberStatusDetail(m){
  const r=s.rel[m.id]||{},scores=memberScores(m);
  const phase=s.met?stageNames[r.stage||0]:'첫 만남 전';
@@ -5418,7 +5483,7 @@ function memberStatusDetail(m){
  ];
  const rows=groups.map(([title,labels])=>`<section class="settings-kit-group bond-group"><h2>${title}</h2><dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl></section>`).join('');
  return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>나와의 관계</small><strong>${phase}</strong></div></div></section>${rows}
- ${moment}${s.met?panel(row('대화와 약속','',`data-act="romance-person" data-id="${m.id}"`)):''}`;
+ ${moment}${s.met?panel(row('대화와 약속','',`data-act="romance-person" data-id="${m.id}"`)):''}${relationshipChangeHistory(r)}`;
 }
 function settingsKitRow(r){const d=r.detail?String(r.detail()||''):'';return `<button class="settings-kit-row" ${r.action} ${r.toggle?`role="switch" aria-checked="${!!s.settings.notifications}"`:''} data-settings-name="${esc(r.label+' '+d)}"><span class="settings-kit-icon" style="background:${r.color}">${uiSystemIcon(r.glyph)}</span><span class="settings-kit-text"><span class="settings-kit-name">${esc(r.label)}</span>${r.toggle?`<span aria-hidden="true" class="kit-switch ${s.settings.notifications?'on':''}"><i></i></span>`:`${d?`<span class="settings-kit-value" title="${esc(d)}">${esc(d)}</span>`:''}<span class="settings-kit-arrow">${uiSystemIcon('chevronright')}</span>`}</span></button>`}
 renderSettings=function(){
@@ -8686,11 +8751,42 @@ function ahReplyIndex(p,text){
  if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나자|보고 싶|보자|같이.{0,8}(?:가|걸)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
  return null;
 }
+// The main story shares the same member relationship and memories as the phone.
+const ahChoiceSignals=[
+ ['curiosity','curiosity','space'],['detail','curiosity','listen'],
+ ['listen','space','space','detail'],['care','affection','space'],
+ ['affection','affection','space'],['affection','affection','space',null]
+];
+function ahRecordChoice(id,episode,index,text){
+ const r=s.rel[id],signal=ahChoiceSignals[episode]?.[index];
+ if(!r)return;
+ const now=s.day*1440+s.min,key=reactionKey(text),before=relationshipSnapshot(id);
+ if(signal){
+  const upset=needsSpace(currentFeeling(r))||currentFeeling(r)==='mending';
+  const repairing=upset&&signal==='space';
+  const change=applyPersonalSignal(id,signal,{repairing,muted:upset&&!repairing});
+  if(!upset&&(change.trust>0||change.interest>0))updateRelationshipStage(r);
+  if(repairing)rememberFeeling(r,'mending',change.intensity);
+  else if(!upset&&signal==='space')rememberFeeling(r,'relief',change.intensity);
+  else if(!upset&&signal==='affection')rememberFeeling(r,'warmth',change.intensity);
+  const history=(r.recentSignals||[]).filter(item=>now-item.at<1440&&now>=item.at);
+  history.push({key,intent:signal,at:now});r.recentSignals=history.slice(-32);
+  r.lastSignal={at:now,channel:'kakao',key,intent:signal,trust:change.trust,interest:change.interest};
+ }else delete r.lastSignal;
+ if(!signal&&episode===5&&index===3&&!needsSpace(currentFeeling(r)))rememberFeeling(r,'lingering',.65);
+ r.last=now;
+ if(signal)recordRelationshipChange(id,before,signal,'kakao');
+ else if(episode===5&&index===3)recordRelationshipChange(id,before,'연애는 원하지 않는다고 말함','kakao');
+ const note=ahStories[episode].name+' · '+ahStories[episode].choices[index];
+ (r.storyMemories??=[]).push({day:s.day,note});
+ (r.memory??=[]).push('DAY '+s.day+' · '+note+'.');
+}
 function ahWriteAfter(p,index,text,contextAnswer){
  const {f,i,ctx}=p;
  const result=ahAfterChoice(f,i,index);
  const id=result.member,keys=ahIds(i);
  ahIncoming(id,'me',text,i);
+ ahRecordChoice(id,i,index,text);
  ahIncoming(id,id,contextAnswer||result.say,i);
  // Put the result in the same private chat, not in a separate episode screen.
  if(i===0&&index===0)ahIncoming(id,id,'그럼 정문 반대편에서 잠깐 걸어요. 아까 하려던 말 거기서 할게요.',i);
@@ -8724,14 +8820,18 @@ send=function(id,text,channel='kakao'){
   const riku=ahRikuRehearsalChoices(id,chatMessages(id)).find(choice=>choice.text===draft);
   if(riku){
    if(riku.route&&p?.i===0&&p.side===1){ahWriteAfter(p,1,draft,riku.answer);return}
-   ahIncoming(id,'me',draft,0);ahIncoming(id,id,riku.answer,0);save();render();return;
+   ahIncoming(id,'me',draft,0);relation(id,draft,0,'kakao');ahIncoming(id,id,riku.answer,0);save();render();return;
   }
  }
- if(p&&draft&&!busy.has(id)){
+ const current=p?chatMessages(id).at(-1):null,otherStory=activeKakaoStory(id);
+ const exactOther=otherStory?.choices.some(choice=>reactionKey(choice.text)===reactionKey(draft));
+ const inStory=current?.from===id&&current.ahEpisode===p?.i;
+ const exactStory=p&&ahChoices(p).some(([,line])=>line===draft);
+ if(p&&draft&&!busy.has(id)&&!exactOther&&(inStory||(exactStory&&!otherStory))){
   const index=ahReplyIndex(p,draft);
   const asksClip=p.i===0&&/(영상|원본|짤|리허설)/u.test(draft)&&/(봤|어디|누굴|누구|뭐.{0,4}보|보고 싶|어떻)/u.test(draft)&&!/(만나|같이.{0,5}(?:걷|걸|가자))/u.test(draft);
   if(asksClip&&!ahChoices(p).some(([,line])=>line===draft)){
-   ahIncoming(id,'me',draft,p.i);
+   ahIncoming(id,'me',draft,p.i);relation(id,draft,0,'kakao');
    const answer=p.side===1?ahClipPerspective(p.ctx,id):p.ctx.v===1?'봤어요. 이어폰 주운 데서 영상이 끝나더라고요. 그 뒤에 하고 싶었던 말은 따로 있었어요.':'봤어요. 영상 끝에서 돌아본 건 저예요. 아까 못 한 말이 있어서요.';
    ahIncoming(id,id,answer,p.i);save();render();return;
   }

@@ -186,7 +186,7 @@ async function screenshotScenario(browser){
  assert.ok(labels.length>=2,`the chat shows the suggested replies (${labels.join(' / ')})`);
  assert.ok(labels.some(label=>label===oldFallback[1])===false,'the work-report line is gone from the chat');
  assert.match(labels.join(' '),/이따 봐요|그때 봐요|눈 좀 붙여/u);
- const target=path.join(__dirname,'..','..','..','downloads','kakao-riku-farewell.png');
+ const target=path.join(require('node:os').tmpdir(),'wish-test','kakao-riku-farewell.png');
  fs.mkdirSync(path.dirname(target),{recursive:true});
  await page.screenshot({path:target,fullPage:false});
  await page.locator('.choices').screenshot({path:target.replace(/\.png$/u,'-choices.png')});
