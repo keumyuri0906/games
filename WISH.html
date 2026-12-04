@@ -1334,6 +1334,23 @@ function activeKakaoStory(id){
 function kakaoContextualFollowup(text,privateChat){
  const current=text.split(/(?<=[.!?？。…])\s+|\n/u).filter(part=>part.trim()&&!/^[ㅋㅎ~.!…\s]+$/u.test(part)).at(-1)||text;
  if(privateChat){
+  // An explicit plan can be followed by a reason; don't lose it on the final sentence.
+  const clauses=text.split(/(?<=[.!?？。…])\s*|\n/u).map(x=>x.trim()).filter(Boolean);
+  const decline=/^(?:(?:아니요|근데|그래도|지금은|오늘은)\b|\s)*(?:.{0,10})?(?:못 만나|못 걸|못 들어|시간이? 안 돼|걸으면 안 돼|이동할 때는\s*(?:어려|안 돼))/u;
+  const latest=clauses.at(-1)||text;
+  if(!decline.test(latest)){
+   const walkListen=clauses.findLast(part=>/(?:이동할\s*때|가는\s*길|같이\s*(?:걸|걷)|걸으면서).{0,22}(?:들을[게께]|들어(?:드릴|볼)[게께]|듣고\s*싶)/u.test(part));
+   if(walkListen)return [/이동할\s*때/u.test(walkListen)?'좋아요. 그럼 이동할 때 얘기해요.':'좋아요. 그럼 걸으면서 얘기해요.','어디서 기다리면 돼요?','그때는 어려울 수도 있는데, 다른 시간은 어때요?'];
+   const timeAsk=clauses.findLast(part=>/(?:시간\s*(?:좀\s*|잠깐\s*)?(?:내\s*주|낼|낼 수)|잠깐\s*(?:볼\s*수|얘기할\s*수)).{0,28}(?:있|돼|될|괜찮|가능)/u.test(part));
+   if(timeAsk){
+    const beforePractice=/연습(?:실)?\s*(?:가기|들어가기|시작하기)\s*전/u.test(timeAsk);
+    const whileMoving=/이동할\s*때|가는\s*길/u.test(timeAsk);
+    return [beforePractice?'연습실 가기 전에 잠깐 봐요.':whileMoving?'좋아요. 이동할 때 얘기해요.':'네, 잠깐 시간 낼 수 있어요.',whileMoving?'이동할 때 어디서 볼까요?':'어디서 보면 돼요?','그때는 좀 어려운데 끝나고 얘기할까요?'];
+   }
+   if(/(?:오셔야|와야|만나야|보면|오시면).{0,16}(?:시작할|얘기할|말할).{0,10}(?:있|수)|(?:오셔야|와야).{0,15}얘기/u.test(latest)){
+    return ['그럼 어디서 보면 돼요?','이따 만날 때 얘기해요.','지금 톡으로는 말하기 어려워요?'];
+   }
+  }
   if(/(?:할|하려던)\s*말.{0,10}거기서\s*할[게께]/u.test(current)||/(?:걸으면서|만나서|얼굴\s*보고|가서|거기서).{0,24}(?:말씀|말해|말할|얘기|이야기).{0,12}(?:할[게께]|드릴[게께]|줄[게께]|해\s*(?:줄|드릴)?[게께])/u.test(current)){
    return ['응, 그럼 만나서 얘기해요.','알겠어요. 그쪽으로 가면 톡할게요.','지금은 어려워요. 이따 얘기해도 돼요?'];
   }
@@ -1370,7 +1387,7 @@ function kakaoContextualFollowup(text,privateChat){
  }
  return [];
 }
-function kakaoOpenReply(text,privateChat,previous){
+function kakaoOpenReply(text,privateChat){
  const question=/[?？]\s*(?:[ㅋㅎ~]+\s*)?$/u.test(text);
  const topicQuestion=/(?:무슨|어떤|어디|누구|뭐|왜|어떻게|얼마|몇|언제)/u.test(text);
  const shortAck=/^(?:아[, ]*)?(?:네|넹|응|알겠어요|알겠어|그래요|좋아요|오케이)[.!~…ㅋㅎ\s]*$/u.test(text);
@@ -1379,16 +1396,25 @@ function kakaoOpenReply(text,privateChat,previous){
  else if(question&&topicQuestion)choices=privateChat?['잠깐만요, 뭐부터 얘기할지 생각 좀 해 볼게요.','왜 궁금했어요?']:['그 부분 확인해서 말씀드릴게요.','어떤 부분부터 확인하면 될까요?'];
  else if(question)choices=privateChat?['잠깐만요, 생각해 보고 말할게요.','어떤 뜻으로 물어본 거예요?']:['제대로 확인하고 답드릴게요.','그 부분은 한 번 더 확인해도 될까요?'];
  else choices=privateChat?['아, 그랬구나. 그래서 어떻게 됐어요?','그 얘기 조금 더 듣고 싶어요.']:['네, 내용 확인했어요.','제가 확인할 게 있으면 알려 주세요.'];
- const kept=choices.filter(choice=>choice!==previous);
- if(kept.length===choices.length)return choices;
- return [...kept,privateChat?'잠깐만요, 저도 할 말 있어요.':'네, 더 필요한 내용이 있으면 말씀해 주세요.'];
+ return choices;
+}
+const kakaoReplyKey=text=>String(text||'').toLowerCase().replace(/[\s\p{P}]+/gu,'');
+function unusedKakaoSuggestions(replies,messages){
+ // Compare with several actual outgoing turns, not merely the immediately preceding one.
+ const sent=new Set(messages.slice(-24).filter(turn=>turn.from==='me').slice(-10).map(turn=>kakaoReplyKey(turn.text)));
+ return cleanKakaoReplies(replies).filter(text=>!sent.has(kakaoReplyKey(text)));
 }
 function kakaoQuickReplies(id,messages){
- const last=messages.at(-1);
- if(busy.has(id))return [];
  const arc=s.rel[id]?.storyArc;
  const story=activeKakaoStory(id);
- if(story)return cleanKakaoReplies(story.choices.map(choice=>choice.text));
+ if(story&&!busy.has(id))return cleanKakaoReplies(story.choices.map(choice=>choice.text));
+ const last=messages.at(-1);
+ if(last?.from===id&&id!=='group'&&s.rel[id]?.offer?.prompt===last.text&&cleanKakaoReplies(last.quickReplies).length&&!busy.has(id))return ['좋아요','다음에 봐요'];
+ return unusedKakaoSuggestions(kakaoFreeReplyCandidates(id,messages,arc),messages);
+}
+function kakaoFreeReplyCandidates(id,messages,arc){
+ const last=messages.at(-1);
+ if(busy.has(id))return [];
  if(last?.from==='me')return [];
  if(last?.storyPrompt||arc?.state==='waiting'&&last?.text===arc.prompt)return [];
  if(!last){
@@ -1401,7 +1427,6 @@ function kakaoQuickReplies(id,messages){
  if(alarmClarification[id]&&text===alarmClarification[id])return alarmQuickReplies(id);
  // Free-chat model output is only the incoming message, never the player's buttons.
  // Previously stored AI choices are intentionally ignored here without altering the chat log.
- if(id!=='group'&&s.rel[id]?.offer?.prompt===text&&cleanKakaoReplies(last.quickReplies).length)return ['좋아요','다음에 봐요'];
  const followup=kakaoContextualFollowup(text,privateChat);
  if(followup.length)return followup;
  if(/(?:궁금한|물어보고\s*싶은|물어볼)\s*(?:게|거|것)(?:\s*하나)?\s*있(?:었|었거든|어|어요|는데|고|습니다)|(?:할\s*말|하고\s*싶은\s*말)(?:이|은)?\s*있(?:었|어|어요|는데|습니다)/u.test(text)){
@@ -1430,7 +1455,7 @@ function kakaoQuickReplies(id,messages){
  if(last.photo)return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
  if(/(?:사진|영상).{0,15}(?:보냈|올렸|첨부했|공유했)/u.test(text))return ['보낸 거 확인해 볼게요.','언제 찍은 거예요?'];
  if(!text)return [];
- return kakaoOpenReply(text,privateChat,messages.findLast(turn=>turn.from==='me')?.text);
+ return kakaoOpenReply(text,privateChat);
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
  const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
