@@ -1335,8 +1335,13 @@ function kakaoQuickReplies(id,messages){
  }
  const text=String(last.text||'').trim();
  if(alarmClarification[id]&&text===alarmClarification[id])return alarmQuickReplies(id);
- const suggested=cleanKakaoReplies(last.quickReplies).filter(reply=>reply!==text);
- if(suggested.length>=2)return suggested;
+ // Free-chat model output is only the incoming message, never the player's buttons.
+ // Previously stored AI choices are intentionally ignored here without altering the chat log.
+ if(id!=='group'&&s.rel[id]?.offer?.prompt===text&&cleanKakaoReplies(last.quickReplies).length)return ['좋아요','다음에 봐요'];
+ if(/(?:궁금한|물어보고\s*싶은|물어볼)\s*(?:게|거|것)(?:\s*하나)?\s*있(?:었|었거든|어|어요|는데|고|습니다)|(?:할\s*말|하고\s*싶은\s*말)(?:이|은)?\s*있(?:었|어|어요|는데|습니다)/u.test(text)){
+  const recent=messages.slice(-5).some(turn=>turn.from===id&&/아까.{0,10}(?:못\s*한|하려던)\s*말/u.test(turn.text||''));
+  return ['뭐가 궁금했어요?',recent?'아까 하려던 말이 그거예요?':'편하게 물어봐요.'];
+ }
  if(last.photo&&(!text||/^(?:사진|셀카)[!.~… ]*$/u.test(text))){
   return ['사진 잘 받았어요!','어디서 찍은 거예요?','다른 사진도 있어요?'];
  }
@@ -2136,8 +2141,7 @@ async function characterGem(target,text,room,callTurns=[]){
  }
  const isMember=memberIds.has(target),japanese=isMember&&wantsJapaneseReply(text);
  const rules=characterRules(target,room,allowPlayful)+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
-[카톡 출력 형식] 메시지 규칙은 reply 값의 캐릭터 답장에 적용한다. {"reply":"캐릭터 답장 한 개","choices":["플레이어 답장 1","플레이어 답장 2","플레이어 답장 3"]} 형식의 JSON 객체만 출력한다.
-choices는 방금 reply를 읽은 플레이어인 신입 매니저가 보낼 수 있는 후보 세 개다. 현재 질문, 이동 장소, 약속 또는 반응을 바로 이어 가고, 관계와 업무방 여부에 맞는 말투로 각각 42자 이내로 쓴다. 마지막 답장이 질문이면 플레이어가 그 질문에 직접 답하거나 되물을 수 있게 쓴다. 세 문장의 의미를 다르게 고르고 대화에 없는 사건이나 다른 사람의 반응을 사실로 단정하지 않는다. 확인되지 않은 일정과 장소를 단정하지 않는다. 후보는 플레이어가 직접 고르는 문장이며 캐릭터가 이미 보낸 대화가 아니다.`:'');
+[카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
  let reason='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
   const remaining=deadline-Date.now();
@@ -2156,8 +2160,7 @@ choices는 방금 reply를 읽은 플레이어인 신입 매니저가 보낼 수
   if(!reason&&isMember&&!japanese&&hasUnexpectedJapanese(out,text))reason='현재 대화에 없던 일본어가 섞였음. 같은 내용의 자연스러운 한국어 답장을 작성';
   if(!reason){
    if(!kakao)return out;
-   const choices=result.quickReplies.map(choice=>normalizeMemberSpeech(isMember&&!japanese?koreanizeFiller(choice,text):choice,''));
-   return {text:out,quickReplies:cleanKakaoReplies(isMember&&!japanese?choices.filter(choice=>!hasUnexpectedJapanese(choice,text)):choices)};
+   return {text:out};
   }
  }
  throw aiError('AI_REPLY_FORMAT','AI 답장을 정리하지 못했어요.');
@@ -2233,7 +2236,7 @@ async function reply(id,text,channel='kakao'){
   const result=scripted||local||await characterGem(target,text,id==='group'?'group':channel);
   if(scripted&&s.rel[target]?.offer?.prompt===scripted)quickReplies=['좋아요','다음에 봐요'];
   if(typeof result==='string')out=result;
-  else ({text:out,quickReplies}=result);
+  else {out=result.text;if(channel==='scene')quickReplies=result.quickReplies;}
  }catch(e){
   if(s!==state)return;
   const message=aiFailureMessage(e);
