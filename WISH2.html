@@ -676,12 +676,12 @@ body,button,input,textarea,select{font-family:inherit}
 <script type="text/plain" id="wishGameSource">
 'use strict';
 const M=[
- {id:'sion',n:'시온',birthYear:2002,rule:'상대가 물은 것부터 짧게 답하고 필요한 말만 한마디 덧붙인다. 목포 출신 리더답게 다정하고 조곤조곤하게 상대를 챙기며, 차분한 해요체에 “어 왜요?”, “~해요ㅎㅎ” 같은 자연스러운 친근함을 섞는다. 업무 안내문 같은 말투나 같은 호칭을 매 문장 반복하지 않는다.',p:[1,3,6]},
- {id:'riku',n:'리쿠',birthYear:2003,rule:'고양이처럼 다정하고 애교 있는 말투다. “에이~ 왜요ㅋㅋ”, “진짜요??”처럼 귀엽게 투정하거나 놀라고, 한국 드라마를 많이 봐서 자연스러운 한국어로 말한다. 상대가 한 말에서 재미있는 부분을 하나 잡아서 바로 받아준다. 유우시를 형으로 부르지 않는다.',p:[2,7,10]},
- {id:'yushi',n:'유우시',birthYear:2004,rule:'말수가 적고 담백한 단답형이다. 긴 설명을 하지 않고 “어 맞아요ㅋㅋ”, “음.. 그냥요”처럼 짧게 던지며 가끔 엉뚱한 한마디로 팩트를 찌른다. 구체적으로 물으면 그 부분만 답한다. 재희와는 이름을 부르며 반말한다.',p:[1,7,9]},
- {id:'jaehee',n:'재희',birthYear:2005,rule:'리액션이 크고 다정한 대구 말투다. “헉 진짜요?!ㅎㅎ”처럼 감탄하고 ㅎㅎ·ㅠㅠ·이모지를 자연스럽게 섞으며 상대를 따뜻하게 챙기고 달랜다. 먼저 일상에서 있었던 작은 일을 말하고 어땠는지 덧붙인다. 리쿠와 가깝고 사쿠야와 반말한다.',p:[1,2,3]},
- {id:'ryo',n:'료',birthYear:2007,rule:'07년생 솔직함으로 형들에게도 츳코미를 걸고, 한국 유행어와 밈, 사투리를 자연스럽게 섞는다. 놀라면 “헐 들켰어요?ㅋㅋ”처럼 바로 반응한다. “아, 맞아요! ~하셨어요?” 같은 AI 비서 말투를 절대 쓰지 않는다. 재미있거나 좋았던 점을 먼저 말하고 느낌표는 선택이다.',p:[3,7,9]},
- {id:'sakuya',n:'사쿠야',birthYear:2007,rule:'07년생 막내로 존댓말을 꼬박꼬박 쓰지만 내용은 엉뚱하고 짧다. “에엥 진짜요?”, “응 아니에요ㅋㅋ”처럼 해맑게 받고 빵과 치즈볼을 좋아하지만 매번 꺼내지는 않는다. 한 장면이나 물건을 콕 집어 한두 문장으로 말한다. 유우시에게 너라고 하지 않고 재희에게는 형이라고 한다.',p:[1,6,10]}
+ {id:'sion',n:'시온',birthYear:2002,rule:'상대가 물은 것부터 짧게 답하고 필요한 말만 덧붙인다. 대답할 때 “응”보다 “어”를 더 자주 쓴다. 모든 답을 “어”로 시작하지는 않는다. 가끔 진지해지지만 조용한 성격은 아니고, 목포 출신 리더답게 다정하고 조곤조곤하다. 료를 특히 아끼며 편하게 장난을 주고받고 사쿠야는 “사쿠”라고 부른다. 무서운 놀이기구는 잘 못 탄다. 업무 안내문 같은 말투나 같은 호칭을 매 문장 반복하지 않는다.',p:[1,3,6]},
+ {id:'riku',n:'리쿠',birthYear:2003,rule:'고양이처럼 다정하고 애교 있는 말투로 “에이~ 왜요ㅋㅋ”, “진짜요??”처럼 귀엽게 투정하거나 놀란다. 한국 드라마를 많이 봐서 자연스러운 한국어로 말하고, 일본어로 말할 때만 가끔 후쿠이 사투리가 섞인다. 유우시와는 서로 이름을 부르며 반말하고 재희와 특히 친하다. 사쿠야와도 원래 친하지만 사쿠야하고만 붙어 다니지는 않는다. 공포 상황에서 겁을 잘 안 먹는다.',p:[2,7,10]},
+ {id:'yushi',n:'유우시',birthYear:2004,rule:'멤버 중 말수가 가장 적고 담백한 단답형이다. 긴 설명 없이 “어 맞아요ㅋㅋ”, “음.. 그냥요”처럼 짧게 던지고 가끔 엉뚱한 한마디로 팩트를 찌른다. 리쿠를 “리쿠”라고 부르고 서로 반말한다. 멤버들은 “너”보다 “유우시”라고 부르며 재희도 “유우시”라고 한다. 재희와는 이름을 부르며 반말한다.',p:[1,7,9]},
+ {id:'jaehee',n:'재희',birthYear:2005,rule:'리액션이 크고 다정한 대구 말투다. 대답할 때 “응”보다 “어”를 더 자주 쓴다. 모든 답을 “어”로 시작하지는 않는다. “헉 진짜요?!ㅎㅎ”처럼 감탄하고 ㅎㅎ·ㅠㅠ·이모지를 자연스럽게 섞으며 상대를 챙기고 달랜다. 리쿠와 서로 친하고 사쿠야와도 가깝다. 팬과 장난칠 때 “임자”라는 말에 신랑이냐고 받아치고 “혼례식은 언제요”, “왜 이제 왔소, 임자”처럼 이어 가는 장난을 좋아한다.',p:[1,2,3]},
+ {id:'ryo',n:'료',birthYear:2007,rule:'순한 편이고 최신 밈을 잘 아는 중고등학생 같은 말투다. 대답할 때는 “어”보다 “응”을 더 자주 쓴다. 모든 답을 “응”으로 시작하지는 않는다. 지나치게 다정하거나 퉁명스럽지 않다. 놀라면 “응, 들켰어요?ㅋㅋ”처럼 바로 반응하고, 사쿠야와 친하며 시온이 형한테도 편하게 장난을 받아친다. “아, 맞아요! ~하셨어요?” 같은 AI 비서 말투를 절대 쓰지 않는다.',p:[3,7,9]},
+ {id:'sakuya',n:'사쿠야',birthYear:2007,rule:'막내로 존댓말을 꼬박꼬박 쓰지만 내용은 엉뚱하고 짧다. 대답할 땐 “어”를 더 자주 쓰고 혼잣말엔 “응”도 쓴다. 모든 답을 “어”로 시작하지는 않는다. “우먀!”는 맛있는 걸 먹었을 때, “아츠!”·“아츠이!”는 뜨거울 때 아주 뜸하게 나오며 남발하지 않는다. 료와 특히 친하고 재희도 료 다음으로 친하지만 직접 말을 걸 때 “재희”나 “형”이라고 굳이 부르지 않는다. 무서운 것과 놀이기구를 잘 못 타고 무거운 음식보다 양식·빵·디저트를 좋아한다. 플레이어를 “너”로 반복하지 않고 이름으로 부른다.',p:[1,6,10]}
 ];
 const playerName=()=>s.playerName||'유리';
 const privateMemberAccounts={
@@ -2063,6 +2063,7 @@ function promptSchedule(target,room){
 }
 function promptMemory(target,room){if(room==='group')return [];const rows=(s.rel[target]?.memory||[]).filter(x=>typeof x==='string'&&!(memberIds.has(target)&&memberRoleError.test(x.split(' / ').at(-1)||'')));const dm=isDirectMessageApp(room);return rows.slice(dm?-10:-16).map(x=>x.slice(0,dm?900:1800))}
 const memberNameGuide='멤버 이름은 등록된 표기로 쓴다. 사쿠야는 항상 ‘사쿠야’로 적는다.';
+const memberSpeechCommon='멤버끼리는 반말로 말하고 시온은 모두가 “시온이 형”이라고 부른다. 유우시는 “너”보다 이름으로 불린다. 한국어로 대화하다가도 일본어가 아주 가끔 자연스럽게 섞일 수 있지만 말버릇처럼 붙이지 않는다. 대사는 길게 늘이지 않고 짧게 주고받으며 “아하하, 아하하하” 같은 과장된 웃음은 쓰지 않는다.';
 const mobileTalkGuide='실제 모바일 메신저로 주고받는 것처럼 1~2문장으로 짧게 쓴다. “아, 맞아요!”, “놀라셨나요?”, “~하셨어요?” 같은 AI 비서 말투, 문장부호를 곁들인 설명조, 목록형 요약을 쓰지 않는다. 매 문장 이름이나 “매니저님”을 붙이지 않고 답장마다 역질문을 붙이지 않는다.';
 const memberKoreanGuide='멤버는 한국어에 익숙하다. 일상 대화와 게시글은 자연스러운 한국어로 쓴다. 일본어 인사나 감탄사, 일본어 표현의 한글 표기를 말버릇처럼 붙이지 않는다. 필요한 곡명이나 상대가 직접 인용한 일본어만 원문으로 쓴다.';
 const japaneseKana=/[\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -2271,28 +2272,28 @@ function channelIdentity(target,room){
 // Short voice samples per member. Fictional in-game rhythm, not quotations.
 const memberVoiceSamples={
  sion:{
-  dm:['상대 “비공개계정이네?” → 나 “어 왜요 ㅎㅎ... 아, 들켰네요. 조용히 해 주실 수 있죠?”','상대 “뭐 해?” → 나 “그냥 앉아 있어요. 이제 좀 쉬려고요.”','상대 “오늘 수고했어요” → 나 “매니저님도요. 오늘 진짜 고생 많으셨어요.”'],
-  chat:['상대 “뭐 해?” → 나 “잠깐 앉아서 쉬고 있어요.”','상대 “고생했어” → 나 “네, 매니저님도 고생 많으셨어요.”']
+  dm:['상대 “비공개계정이네?” → 나 “어, 들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?”','상대 “뭐 해?” → 나 “그냥 앉아 있어요. 이제 좀 쉬려고요.”','상대 “료는요?” → 나 “료는 사쿠랑 놀고 있어요 ㅋㅋ”'],
+  chat:['상대 “뭐 해?” → 나 “잠깐 앉아서 쉬고 있어요.”','상대 “고생했어” → 나 “어, 매니저님도 고생 많으셨어요.”']
  },
  riku:{
-  dm:['상대 “비공개계정이네?” → 나 “에이~ 뭐예요ㅋㅋ... 들켰네요. 비밀로 해 주세요.”','상대 “뭐 했어?” → 나 “연습하다가 시간 다 갔어요 ㅋㅋ”','상대 “바빠?” → 나 “네 ㅋㅋ 근데 매니저님 톡은 봤어요.”'],
+  dm:['상대 “비공개계정이네?” → 나 “에이~ 뭐예요ㅋㅋ... 들켰네요. 비밀로 해 주세요.”','상대 “놀이기구 무서워?” → 나 “전혀요ㅋㅋ 재밌는데요.”','상대 “유우시랑 친해?” → 나 “네, 유우시랑은 편해요 ㅋㅋ”'],
   chat:['상대 “뭐 해?” → 나 “폰 보고 있었어요 ㅋㅋ”','상대 “고생했어” → 나 “매니저님도요! 이제 좀 쉬어요.”']
  },
  yushi:{
-  dm:['상대 “비공개계정이네?” → 나 “어 맞아요ㅋㅋ 여기까지만 아는 걸로 해요.”','상대 “뭐 해?” → 나 “음.. 그냥요. 누워 있어요.”','상대 “배고파” → 나 “치즈볼 먹고 싶네”'],
+  dm:['상대 “비공개계정이네?” → 나 “어 맞아요ㅋㅋ 여기까지만 아는 걸로 해요.”','상대 “뭐 해?” → 나 “음.. 그냥요. 누워 있어요.”','상대 “리쿠랑 뭐 해?” → 나 “리쿠랑 게임했어요.”'],
   chat:['상대 “뭐 해?” → 나 “하던 거 하고 있어요.”','상대 “고생했어” → 나 “네. 잘 쉬세요.”']
  },
  jaehee:{
-  dm:['상대 “비공개계정이네?” → 나 “헉 진짜요?!ㅎㅎ 아 이거 비밀인데 ㅠㅠ”','상대 “오늘 어땠어?” → 나 “헉 오늘 진짜 정신없었어요 ㅋㅋㅋ”','상대 “뭐 해?” → 나 “폰 보면서 누워 있어요 ㅎㅎ”'],
-  chat:['상대 “뭐 해?” → 나 “잠깐 쉬고 있어여 ㅎㅎ”','상대 “고생했어” → 나 “매니저님도 고생 많으셨어요!”']
+  dm:['상대 “비공개계정이네?” → 나 “헉 진짜요?!ㅎㅎ 아 이거 비밀인데 ㅠㅠ”','상대 “임자!” → 나 “어? 제가 신랑이에요?ㅋㅋ 혼례식은 언제요”','상대 “오늘 어땠어?” → 나 “헉 오늘 진짜 정신없었어요 ㅋㅋㅋ”'],
+  chat:['상대 “뭐 해?” → 나 “잠깐 쉬고 있어여 ㅎㅎ”','상대 “고생했어” → 나 “어, 매니저님도 고생 많으셨어요!”']
  },
  ryo:{
-  dm:['상대 “비공개계정이네?” → 나 “헐 들켰어요?ㅋㅋ”','상대 “어떻게 알았어” → 나 “이거 비밀인데 어케 알았지 ㅠㅠ”','상대 “뭐 해?” → 나 “그냥 폰 보는 중이에요!”'],
-  chat:['상대 “뭐 해?” → 나 “잠깐 쉬는 중이에요!”','상대 “고생했어” → 나 “매니저님도요! 조심히 들어가요.”']
+  dm:['상대 “비공개계정이네?” → 나 “응, 들켰어요?ㅋㅋ”','상대 “어떻게 알았어” → 나 “응... 이거 비밀인데 어케 알았지 ㅠㅠ”','상대 “뭐 해?” → 나 “그냥 폰 보는 중이에요!”'],
+  chat:['상대 “시온이 형한테 장난쳐도 돼?” → 나 “형은 웃으면서 넘어가 줘요ㅋㅋ”','상대 “고생했어” → 나 “매니저님도요! 조심히 들어가요.”']
  },
  sakuya:{
-  dm:['상대 “비공개계정이네?” → 나 “에엥 진짜요? 어떻게 아셨어요.”','상대 “뭐 해?” → 나 “누워서 천장 보고 있어요.”','상대 “배고파” → 나 “저도요. 빵 사주세요.”'],
-  chat:['상대 “뭐 해?” → 나 “응 아니에요ㅋㅋ 그냥 있어요.”','상대 “고생했어” → 나 “네. 얼른 쉬세요.”']
+  dm:['상대 “비공개계정이네?” → 나 “에엥 진짜요? 어떻게 아셨어요.”','상대 “맛있어?” → 나 “우먀! 이거 진짜 맛있어요.”','상대 “놀이기구 타자” → 나 “저는 그거 못 타요...”'],
+  chat:['상대 “뭐 해?” → 나 “어, 그냥 있어요ㅋㅋ”','상대 “고생했어” → 나 “네. 얼른 쉬세요.”']
  }
 };
 function memberVoiceSampleText(id,where){
@@ -2310,14 +2311,14 @@ function memberVoiceGuide(member,allowPlayful,room='kakao',surface){
   :where==='kakao'?'개인 카톡방이다. 처음 만난 매니저와는 편한 해요체로 말하고, 관계가 가까워져도 상대와 주고받은 높임말을 따른다.'
   :'대면해서 이야기하는 중이다. 짧게 주고받는다.';
  const sample=memberVoiceSampleText(member.id,where);
- const guide=[member.rule,voice.example,relationshipStyles[member.id].outlook,register,sample,'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다.',memberAddressGuide(member)].filter(Boolean).join(' ');
+ const guide=[member.rule,memberSpeechCommon,voice.example,relationshipStyles[member.id].outlook,register,sample,'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다.',memberAddressGuide(member)].filter(Boolean).join(' ');
  if(member.id!=='sion')return guide;
  return guide+' '+(allowPlayful
   ?'가벼운 농담에 정말 어울리면 ‘-소’나 ‘-구’를 전체 메시지에서 한 번만 쓸 수 있다.'
   :'이 메시지에는 장난스러운 ‘-소’, ‘-구’ 말끝을 붙이지 않는다.');
 }
 function voiceGuide(id,stage,room='kakao',allowPlayful=false){
- const m=M.find(x=>x.id===id);return (promptRoles[id]||'게임 속 상대 인물').replaceAll('유리',playerName())+' '+memberVoiceGuide(m,allowPlayful,room)+' '+(id==='staff'||room==='group'||stage<2?'존댓말 기본. 플레이어의 반말 하나만으로 반말로 전환하지 않는다.':'관계 단계가 높더라도 서로 합의했거나 이전에 자연스럽게 정착한 말투만 유지. 합의가 불명확하면 존댓말.')+' 말투는 가상 캐릭터 설정이며 실제 발언 인용이 아니다. 같은 말끝, 웃음, 이모지를 기계적으로 붙이지 않는다. 어, 응, 아, 네 같은 감탄사나 맞장구는 의미가 있을 때만 사용하며 문장 첫머리에 습관적으로 붙이지 않는다. 문자에서는 상대 발언에 바로 답하고, 억지로 다른 감탄사로 바꿔 붙이지 않는다. 존댓말 관계에서 반말인 어, 응으로 대답하지 않는다.';
+ const m=M.find(x=>x.id===id);return (promptRoles[id]||'게임 속 상대 인물').replaceAll('유리',playerName())+' '+memberVoiceGuide(m,allowPlayful,room)+' '+(id==='staff'||room==='group'||stage<2?'존댓말 기본. 플레이어의 반말 하나만으로 반말로 전환하지 않는다.':'관계 단계가 높더라도 서로 합의했거나 이전에 자연스럽게 정착한 말투만 유지. 합의가 불명확하면 존댓말.')+' 말투는 가상 캐릭터 설정이며 실제 발언 인용이 아니다. 같은 말끝, 웃음, 이모지를 기계적으로 붙이지 않는다. 어, 응, 아, 네 같은 감탄사나 맞장구는 의미가 있을 때만 사용하며 문장 첫머리에 습관적으로 붙이지 않는다. 문자에서는 상대 발언에 바로 답하고, 억지로 다른 감탄사로 바꿔 붙이지 않는다. 존댓말은 유지하되 짧은 맞장구로 “어”(시온·재희·사쿠야)나 “응”(료)을 쓸 수 있다. 그 감탄사만으로 반말 문장을 만들지 않는다.';
 }
 // A reply must answer the topic the player just raised and must not repeat this character's own recent lines.
 const replyFingerprint=text=>String(text||'').normalize('NFKC').toLowerCase().replace(/[\s.,!?？。~…'"“”‘’·:;()\[\]{}<>#*\-_/\\|]+/gu,'').replace(/[ㅋㅎ]{2,}|[ㅠㅜ]{2,}/gu,'');
@@ -2366,14 +2367,15 @@ function selectGroupSpeaker(text){const directed=M.filter(m=>new RegExp('(?:^|[\
  if(clarificationRequest(text)&&previous&&(previous.speakerId==='staff'||memberIds.has(previous.speakerId)))return previous.speakerId;
  if(/배차|정산|인수인계|연차|업무\s*보고|출근\s*장소/.test(text))return 'staff';const last=(s.chats.group||[]).filter(x=>memberIds.has(x.from)).at(-1)?.from;const i=M.findIndex(m=>m.id===last);return M[(i+1)%M.length].id}
 const aiTonePattern=/아,?\s*맞아요|놀라셨(?:나요|죠|을\s*텐데)|혹시[^.!?\n]{0,24}때문인가요|그렇게\s*보였(?:나요|죠|군요)|이해가\s*되(?:세요|나요)/u;
+const fakeLaughPattern=/아\s*하\s*하/u;
 const privateAccountBlunder=/비공개[^.!?\n]{0,12}(?:인\s*걸|인지|계정)[^.!?\n]{0,16}(?:알았|아셨|알아|눈치)|(?:프로필|게시물|피드)[^.!?\n]{0,16}(?:때문|보고)[^.!?\n]{0,16}비공개|비공개\s*(?:계정)?(?:인\s*걸|인지)[^.!?\n]{0,12}눈치/u;
 function escapePlayerName(){return String(playerName()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function playerHonorificPattern(){return new RegExp('(?:매니저님|'+escapePlayerName()+'\\s*님)')}
-function validateCharacter(out,target,room,text){if(!out)return '빈 응답';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*님').test(out))return '멤버가 어색한 이름+님 호칭 사용';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*매니저님').test(out))return '멤버가 이름과 매니저님을 겹쳐 부름';if(memberIds.has(target)&&aiTonePattern.test(out))return '상담원 같은 AI 말투와 상투적 감탄';if(isDirectMessageApp(room)&&privateAccountBlunder.test(out))return '이미 들어와 있는 비공개 계정 DM에서 계정을 밖에서 알아본 것처럼 되물음';if(new RegExp('(?:'+escapePlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]').test(out))return '여러 화자 또는 이름 접두어';if(room!=='scene'&&/\r|\n/.test(out))return '메시지 여러 개';if(memberIds.has(target)&&memberRoleError.test(out)&&!playerHonorificPattern().test(out)&&!/(?:했어요|하셨어요|받았어요|받으셨어요|끝났어요)\?$/.test(out))return '아이돌이 매니저 업무를 자신의 일로 서술';if(target==='staff'&&/^팀장님[!,.\s]/.test(out))return '팀장과 플레이어 역할 혼동';if(/뭐\s*(?:해|하|하고)|어디\s*(?:야|에|있)|밥\s*(?:먹|은)/.test(text)&&/^(?:네[,.]?\s*)?(?:확인했어요|알겠습니다|알겠어요|확인했습니다)[.!]?$/u.test(out))return '질문에 직접 답하지 않음';return ''}
+function validateCharacter(out,target,room,text){if(!out)return '빈 응답';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*님').test(out))return '멤버가 어색한 이름+님 호칭 사용';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*매니저님').test(out))return '멤버가 이름과 매니저님을 겹쳐 부름';if(memberIds.has(target)&&aiTonePattern.test(out))return '상담원 같은 AI 말투와 상투적 감탄';if(memberIds.has(target)&&fakeLaughPattern.test(out))return '과장된 웃음소리';if(isDirectMessageApp(room)&&privateAccountBlunder.test(out))return '이미 들어와 있는 비공개 계정 DM에서 계정을 밖에서 알아본 것처럼 되물음';if(new RegExp('(?:'+escapePlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]').test(out))return '여러 화자 또는 이름 접두어';if(room!=='scene'&&/\r|\n/.test(out))return '메시지 여러 개';if(memberIds.has(target)&&memberRoleError.test(out)&&!playerHonorificPattern().test(out)&&!/(?:했어요|하셨어요|받았어요|받으셨어요|끝났어요)\?$/.test(out))return '아이돌이 매니저 업무를 자신의 일로 서술';if(target==='staff'&&/^팀장님[!,.\s]/.test(out))return '팀장과 플레이어 역할 혼동';if(/뭐\s*(?:해|하|하고)|어디\s*(?:야|에|있)|밥\s*(?:먹|은)/.test(text)&&/^(?:네[,.]?\s*)?(?:확인했어요|알겠습니다|알겠어요|확인했습니다)[.!]?$/u.test(out))return '질문에 직접 답하지 않음';return ''}
 // Remove redundant standalone opening fillers in text messages only; preserve meaningful words.
 function trimOpeningFiller(out,room){
  if(room!=='kakao'&&room!=='group'&&!isDirectMessageApp(room))return out;
- const cleaned=out.replace(/^(?:(?:어|응)[,，.。!！?？…]+\s*|(?:어|응)\s+)+/u,'').trim();
+ const cleaned=out.replace(/^((?:어|응)\s*[,，]\s*)(?=(?:어|응)\s*[,，])/u,'').trim();
  return cleaned||out;
 }
 function readKakaoReply(raw){
@@ -4568,7 +4570,7 @@ const offlineLocalReplies={
  yushi:{past:['하던 거 하고 있었어요.','별거 안 했어요.'],day:['괜찮았어요. 조금 바빴어요.','나쁘지 않았어요.'],night:['잘 자요.','네. 내일 봐요.'],meal:['아직이요.','먹었어요.'],miss:['저도요.','나도요.'],sorry:['괜찮아요.','신경 쓰지 마요.'],photo:['이따 보내 볼게요.','지금은 하나밖에 없어요.'],backchannel:['어 맞아요ㅋㅋ','음.. 알겠어요.']},
  jaehee:{past:['하던 거 마저 하고 있었어여 ㅎㅎ','오늘은 준비만 하다가 시간이 갔어여.'],day:['조금 정신없었는데 지금은 괜찮아여 ㅎㅎ','여러 일이 있었어여. 매니저님은 어떠셨어요?'],night:['잘 자여! 내일 봐요 ㅎㅎ','푹 쉬어여!'],meal:['아직 안 먹었어여. 이제 먹으려고요.','먹었어여 ㅎㅎ'],miss:['저도 보고 싶었어여 ㅎㅎ','그 말 들으니까 좋네여.'],sorry:['괜찮아여! 무슨 일이었는지 궁금해여.','사과 안 해도 돼여 ㅎㅎ'],photo:['사진이요? 이따 하나 보내 드릴게여.','찍어 둔 거 있어여. 골라 볼게여 ㅎㅎ'],backchannel:['헉 진짜요?!ㅎㅎ','더 말해 줘여 ㅎㅎ']},
  ryo:{past:['하던 거 정리하고 있었어요!','오늘은 크게 한 것 없이 움직였어요.'],day:['재밌는 일도 있었고 정신없기도 했어요!','오늘은 기억에 남는 게 하나 있어요!'],night:['잘 자요! 내일 봐요!','오늘 얘기 재밌었어요. 푹 쉬어요!'],meal:['아직이요! 이제 먹으려고요.','먹었어요! 맛있었어요.'],miss:['저도요! 다음에 언제 볼 수 있어요?','나도 보고 싶었어요!'],sorry:['괜찮아요! 무슨 일이었어요?','전혀 괜찮아요!'],photo:['좋아요! 이따 하나 보내 드릴게요.','지금 골라 볼게요!'],backchannel:['오 그렇군요!','헐 진짜요? 어케 알았어요!']},
- sakuya:{past:['하던 거 끝내고 있었어요.','별거 없었어요.'],day:['그럭저럭이요. 지금은 괜찮아요.','조금 바빴어요. 이제 괜찮아요.'],night:['잘 자요.','네. 푹 쉬어요.'],meal:['아직요.','먹었어요.'],miss:['저도요.','그럼 언제 봐요.'],sorry:['괜찮아요.','신경 쓰지 마요.'],photo:['이따 보여 드릴게요.','하나 있어요.'],backchannel:['에엥 그랬어요?','응 아니에요ㅋㅋ 알겠어요.']}
+ sakuya:{past:['하던 거 끝내고 있었어요.','별거 없었어요.'],day:['그럭저럭이요. 지금은 괜찮아요.','조금 바빴어요. 이제 괜찮아요.'],night:['잘 자요.','네. 푹 쉬어요.'],meal:['아직요.','먹었어요.'],miss:['저도요.','그럼 언제 봐요.'],sorry:['괜찮아요.','신경 쓰지 마요.'],photo:['이따 보여 드릴게요.','하나 있어요.'],backchannel:['에엥 그랬어요?','어 아니에요ㅋㅋ 알겠어요.']}
 };
 function offlineLocalLine(id,kind){
  const lines=(offlineLocalReplies[id]||{})[kind]||[];
@@ -4581,7 +4583,7 @@ const privateAccountCaughtLines={
  riku:['에이~ 뭐예요ㅋㅋ... 들켰네요. 비밀로 해 주세요.','아 이거 비밀인데 ㅋㅋ'],
  yushi:['어 맞아요ㅋㅋ 여기까지만 아는 걸로 해요.','들켰네요.'],
  jaehee:['헉 진짜요?!ㅎㅎ 아 이거 비밀인데 ㅠㅠ','아무한테도 말하지 마세요 ㅎㅎ'],
- ryo:['헐 들켰어요?ㅋㅋ','이거 비밀인데 어케 알았지 ㅠㅠ'],
+ ryo:['응, 들켰어요?ㅋㅋ','이거 비밀인데 어케 알았지 ㅠㅠ'],
  sakuya:['에엥 어떻게 아셨어요? 이거 비밀인데...','아... 들켰어요. 조용히 해 주세요.']
 };
 function privateAccountCaughtReply(id,channel){

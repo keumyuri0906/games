@@ -35,7 +35,8 @@ async function privateAccountContext(browser,width){
    const text=count===1?'아, 맞아요! 놀라셨나요? 저도 가끔은 그냥 편하게 올리고 싶어서요.':'헐 들켰어요?ㅋㅋ';
    return {candidates:[{content:{parts:[{text}]}}]};
   };
-  const out=(await characterGem('ryo','비공개계정이네?','instagram')).text;
+  const gem=await characterGem('ryo','비공개계정이네?','instagram');
+  const out=typeof gem==='string'?gem:gem.text;
   return {out,calls,history:(calls[0]?.context.history?.dm||[]).map(item=>item.text),memory:calls[0]?.context.memory||[]};
  });
  const first=result.calls[0];
