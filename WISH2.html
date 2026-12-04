@@ -1358,6 +1358,23 @@ function activeKakaoStory(id){
 function kakaoContextualFollowup(text,privateChat){
  const current=text.split(/(?<=[.!?？。…])\s+|\n/u).filter(part=>part.trim()&&!/^[ㅋㅎ~.!…\s]+$/u.test(part)).at(-1)||text;
  if(privateChat){
+  // An explicit plan can be followed by a reason; don't lose it on the final sentence.
+  const clauses=text.split(/(?<=[.!?？。…])\s*|\n/u).map(x=>x.trim()).filter(Boolean);
+  const decline=/^(?:(?:아니요|근데|그래도|지금은|오늘은)\b|\s)*(?:.{0,10})?(?:못 만나|못 걸|못 들어|시간이? 안 돼|걸으면 안 돼|이동할 때는\s*(?:어려|안 돼))/u;
+  const latest=clauses.at(-1)||text;
+  if(!decline.test(latest)){
+   const walkListen=clauses.findLast(part=>/(?:이동할\s*때|가는\s*길|같이\s*(?:걸|걷)|걸으면서).{0,22}(?:들을[게께]|들어(?:드릴|볼)[게께]|듣고\s*싶)/u.test(part));
+   if(walkListen)return [/이동할\s*때/u.test(walkListen)?'좋아요. 그럼 이동할 때 얘기해요.':'좋아요. 그럼 걸으면서 얘기해요.','어디서 기다리면 돼요?','그때는 어려울 수도 있는데, 다른 시간은 어때요?'];
+   const timeAsk=clauses.findLast(part=>/(?:시간\s*(?:좀\s*|잠깐\s*)?(?:내\s*주|낼|낼 수)|잠깐\s*(?:볼\s*수|얘기할\s*수)).{0,28}(?:있|돼|될|괜찮|가능)/u.test(part));
+   if(timeAsk){
+    const beforePractice=/연습(?:실)?\s*(?:가기|들어가기|시작하기)\s*전/u.test(timeAsk);
+    const whileMoving=/이동할\s*때|가는\s*길/u.test(timeAsk);
+    return [beforePractice?'연습실 가기 전에 잠깐 봐요.':whileMoving?'좋아요. 이동할 때 얘기해요.':'네, 잠깐 시간 낼 수 있어요.',whileMoving?'이동할 때 어디서 볼까요?':'어디서 보면 돼요?','그때는 좀 어려운데 끝나고 얘기할까요?'];
+   }
+   if(/(?:오셔야|와야|만나야|보면|오시면).{0,16}(?:시작할|얘기할|말할).{0,10}(?:있|수)|(?:오셔야|와야).{0,15}얘기/u.test(latest)){
+    return ['그럼 어디서 보면 돼요?','이따 만날 때 얘기해요.','지금 톡으로는 말하기 어려워요?'];
+   }
+  }
    const everyday=kakaoEverydayReplies(text,true);
    if(everyday.length)return everyday;
   if(/(?:할|하려던)\s*말.{0,10}거기서\s*할[게께]/u.test(current)||/(?:걸으면서|만나서|얼굴\s*보고|가서|거기서).{0,24}(?:말씀|말해|말할|얘기|이야기).{0,12}(?:할[게께]|드릴[게께]|줄[게께]|해\s*(?:줄|드릴)?[게께])/u.test(current)){
@@ -1690,21 +1707,24 @@ function kakaoQuickReplyChoices(id,messages){
  if(!text)return [];
  return kakaoOpenReply(text,privateChat,messages.findLast(turn=>turn.from==='me')?.text,id);
 }
-// Suggested lines must answer the visible message: no repeat of the member's line or the player's own last line.
+// Don't recycle free-chat suggestions already sent in this room. Authored
+// story and invitation buttons are separate actions and must stay reachable.
 function kakaoQuickReplies(id,messages){
  const choices=kakaoQuickReplyChoices(id,messages);
- if(!choices.length)return choices;
- const lastMember=[...messages].reverse().find(message=>message.from!=='me');
- const playerLast=[...messages].reverse().find(message=>message.from==='me');
- const memberText=String(lastMember?.text||''),playerText=String(playerLast?.text||'');
+ if(!choices.length||activeKakaoStory(id))return choices;
+ const last=messages.at(-1);
+ if(id!=='group'&&last?.from===id&&s.rel[id]?.offer?.prompt===last.text&&cleanKakaoReplies(last.quickReplies).length)return choices;
+ const memberText=last?.from!=='me'?String(last?.text||''):'';
+ const sent=messages.slice(-24).filter(turn=>turn.from==='me').slice(-10).map(turn=>String(turn.text||''));
+ const sentKeys=new Set(sent.map(replyFingerprint));
  const seen=new Set(),kept=[];
  for(const choice of choices){
   const key=replyFingerprint(choice);
-  if(!key||seen.has(key))continue;
-  if(similarReplyText(choice,memberText)||similarReplyText(choice,playerText))continue;
+  if(!key||seen.has(key)||sentKeys.has(key)||key===replyFingerprint(memberText))continue;
+  if(similarReplyText(choice,memberText)||sent.some(text=>similarReplyText(choice,text)))continue;
   seen.add(key);kept.push(choice);
  }
- return kept.length>=2?kept:choices.filter(choice=>replyFingerprint(choice)!==replyFingerprint(playerText)).slice(0,3);
+ return kept.slice(0,3);
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
  const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
@@ -9271,9 +9291,10 @@ function ahReplyIndex(p,text){
  // A tangential typed message still uses the existing free chat.
  if(p.side===0&&p.i===2&&(p.f.seen&3)===3&&/정정.{0,12}(?:요청|보내|해달|해줘)/u.test(text))return 3;
  if(p.i===5&&p.side===0&&/연애.{0,10}(?:아닌|안 할|못 할|안 해|하지 않)/u.test(text))return 3;
- if(p.side===0&&/오늘.{0,10}(?:쉬자|쉬어|어려워)|천천히|나중에|지금은.{0,10}(?:힘들|어려워|안 돼)/u.test(text))return 2;
+ const postpone=/(?:오늘은|지금은).{0,12}(?:각자|쉬자|쉬어요|어려워|힘들|안\s*돼)|(?:다음에|나중에|내일).{0,12}(?:만나|얘기|봐요|보자)|천천히.{0,15}(?:생각|정하|결정|가고 싶)|(?:지금|오늘).{0,9}(?:만나(?:기|는 게)?|보기).{0,8}(?:어려워|힘들)/u;
+ if(p.side===0&&postpone.test(text)&&!/천천히.{0,8}(?:걸|걷)|도착.{0,8}나중/u.test(text))return 2;
  if(p.i===5){if(!/않|못|싫|아니/u.test(text)&&/사귀자|연애하자|연애로 만나/u.test(text))return p.side;if(p.side===0&&/좋아해|마음이 있어/u.test(text))return 2;return null}
- if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나자|보고 싶|보자|같이.{0,8}(?:가|걸)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
+ if(!/못|싫|말자|취소|안\s*(?:갈|볼|돼)/u.test(text)&&/만나(?:자|요|서 얘기)|보고 싶|보자|같이.{0,8}(?:가|걸|걷)|(?:천천히|잠깐).{0,8}(?:걸(?:어요|을까요)|걷자)|내가 갈|갈게|좋아해|연애.{0,6}(?:하고|해볼)/u.test(text))return p.side;
  return null;
 }
 // The main story shares the same member relationship and memories as the phone.
