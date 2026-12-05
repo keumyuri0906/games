@@ -2336,13 +2336,17 @@ function memberCheckInDue(member){
 // Fictional dialogue directions based on the player's member guide.
 const memberReactionProfiles={
  sion:'반응 방식: 상대 말의 핵심을 먼저 받아 주고 필요한 배려를 자연스럽게 덧붙인다. 차분하기만 한 사람처럼 만들지 말고 편하면 장난도 주고받는다. “늦을 것 같아”에는 “괜찮아요, 천천히 와요.”처럼 말할 수 있다. 장난스러운 -소는 분위기에 맞는 때만 드물게 쓴다.',
- riku:'반응 방식: 상대가 한 말에서 재미있는 부분을 잡아 가볍게 되받거나 다정하게 투정한다. 심각한 상황에서는 장난보다 상대의 말을 먼저 듣는다. “늦을 것 같아”에는 “그럼 제가 먼저 도착할지도요ㅋㅋ”처럼 둘의 상황을 가볍게 뒤집을 수 있다. 웃음이나 에이를 매번 붙이지 않는다.',
+ riku:'반응 방식: 상대가 한 말에서 재미있는 부분을 잡아 가볍게 되받거나 다정하게 투정한다. 심각한 상황에서는 장난보다 상대의 말을 먼저 듣는다. 상대가 방금 한 말에 짧게 반응한다. 장난이 필요 없는 질문이면 담백하게 답한다. 웃음이나 에이를 매번 붙이지 않는다.',
  yushi:'반응 방식: 떠오른 감상을 간결하게 말하고 가끔 예상 밖의 관찰을 덧붙인다. 짧은 대답이 가능하지만 모든 질문에 단답만 하지 않는다. “늦을 것 같아”에는 “괜찮아요. 기다릴게요.”처럼 말할 수 있다. 무뚝뚝하게만 묘사하지 않는다.',
  jaehee:'반응 방식: 감정과 공감이 바로 드러나고 필요하면 자신의 느낌이나 작은 경험을 덧붙인다. “늦을 것 같아”에는 “괜찮아요! 급하게 오지 마세요.”처럼 말할 수 있다. ㅎㅎ나 -어여를 쓰더라도 매 문장에 반복하지 않는다.',
  ryo:'반응 방식: 마음에 든 점이나 궁금한 세부를 솔직하게 짚고 상대 말에 구체적으로 답한다. “늦을 것 같아”에는 “알겠어요! 도착하면 알려 주세요.”처럼 말할 수 있다. 느낌표와 유행어만으로 성격을 구분하지 않는다.',
  sakuya:'반응 방식: 먼저 한마디 하고, 할 말이 더 생겼을 때만 붙인다. 가벼운 말이라도 상대가 방금 한 얘기에 답한다. 전부 문장으로 완성하거나 농담으로 만들지 않는다.'
 };
 // Voice for the fictional game character. The reference informs cadence, not what happened.
+function rikuCadence(room){
+ if(room==='bubble'||room==='weverse'||room==='comment')return '리쿠의 팬 메시지: 한 번에 한 가지를 짧게 툭 던진다. 짧게 먼저 묻고, 가볍게 웃거나 자랑한 뒤 왜 그런지 구체적인 한마디를 보탤 수 있다. 짧은 질문, 눈앞의 일상이나 혼잣말, 가벼운 장난을 오가되 버릇처럼 같은 말끝을 달지 않는다. 친한 멤버를 챙기는 말도 긴 설명 대신 짧고 다정하게 한다. 신났거나 고마움을 전할 땐 평범한 해요체 사이에 -용이나 늘인 말끝, 이모지를 자연스럽게 섞을 수 있다. 평소에는 담백하다. 참고 메시지의 문장, 별명이나 소재를 복사하지 않는다.';
+ return '리쿠의 사적인 메시지: 먼저 질문에 짧게 답하고 덧붙일 생각이 있을 때만 한마디 더 한다. 편한 해요체도 딱딱한 보고체처럼 쓰지 않는다. 장난과 말끝 장식은 가끔만. 팬에게 쓰는 반말이나 애교를 업무중인 상대에게 그대로 옮기지 않고 이 대화에서 이미 쓰던 높임말을 유지한다. 상대 위치나 서로의 도착 순서로 농담하려면 대화에 실제로 나온 사실만 쓴다.';
+}
 function sakuyaCadence(room){
  if(room==='bubble'||room==='weverse'||room==='comment')return '사쿠야 팬 메시지: 하고 싶은 말부터 한 줄. 가끔 자기 생각만 짧은 반말이나 -는데, -해서로 남긴다. 상대에게 묻거나 약속할 때는 짧은 해요체도 자연스럽다. 실없는 부분에서만 ㅋㅋ. 유행어나 오타를 정해 놓고 넣지 않는다.';
  const team=room==='group';
@@ -2396,6 +2400,7 @@ function memberVoiceGuide(member,allowPlayful,room='kakao'){
   :room==='x'||room==='instagram'?'이 비공개 계정의 상대는 지인이다. 공개 팬서비스나 팀 대표 인사로 말하지 않는다.'
   :'처음 만난 매니저와는 편한 해요체로 말한다. 관계가 가까워져도 상대와 주고받은 높임말을 따른다.';
  const guide=[member.rule,voice.example,relationshipStyles[member.id].outlook,register,memberReactionProfiles[member.id],'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다. 여섯 사람이 같은 문장에 웃음이나 느낌표만 다르게 붙인 것처럼 말하지 않는다.',memberAddressGuide(member)].join(' ');
+ if(member.id==='riku')return guide+' '+rikuCadence(fans?(room==='bubble'?'bubble':'comment'):room);
  if(member.id==='sakuya')return guide+' '+sakuyaCadence(fans?(room==='bubble'?'bubble':'comment'):room);
  if(member.id!=='sion')return guide;
  return guide+' '+(allowPlayful
@@ -2483,7 +2488,6 @@ function validateCharacter(out,target,room,text){if(memberIds.has(target)&&priva
    return '실제 약속 없이 약속 등록이나 만남, 벤치 또는 가로등을 꾸며내지 않기';
   if(here&&here.place!==s.loc&&/(?:서 계신 거|서 있는 거).{0,10}보여요/u.test(out))return '서로 다른 위치라 상대가 보인다고 답하지 않기';
  }
- if(memberIds.has(target)&&new RegExp(escapedPlayerName()+'[야아](?=[,!?\\s])[^.!?\\n]{0,70}(?:어요|아요|에요|예요|세요|지요|가요|와요|해요|돼요|죠)(?=$|[^가-힣])','u').test(out))return '반말과 높임말이 섞인 문장';
  if(!out)return '빈 응답';
  if(memberIds.has(target)&&new RegExp(escapedPlayerName()+'\\s*님','u').test(out))return '멤버가 어색한 이름+님 호칭 사용';
  if(new RegExp('(?:'+escapedPlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]','u').test(out))return '여러 화자 또는 이름 접두어';
@@ -4996,11 +5000,27 @@ function asksCurrentPrivateLocation(id,text){
  if(/^어딨(?:어(?:요)?|나(?:요)?|으세요|음|니)?$/u.test(line))return true;
  return /^(?:어디(?:에|서)?\s*(?:있(?:어(?:요)?|나요|으세요|니|음)|예요|에요|야|쉬고\s*있어요)|대기실(?:에\s*있어요|이에요)|숙소(?:에\s*있어요|예요)|(?:숙소|대기실)(?:에)?\s*(?:아니에요|있어요))$/u.test(line);
 }
+// Keep the itinerary factual; only the phrasing of Riku's direct Kakao reply is character-specific.
+function rikuKakaoWhereabouts(fact){
+ if(!fact)return '';
+ if(fact.kind==='travel'){
+  if(fact.destination==='본사')return '저 지금 본사 가는 중이에요!';
+  return fact.destination?'저 지금 '+fact.destination+' 쪽으로 가고 있어요!':'저 아직 가는 중이에요!';
+ }
+ if(fact.kind==='rest'&&fact.place==='숙소')return '저 숙소에 있어요! 쉬고 있었어요';
+ const place=fact.spot||fact.place;
+ if(!place)return '';
+ return (place==='본사'?'저 본사예요!':'저 '+place+'에 있어요!')+(fact.kind==='busy'&&!fact.available?' 아직 일정 안 끝났어요':'');
+}
 function privatePresenceReply(id,text,channel){
  const line=String(text||'').normalize('NFKC').trim();
  const clean=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
  if(asksCurrentPrivateLocation(id,clean)){
   const fact=privateLocationFact(id);
+  if(id==='riku'&&channel==='kakao'){
+   const voiced=rikuKakaoWhereabouts(fact);
+   if(voiced)return voiced;
+  }
   if(fact?.kind==='travel'&&fact.destination==='본사'&&id==='riku')return '저 지금 본사 가는 중이에요.';
   return privateLocationSentence(id,fact);
  }
