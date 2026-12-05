@@ -4025,8 +4025,8 @@ const oldShop=renderShop;renderShop=function(){if(view==='orders')return head(ap
 function renderMemberLocations(){
  const list=M.map(member=>{
   const info=meetingPlace(member.id);
-  const status=info?(info.available?'대화 가능':'일정 중'):'';
-  return `<li>${av(member.id)}<div><strong>${esc(member.n)}</strong><small>${info?esc(info.label):s.met?'확인된 일정 없음':'첫 만남 전'}</small></div><div class="member-map-place"><b>${esc(info?.place||'위치 미확인')}</b>${status?`<small>${status}</small>`:''}</div></li>`;
+  const status=!s.met?'첫 만남 전':info.available?'대화 가능':info.place==='이동 중'||info.place==='숙소'?'':'일정 중';
+  return `<li>${av(member.id)}<div><strong>${esc(member.n)}</strong><small>${esc(info.label)}</small></div><div class="member-map-place"><b>${esc(info.place)}</b>${status?`<small>${status}</small>`:''}</div></li>`;
  }).join('');
  return head('멤버 위치')+content(`<div class="detailstrip"><div><b>내 위치 · ${esc(s.loc)}</b><small>게임 시간 기준</small></div><span class="chip">DAY ${s.day} · ${time()}</span></div><ul class="panel member-map-list">${list}</ul>`);
 }
@@ -5080,7 +5080,8 @@ function chooseShift(day,choice,expected){
  if(brief.source)s.fieldDecisions[brief.source].followDone=true;
  changeWorkScore(option.score+(tired&&!work?1:0));
  if(work){
-  s.events.push({day,min:s.min,duration:option.minutes,t:brief.title,member:id,where:meetingPlace(id)?.place||'본사'});
+  const location=meetingPlace(id);
+  s.events.push({day,min:s.min,duration:option.minutes,t:brief.title,member:id,where:location.to||location.place});
   if(plan){
    const d=dateChoices.find(x=>x.id===plan.choice);
    let newDay=day,min=plan.min+option.minutes;
@@ -5228,23 +5229,71 @@ function recordSharedScene(date,index,scene){
  date.response=(signal==='listen'||signal==='thanks')?familiarReplies[date.member][signal]:'';
  dateResponse(date,signal,signal==='space'||signal==='listen'?'relief':'date');
 }
-function meetingPlace(id){
- if(!s.met||!s.rel[id])return null;
- const date=romanceState().dates.find(d=>d.member===id&&d.day===s.day&&s.min>=d.min&&s.min<=d.min+(dateChoices.find(c=>c.id===d.choice)?.mins||0)+15);
- const events=s.events.filter(e=>e.day===s.day&&isMemberSchedule(e,id)&&places.includes(e.where)).sort((a,b)=>b.min-a.min);
- const active=events.find(e=>s.min>=e.min&&s.min<e.min+(e.duration||45));
- if(active)return {place:active.where,available:/식사|휴식|대기/.test(active.t),label:active.t};
- if(date)return {place:date.place,available:true,label:'개인 약속'};
- const nearby=events.find(e=>s.min>=e.min-15&&s.min<e.min+(e.duration||45)+25);
- if(nearby)return {place:nearby.where,available:true,label:'일정 전후 대기'};
- if(s.flags.meetDay===s.day&&s.min<630)return {place:'본사',available:true,label:'첫 인사'};
- if(s.min>=540&&s.min<1080){
-  const practice=M.findIndex(m=>m.id===id);
-  return {place:(s.day+practice)%3===0?'본사':'연습실',available:true,label:'개인 연습 대기'};
+// Keep the map and in-person encounters on the same game-time itinerary.
+function memberStops(id,day){
+ const stops=[];
+ for(const e of s.events){
+  if(e.day!==day)continue;
+  if(e.plan===id&&e.state==='booked'){
+   const choice=dateChoices.find(c=>c.id===e.choice);
+   if(choice?.mins)stops.push({start:e.min,end:e.min+choice.mins,place:choice.place,label:'개인 약속',available:true});
+  }else if(isMemberSchedule(e,id)&&places.includes(e.where)){
+   const homeward=/귀가/.test(e.t),travel=homeward||/이동$/.test(e.t);
+   stops.push({start:e.min,end:e.min+(e.duration||(travel?20:45)),place:homeward?'숙소':e.where,
+    from:homeward?e.where:undefined,travel,label:e.t,available:/식사|휴식|대기/.test(e.t)});
+  }
  }
- return null;
+ for(const date of s.romance?.dates||[]){
+  const choice=dateChoices.find(c=>c.id===date.choice);
+  if(date.member===id&&date.day===day&&choice?.mins){
+   stops.push({start:date.min,end:date.min+choice.mins+16,place:choice.place,label:'개인 약속',available:true});
+  }
+ }
+ if(!stops.some(stop=>stop.start<=540&&stop.end>540)){
+  const introduction=day===(s.flags.meetDay||1);
+  const practice=(day+M.findIndex(m=>m.id===id))%3===0?'본사':'연습실';
+  stops.push({start:540,end:541,place:introduction?'본사':practice,label:introduction?'첫 인사 준비':'개인 연습 대기',available:true,routine:true});
+ }
+ return stops.sort((a,b)=>a.start-b.start);
 }
-function canTalkHere(id){const info=meetingPlace(id);return !!info?.available&&info.place===s.loc}
+function meetingPlace(id){
+ if(!M.some(member=>member.id===id))return null;
+ const now=s.min;
+ const stops=memberStops(id,s.day);
+ function appendDay(day,offset){
+  for(const stop of memberStops(id,day))stops.push({...stop,start:stop.start+offset,end:stop.end+offset});
+ }
+ if(s.day>1)appendDay(s.day-1,-1440);
+ if(now>=1420)appendDay(s.day+1,1440);
+ stops.sort((a,b)=>a.start-b.start);
+ const rest={place:'숙소',label:'숙소에서 휴식',available:false};
+ const moving=(from,to)=>({place:'이동 중',from,to,label:from+' → '+to,available:false});
+ const previousAt=minute=>stops.filter(stop=>stop.end<=minute).sort((a,b)=>b.end-a.end)[0];
+ function between(previous,next,minute){
+  let here=rest;
+  if(previous&&previous.place!=='숙소'){
+   here={place:previous.place,label:previous.routine?previous.label:'현장 대기',available:true};
+   const evening=Math.floor(previous.start/1440)*1440+1080;
+   const leave=Math.max(evening,previous.end);
+   if(minute>=leave&&(!next||next.start>=leave+40)){
+    if(minute<leave+20)return moving(here.place,'숙소');
+    here=rest;
+   }
+  }
+  const destination=next?.from||(next?.travel?undefined:next?.place);
+  if(destination&&here.place!==destination&&minute>=next.start-20)return moving(here.place,destination);
+  return here;
+ }
+ const active=stops.filter(stop=>stop.start<=now&&now<stop.end).at(-1);
+ if(!active)return between(previousAt(now),stops.find(stop=>stop.start>now),now);
+ if(active.travel){
+  const from=active.from||between(previousAt(active.start),active,active.start).place;
+  if(from!==active.place)return moving(from,active.place);
+  return active.place==='숙소'?rest:{place:active.place,label:'현장 대기',available:true};
+ }
+ return {place:active.place,label:active.label,available:active.available};
+}
+function canTalkHere(id){const info=meetingPlace(id);return s.met&&!!info?.available&&info.place===s.loc}
 function chooseInPerson(){
  const nearby=M.filter(m=>canTalkHere(m.id));
  const active=s.events.find(e=>e.day===s.day&&!e.member&&isMemberSchedule(e,'')&&s.min>=e.min&&s.min<e.min+(e.duration||45));

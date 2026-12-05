@@ -14,6 +14,7 @@ node tests/wish-mobile-smoke.test.cjs
 node tests/wish-reliability.test.cjs
 node tests/wish-social-activity.test.cjs
 node tests/wish-conversation-continuity.test.cjs
+node tests/wish-member-locations.test.cjs
 node tests/instagram-dm-tone.test.cjs
 node tests/kakao-canned-dialogue.test.cjs
 node tests/kakao-voice-filler.test.cjs
