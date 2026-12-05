@@ -4590,7 +4590,7 @@ function romancePeople(){
    ${relationshipLocationBadge(m.id)}
   </button>`;
  }).join('');
- return head('관계')+content(`<div class="relationship-grid" role="group" aria-label="멤버별 관계">${cards}</div>`+section('개인 약속')+panel(romanceState().dates.slice().reverse().map(d=>row(name(d.member)+' · '+d.title,`DAY ${d.day} · ${d.outcome}`,'')).join('')||empty('아직 함께한 약속이 없습니다.')))
+ return head('멤버 관계')+content(`<div class="relationship-grid" role="group" aria-label="멤버별 관계">${cards}</div>`+section('개인 약속')+panel(romanceState().dates.slice().reverse().map(d=>row(name(d.member)+' · '+d.title,`DAY ${d.day} · ${d.outcome}`,'')).join('')||empty('아직 함께한 약속이 없습니다.')))
 }
 const romanceLife=renderLife;renderLife=function(){
  if(view==='romance')return romancePeople();
@@ -4603,9 +4603,9 @@ const romanceLife=renderLife;renderLife=function(){
   const choices=date?.dialogue&&date.dialogue.turn<2&&source?.text===date.dialogue.prompt&&!busy.has(selected)?cleanKakaoReplies(dateDialogueOptions(date)?.map(option=>option.text)):[];
   const quick=choices.length?`<div class="date-dialogue-bar" aria-label="대화 선택지">${choices.map((choice,i)=>`<button data-act="date-suggest" data-id="${esc(selected)}" data-choice="${i}">${esc(choice)}</button>`).join('')}</div>`:'';
   const moment=date?`<button data-act="date-moment" data-id="${esc(selected)}" data-day="${date.day}">약속 이어가기</button>`:'';
-  return h.replace('<form class="bar" id="sceneForm">',`<div class="romance-inline"><button data-act="romance-person" data-id="${esc(selected)}">개인 약속 · 관계</button>${moment}</div>${quick}<form class="bar" id="sceneForm">`);
+  return h.replace('<form class="bar" id="sceneForm">',`${moment?`<div class="romance-inline">${moment}</div>`:''}${quick}<form class="bar" id="sceneForm">`);
  }
- if(!view&&s.met)return h.replace('<div class="pad gap">','<div class="pad gap">'+btn('관계 · 개인 약속','data-view="romance"'));
+ if(!view&&s.met)return h.replace('<div class="pad gap">','<div class="pad gap">'+btn('멤버 관계','data-view="romance"'));
  return h;
 };
 function romanceDesk(){const active=publicIncidents();return `<div class="romance-desk"><div class="romance-label">MEDIA MONITORING</div><h3>팬덤 및 언론 동향</h3><p>${active.length?'확인이 필요한 이슈 '+active.length+'건':'현재 확인이 필요한 이슈 없음'}</p>${active.map(i=>smRow(name(i.member)+' 관련 목격담',({rumor:'미확인 목격담',discussion:'팬덤 논쟁',press:'기사 보도'})[i.status],`data-act="romance-incident" data-id="${i.id}"`,smTag(i.response?'대응 기록':'확인 필요'))).join('')}${smRow('연예 기사 모아보기','언론 동향','data-act="romance-news"')}</div>`}
@@ -5845,7 +5845,7 @@ function resolveDateMoment(date,decision){
  r.memory.push('DAY '+date.day+' · '+date.place+'에서의 약속. '+date.outcome);
  if(s.min===date.finishMinute-1)advance(1,false,false,'social');
  save();render();
- openSheet(`<h2>${name(date.member)}</h2><p>${esc(date.outcome)}</p>${date.response?'<p>“'+esc(date.response)+'”</p>':''}${chapter||decision==='route'?btn('추억 보기',`data-act="romance-person" data-id="${date.member}"`,'secondary'):''}${btn('확인','data-close')}`);
+ openSheet(`<h2>${name(date.member)}</h2><p>${esc(date.outcome)}</p>${date.response?'<p>“'+esc(date.response)+'”</p>':''}${btn('확인','data-close')}`);
 }
 function attendDate(id,choice,plan){
  const r=s.rel[id],member=M.find(m=>m.id===id);
@@ -6265,7 +6265,7 @@ function memberStatusDetail(m){
  ];
  const rows=groups.map(([title,labels])=>`<section class="settings-kit-group bond-group"><h2>${title}</h2><dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl></section>`).join('');
  return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>나와의 관계</small><strong>${phase}</strong></div></div></section>${rows}
- ${moment}${s.met?panel(row('대화와 약속','',`data-act="romance-person" data-id="${m.id}"`)):''}${relationshipChangeHistory(r)}`;
+ ${moment}${relationshipChangeHistory(r)}`;
 }
 function settingsKitRow(r){const d=r.detail?String(r.detail()||''):'';return `<button class="settings-kit-row" ${r.action} ${r.toggle?`role="switch" aria-checked="${!!s.settings.notifications}"`:''} data-settings-name="${esc(r.label+' '+d)}"><span class="settings-kit-icon" style="background:${r.color}">${uiSystemIcon(r.glyph)}</span><span class="settings-kit-text"><span class="settings-kit-name">${esc(r.label)}</span>${r.toggle?`<span aria-hidden="true" class="kit-switch ${s.settings.notifications?'on':''}"><i></i></span>`:`${d?`<span class="settings-kit-value" title="${esc(d)}">${esc(d)}</span>`:''}<span class="settings-kit-arrow">${uiSystemIcon('chevronright')}</span>`}</span></button>`}
 renderSettings=function(){
