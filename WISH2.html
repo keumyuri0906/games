@@ -782,19 +782,18 @@ function calendarDeleteControl(e,id){
  return isRosterEvent(e)?'<p class="small">팀에서 배정한 기본 업무 일정이에요.</p>':btn('삭제',`data-act="delevent" data-id="${id}"`,'danger');
 }
 const initial=()=>({v:1,playerName:'',companyRecords:[],day:1,min:8*60+30,mode:'manual',met:false,loc:'집',scene:0,balance:1800000,fatigue:10,work:0,contacts:{},profile:{},chats:{staff:[{from:'staff',text:'유리님, 오늘 첫 출근이죠? 9시까지 본사 3층 회의실로 와 주세요. 인수인계부터 진행할게요.',t:'08:30'}]},rel:Object.fromEntries(M.map(m=>[m.id,{trust:0,interest:0,stage:0,last:0,knows:[],memory:[]} ])),posts:[{id:1,by:'wish archive',handle:'wish_archive',text:'오늘도 위시 좋은 하루 보내길 🍀',likes:18,reposts:3,comments:[],mine:false},{id:2,by:'위시 스케줄',handle:'wish_schedule',text:'오늘 오후 연습 일정이 있습니다. 공식 공개 일정은 추후 공지.',likes:31,reposts:7,comments:[],mine:false}],mail:[{id:1,from:'매니지먼트팀',subject:'신입 매니저 첫 출근 안내',body:'09:00 본사 3층 회의실 집결. 신분증 지참. 팀장 안내에 따라 멤버 인사 및 일정 인수인계를 진행하세요.',read:false},{id:2,from:'운영지원',subject:'오늘 차량·연습실 일정',body:'10:30 연습실 이동 / 12:30 점심 / 14:00 촬영 준비 / 18:00 귀가 예정. 변경 시 업무방 공지.',read:false}],tasks:[{id:1,t:'첫 출근 및 멤버 인사',done:false},{id:2,t:'오늘 스케줄 확인',done:false},{id:3,t:'점심 식사 주문',done:false},{id:4,t:'차량 배차 확인',done:false},{id:5,t:'일일 업무 보고',done:false}],events:dayOneSchedule.map(e=>({...e,source:'roster'})),notes:[{id:1,t:'첫 출근 체크리스트',body:'팀장 연락처 확인\n멤버 인사\n스케줄 공유\n차량 배차 확인'}],photos:[],received:[],calls:[],notifs:[{app:'kakao',t:'한서연 팀장 · 첫 출근 안내',id:'staff'},{app:'mail',t:'신입 매니저 첫 출근 안내'}],ledger:[{t:'초기 생활비',amount:1800000,day:1}],orders:[],alarms:[],follows:{},ig:[],igStories:[],bubble:[],weverse:[],sms:[],files:[],wall:'default',settings:{speed:10,notifications:true},flags:{},lastWall:Date.now()});
-const STORE='wish_phone_v1';let s;try{s=JSON.parse(localStorage.getItem(STORE)||'null');if(s?.v!==1)s=null}catch{}s=s||initial();changeWorkScore(0);if(!Object.prototype.hasOwnProperty.call(s,'playerName'))s.playerName='유리';let app=s.playerName?'home':'lock',view='',selected='',history=[],apiKey='',model='',models=[],aiVerified=false,busy=new Set(),toastTimer,callTimer,activeCall=null,search='',pendingScroll=false;
-const CLOUD='https://nct-wish-api.dbfl950906.workers.dev', TOKEN_KEY='wish_cloud_token_v1', META_KEY='wish_cloud_meta_v1';
-const SYNC_KEY='wish_shared_save_opt_in_v1';
+let s;try{s=JSON.parse(wish2BootRecord.raw||'null');if(s?.v!==1)s=null}catch{}s=s||initial();changeWorkScore(0);if(!Object.prototype.hasOwnProperty.call(s,'playerName'))s.playerName='유리';let app=s.playerName?'home':'lock',view='',selected='',history=[],apiKey='',model='',models=[],aiVerified=false,busy=new Set(),toastTimer,callTimer,activeCall=null,search='',pendingScroll=false;
+const CLOUD='https://nct-wish-api.dbfl950906.workers.dev', TOKEN_KEY='wish2_cloud_token_v1', META_KEY='wish2_cloud_meta_v1';
+const SYNC_KEY='wish2_shared_save_opt_in_v1';
 const aiSetupMode=false,replyErrors=new Map();
 function localGet(k){try{return localStorage.getItem(k)}catch{return null}}
 function localSet(k,v){try{localStorage.setItem(k,v);return localStorage.getItem(k)===v}catch{return false}}
 function localRemove(k){try{localStorage.removeItem(k)}catch{}}
-localRemove('wish_ai_device_v1');try{sessionStorage.removeItem('wish_ai_verified_session_v1')}catch{}
 let cloudToken=localGet(TOKEN_KEY)||'', cloudReady=false, cloudRevision=null, cloudDirty=false, cloudSending=false, cloudConflict=false, cloudTimer=null, cloudRetry=0, cloudMessage='이 브라우저에 저장', cloudBooting=false;
 let localMeta={};try{localMeta=JSON.parse(localGet(META_KEY)||'{}')||{}}catch{}
-let hasLocal=!!localGet(STORE);let localPersistOK=true;
+let hasLocal=!!wish2BootRecord.raw;let localPersistOK=true;
 function aiReady(){return !!cloudToken}
-function sharedSaveMode(){return localGet(SYNC_KEY)}
+function sharedSaveMode(){return null} // WISH2 never connects to WISH's shared save.
 function stopSharedSave(){
  localRemove(SYNC_KEY);
  clearTimeout(cloudTimer);
@@ -809,6 +808,7 @@ function restoreAI(){return aiReady()}
 function aiError(code,message){return Object.assign(new Error(message),{code})}
 function needAI(){if(!aiReady())throw aiError('AI_SESSION','서버 접속 인증이 필요합니다.')}
 async function cloudRequest(path,method='GET',body,token=cloudToken,ms=45000,signal){
+ if(path==='/save')throw aiError('SAVE_ISOLATED','WISH2는 이 브라우저에 따로 저장합니다.');
  const controller=new AbortController();
  const cancel=()=>controller.abort();
  let timer;
@@ -841,18 +841,19 @@ async function cloudRequest(path,method='GET',body,token=cloudToken,ms=45000,sig
   signal?.removeEventListener('abort',cancel);
  }
 }
-function cacheState(pending){
+function cacheState(){
  if(!wishOwnsGame())return false;
- const ok=localSet(STORE,JSON.stringify(s));
- localPersistOK=ok;
- if(ok){
-  hasLocal=true;
-  if(sharedSaveMode()==='on'){
-   localMeta={revision:cloudReady?cloudRevision:localMeta.revision??null,pending:!!pending};
-   localSet(META_KEY,JSON.stringify(localMeta));
-  }
- }
- return ok;
+ try{
+  const raw=JSON.stringify(s);
+  // Create the transaction before returning, so rapid interactions persist in call order.
+  wish2WriteState(raw).then(()=>{
+   localPersistOK=true;hasLocal=true;cloudMessage='이 브라우저에 저장';
+  }).catch(()=>{
+   localPersistOK=false;cloudMessage='기기 저장 실패 · 저장 파일을 내보내세요.';
+   if(wishOwnsGame())toast(cloudMessage);
+  });
+  return true;
+ }catch{localPersistOK=false;return false}
 }
 function cloudPanel(){let p=document.getElementById('cloudGate');if(!p){p=document.createElement('div');p.id='cloudGate';p.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(20,25,32,.65);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box';document.body.appendChild(p)}return p}
 function cloudClose(){document.getElementById('cloudGate')?.remove()}
@@ -880,12 +881,10 @@ function cloudConnect(){
  };
 }
 function showSaveSettings(){
- const mode=sharedSaveMode();
  const ai=aiReady()?'<p>AI 연결됨</p>':btn('AI 연결','data-act="connect-ai"');
- const sync=mode?btn('공유 서버 저장 끄기','data-act="disconnect-sync"','secondary'):btn('공유 서버 저장 설정','data-act="configure-sync"','secondary');
- openSheet(`<h2>자동 저장</h2><p>${esc(cloudMessage)}</p><div class="gap">${ai}${aiReady()?sync:''}${mode?btn('지금 동기화','data-act="sync-now"','secondary'):''}${btn('저장 파일 내보내기','data-act="export"','secondary')}</div>`);
+ openSheet(`<h2>WISH2 자동 저장</h2><p>${esc(cloudMessage)}</p><p>WISH와 별개로 이 브라우저에 저장해요. AI 연결은 사용할 수 있지만 WISH와 서버 저장을 공유하지 않아요.</p><div class="gap">${ai}${btn('저장 파일 내보내기','data-act="export"','secondary')}</div>`);
 }
-function cloudBackup(){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.href=u;a.download='wish-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function cloudBackup(){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.href=u;a.download='wish2-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function cloudConflictChoice(remote){cloudConflict=true;cloudMessage='저장 기록 충돌 · 선택 필요';const p=cloudPanel();p.innerHTML='<div style="width:min(100%,390px);background:white;color:#171717;padding:22px;border-radius:18px;box-sizing:border-box;font:15px/1.5 -apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Hiragino Sans&quot;, sans-serif"><h2>저장 기록 선택</h2><p>계속 동기화할 기록을 선택하세요.</p><p>이 브라우저 · '+esc(s.playerName||'새 게임')+' · DAY '+esc(s.day)+' '+esc(time())+'<br>공유 서버 · '+esc(remote.data.playerName||'새 게임')+' · DAY '+esc(remote.data.day)+' '+esc(time(remote.data.min))+'</p><button id="cloudBackup" style="display:block;padding:10px;margin:8px 0">기기 기록 파일로 백업</button><button id="cloudUseRemote" style="display:block;padding:10px;margin:8px 0">서버 기록 불러오기</button><button id="cloudUseLocal" style="display:block;padding:10px;margin:8px 0">기기 기록으로 서버 교체</button><button id="cloudKeepLocal" style="padding:10px">동기화 끄고 내 게임 계속</button></div>';p.querySelector('#cloudKeepLocal').onclick=()=>{stopSharedSave();render()};p.querySelector('#cloudBackup').onclick=cloudBackup;p.querySelector('#cloudUseRemote').onclick=()=>{if(!confirm('기기 기록 대신 서버 기록을 불러올까요? 필요한 경우 먼저 백업하세요.'))return;localSet(SYNC_KEY,'on');cloudAccept(remote)};p.querySelector('#cloudUseLocal').onclick=()=>{if(!confirm('서버 기록을 현재 기기 기록으로 교체할까요?'))return;localSet(SYNC_KEY,'on');cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudDirty=true;cacheState(true);cloudClose();render();cloudFlush()}}
 function cloudResumeClock(){const elapsed=Date.now()-(s.lastWall||Date.now());if(s.mode!=='manual'&&elapsed>60000){const unit=s.mode==='fast'?6000:60000;advance(Math.min(1440,Math.floor(elapsed/unit)),false)}}
 function cloudAccept(remote){cloudRevision=remote.revision;cloudReady=true;cloudConflict=false;cloudDirty=false;cloudRetry=0;cloudMessage='서버 저장 완료';s={...initial(),...remote.data};changeWorkScore(0);if(!Object.prototype.hasOwnProperty.call(remote.data,'playerName'))s.playerName='유리';if(iosUI.mode==='name-setup'&&s.playerName){iosUI.mode='';closeSheet();app='home'}cacheState(false);cloudClose();cloudResumeClock();restoreXPostDrafts();resumePendingBubbleMessages();const photoRepaired=repairSavedPhotoThreads(app);const chatRepaired=app==='kakao'&&view==='chat'&&repairSavedKakaoConversation(selected);if(photoRepaired||chatRepaired)save();render()}
@@ -3178,17 +3177,7 @@ const deviceAlbum=new Map();
 let deviceAlbumDB,deviceAlbumReady,albumBusy=false,albumWrites=Promise.resolve();
 const albumFileLimit=60;
 const isDeviceImage=src=>typeof src==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/u.test(src);
-function openDeviceAlbum(){
- if(!deviceAlbumDB)deviceAlbumDB=new Promise((resolve,reject)=>{
-  let request;
-  try{request=indexedDB.open('wish_device_album_v1',1)}catch(error){reject(error);return}
-  request.onupgradeneeded=()=>request.result.createObjectStore('pictures',{keyPath:'id'});
-  request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
-  request.onblocked=()=>reject(Error('photo library storage blocked'));
- }).catch(error=>{deviceAlbumDB=null;throw error});
- return deviceAlbumDB;
-}
+function openDeviceAlbum(){return Promise.resolve(wish2StoreDb)}
 async function albumTransaction(mode,operation){
  const db=await openDeviceAlbum();
  return new Promise((resolve,reject)=>{
@@ -3334,13 +3323,9 @@ async function action(b){let a=b.dataset.act,id=b.dataset.id,t=b.dataset.text;sw
   if(enteredHandle){p.handle=enteredHandle;p.customHandle=true}
   else{delete p.handle;delete p.customHandle}
  }
- p.bio=value('profileBio');p.private=value('profilePrivate')==='yes';save();toast('내 프로필 저장');render();break}case 'uploadpick':{const kind=b.dataset.kind,wallpaper=kind==='wall'||kind==='lock-wall',sheet=b.closest('.sheet'),state=s;photoUpload(src=>{if(s===state&&(!wallpaper||sheet?.isConnected))applyPhoto(kind,id,src)});break}case 'pickphoto':{let src=photoSource(id);if(src)applyPhoto(b.dataset.kind,b.dataset.owner,src);break}case 'restorecontact':delete (s.contacts[id]??={}).photo;save();closeSheet();render();break;case 'startwork':s.loc='본사';advance(30,false,false,'work');go('life','meet');break;case 'meet':meet(t);break;case 'chooseperson':chooseInPerson();break;case 'talkperson':if(!canTalkHere(id)){chooseInPerson();break}closeSheet();go('life','talk',id);break;case 'rest':s.fatigue=Math.max(0,s.fatigue-20);if(!s.fatigue)s.fatigueCarry=0;advance(60,true,false,'rest');toast('휴식을 취했어요.');break;case 'sleep':advance(1440-s.min+480,false,false,'sleep');s.fatigue=5;s.fatigueCarry=0;s.loc='집';save();closeSheet();go('life');break;case 'advance':advance(Number(id));closeSheet();break;case 'task':{let x=Number(id);if(x===1&&!s.met){go('life');break}if(x===2){if(!s.events.some(e=>e.day===s.day&&!isPrivateSchedule(e))){toast('오늘 업무 일정이 아직 없어요. 첫 만남을 진행한 뒤 다시 확인해 주세요.');break}selectTodayCalendar();complete(2);go('calendar');break}if(x===3){go('delivery');break}if(x===4){action({dataset:{act:'vehicle'}});break}if(x===5){action({dataset:{act:'report'}});break}break}case 'vehicle':inputSheet('차량 배차',field('차량','<select id="vehicle"><option>회사 밴 A</option><option>회사 밴 B</option></select>')+field('이동 장소','<select id="vehicleDest">'+places.map(p=>`<option>${p}</option>`).join('')+'</select>'),'vehicleok');break;case 'vehicleok':s.files.push({t:'차량 배차',body:value('vehicle')+' → '+value('vehicleDest')});if(s.met)addChat('group','staff','차량 배차 확인했습니다.');complete(4);save();closeSheet();render();break;case 'leave':inputSheet('연차 신청',field('게임 날짜','<input id="leaveDay" type="number" min="1" value="'+(s.day+1)+'">')+field('사유','<input id="leaveReason" placeholder="개인 일정">'),'leaveok');break;case 'leaveok':{let d=Number(value('leaveDay'));if(!Number.isInteger(d)||d<s.day){toast('날짜를 확인하세요.');break}s.events.push({day:d,min:540,t:'연차 신청 (접수)',where:'개인'});s.files.push({t:'연차 신청',body:value('leaveReason')||'개인 일정'});s.mail.unshift({id:uid(),from:'인사팀',subject:'연차 신청 접수',body:`DAY ${d} 연차 신청이 접수되었습니다.`,read:false});save();closeSheet();render();break}case 'expense':openSheet(`<h2>경비 정산</h2>${s.ledger.filter(x=>workExpenseEligible(x)&&!x.claimed).map(x=>row(x.t,won(-x.amount),`data-act="claim" data-id="${s.ledger.indexOf(x)}"`)).join('')||empty('정산할 결제 내역 없음')}`);break;case 'claim':{let l=s.ledger[Number(id)];if(!l||l.claimed||l.amount>=0){toast('이미 정산했거나 유효하지 않습니다.');break}if(!workExpenseEligible(l)){toast('업무용 경비가 아닙니다.');break}l.claimed=true;s.balance-=l.amount;s.ledger.push({t:'회사 경비 환급',amount:-l.amount,day:s.day});save();closeSheet();render();break}case 'report':inputSheet('일일 업무 보고',field('보고 내용','<textarea id="reportText" rows="5" placeholder="오늘 업무 결과"></textarea>'),'reportok');break;case 'reportok':if(!value('reportText')){toast('보고 내용을 작성하세요.');break}s.files.push({t:'일일 업무 보고',body:value('reportText')});complete(5);save();closeSheet();render();break;case 'travel':inputSheet('출장 일정',field('목적지','<input id="dest" placeholder="도시 이름">')+field('날짜','<input id="travelDay" type="number" min="1" value="'+(s.day+2)+'">'),'travelok');break;case 'travelok':{let d=Number(value('travelDay'));if(!value('dest')||!Number.isInteger(d)||d<s.day){toast('목적지와 날짜를 확인하세요.');break}s.events.push({day:d,min:600,t:'출장 · '+value('dest'),where:'공항'});save();closeSheet();render();break}case 'addevent':inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('DAY','<input id="eventDay" type="number" min="1" value="'+s.day+'">')+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');break;case 'eventok':{let d=Number(value('eventDay')),parts=value('eventTime').split(':').map(Number);if(!value('eventTitle').trim()||!Number.isInteger(d)||d<1||parts.length!==2||!Number.isInteger(parts[0])||parts[0]<0||parts[0]>23||!Number.isInteger(parts[1])||parts[1]<0||parts[1]>59){toast('일정 정보를 확인하세요.');break}s.events.push({day:d,min:parts[0]*60+parts[1],t:value('eventTitle').trim(),where:value('eventPlace').trim(),scope:app==='company'?'work':'personal'});save();closeSheet();render();break}case 'eventdetail':{let e=s.events[Number(id)];if(e)openSheet(`<h2>${esc(e.t)}</h2><p>DAY ${e.day} · ${time(e.min)} · ${esc(e.where)}</p>${calendarDeleteControl(e,id)}`);break}case 'delevent':{const i=Number(id),e=s.events[i];if(!Number.isInteger(i)||i<0||!e||isRosterEvent(e)||e.plan&&e.state==='booked')break;s.events.splice(i,1);save();closeSheet();render();break}case 'openmail':{let m=s.mail.find(x=>String(x.id)===id);if(m)m.read=true;save();go('mail','detail',id);break}case 'mailreply':inputSheet('메일 답장','<textarea id="mailText" rows="5" placeholder="내용 작성"></textarea>','mailreplyok');break;case 'mailreplyok':{const to=s.mail.find(m=>String(m.id)===selected),body=value('mailText').trim();if(!body||!to){toast('답장 내용과 받는 사람을 확인하세요.');break}(s.sentMail??=[]).unshift({id:uid(),inReplyTo:to.id,to:to.from,subject:'Re: '+to.subject,body,day:s.day,time:time()});s.files.push({t:'보낸 메일',body});save();closeSheet();go('mail','sent');toast('게임 속 메일을 보냈습니다.');break}case 'newnote':go('notes','edit',String(uid()));break;case 'savenote':{let n=s.notes.find(x=>String(x.id)===selected);if(!n){n={id:Number(selected)};s.notes.push(n)}n.t=value('noteTitle')||'제목 없음';n.body=value('noteBody');save();back();break}case 'delnote':s.notes=s.notes.filter(x=>String(x.id)!==selected);save();back();break;case 'viewphoto':if(ASSETS[id]){if(!s.received.includes(id))s.received.push(id);go('photos','photo',id)}else openSheet(`<img src="${esc(id)}" style="width:100%;object-fit:contain">`);break;case 'uploadphoto':importDevicePictures();break;case 'collect-sent-photos':await collectSentPictures();break;case 'capture':{let c=document.createElement('canvas');c.width=720;c.height=960;let ctx=c.getContext('2d');let g=ctx.createLinearGradient(0,0,720,960);g.addColorStop(0,'#b6cdbd');g.addColorStop(1,'#e6e1cb');ctx.fillStyle=g;ctx.fillRect(0,0,720,960);ctx.fillStyle='#43584f';ctx.font='bold 54px sans-serif';ctx.fillText(s.loc,45,790);ctx.font='28px sans-serif';ctx.fillText('DAY '+s.day+' · '+time()+' · 게임 장면 카드',45,845);s.photos.push({id:'p'+uid(),src:c.toDataURL('image/jpeg',.85)});save();go('photos');break}case 'photomenu':openSheet(`<h2>사진</h2>${btn('배경화면으로 설정','data-act="photowall"')}${btn('보관함에서 삭제','data-act="deletephoto"','danger')}`);break;case 'photowall':{const src=photoSource(selected);if(src)applyPhoto('wall','me',src);break}case 'reset-home-wallpaper':applyPhoto('wall','me','default');break;case 'deletephoto':{const chosen=String(selected);if(deviceAlbum.has(chosen)){try{await queueAlbumWrite(async()=>{await albumTransaction('readwrite',store=>store.delete(chosen));deviceAlbum.delete(chosen)})}catch{toast('사진첩에서 삭제하지 못했어요.');break}if(app==='photos'&&String(selected)===chosen){closeSheet();go('photos')}break} s.photos=s.photos.filter(p=>String(p.id)!==chosen);s.received=s.received.filter(x=>x!==chosen);save();closeSheet();go('photos');break}case 'xcompose':go('x','compose');break;case 'post':{let text=value('postText');if(!text&&!xDraft.photo){toast('내용이나 사진을 추가하세요.');break}s.posts.unshift({id:xUnusedPostId(),by:playerName(),handle:socialHandle('x'),text,t:time(),likes:0,reposts:0,comments:[],mine:true,...(xDraft.photo?{photo:xDraft.photo}:{}),...(s.flags.quote?{quote:s.flags.quote}:{})});ahNativeQuote(s.posts[0]);delete s.flags.quote;fanReaction(text);xReadingSessions.delete(s);save();go('x');break}case 'like':case 'repost':{let p=visibleXPost(id);if(p&&(a==='like'||!p.privateMember)){let k=a==='like'?'liked':'reposted',c=a==='like'?'likes':'reposts';p[k]=!p[k];p[c]=Math.max(0,(Number(p[c])||0)+(p[k]?1:-1));save();render()}break}case 'quote':{let p=visibleXPost(id);if(p&&!p.privateMember){s.flags.quote=xQuoteReference(p);go('x','compose')}break}case 'delpost':s.posts=s.posts.filter(x=>String(x.id)!==id||!x.mine);save();go('x');break;case 'follow':toggleSocialFollow(app,id);break;case 'igpost':inputSheet('게시물 작성','<textarea id="igText" rows="5" placeholder="문구"></textarea>','igpostok');break;case 'igpostok':if(value('igText')){s.ig.unshift({text:value('igText'),t:time()});save();closeSheet();render()}break;case 'transfer':inputSheet('송금',field('받는 사람','<input id="transferTo">')+field('금액','<input id="transferAmount" type="number" min="1">'),'transferok');break;case 'transferok':if(value('transferTo')&&debit(Number(value('transferAmount')),'송금 · '+value('transferTo'))){save();closeSheet();render()}break;case 'buy':{let g=GOODS[app]?.[Number(id)];if(g)openSheet(`<h2>${esc(g[0])}</h2><p>${won(g[1])}</p>${btn('주문하기',`data-act="buyok" data-id="${id}"`)}`);break}case 'buyok':{let g=GOODS[app]?.[Number(id)];if(g&&debit(g[1],g[0],app==='delivery'&&g[0]==='도시락 7인분'&&s.tasks.some(t=>t.id===3&&!t.done))){s.orders.push({app,t:g[0],price:g[1],status:'배송 중',eta:s.day*1440+s.min+(app==='delivery'?30:1440)});if(app==='delivery'&&g[0]==='도시락 7인분')complete(3);save();closeSheet();go(app,'orders')}break}case 'move':{let p=places[Number(id)];if(p){if(p===s.loc){if(!s.met&&p==='본사')go('life','meet');else toast('이미 현재 위치예요.');break}s.loc=p;advance(20,false,false,'travel');if(!s.met&&p==='본사')go('life','meet');else{const appearance=s.met&&currentPublicAppearance(p);if(appearance&&!s.flags['sighting'+s.day+p+appearance.min]){s.flags['sighting'+s.day+p+appearance.min]=true;addPost('위시 목격계','wish_sight',appearance.t+' 현장에 위시 나왔대. 현장 간 팬들 후기 올라오는 중');}save();go('life')}}break}case 'showtext':openSheet(`<h2>상세</h2><p style="white-space:pre-wrap">${esc(t)}</p>`);break;case 'export':{let blob=new Blob([JSON.stringify(s)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='wish-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('저장 파일 내보내기');break}case 'import':chooseGameBackup();break;case 'addalarm':inputSheet('새 알람','<input id="alarmTime" type="time" value="09:00">','alarmok');break;case 'alarmok':if(value('alarmTime')){s.alarms.push({t:value('alarmTime'),on:true});save();closeSheet();render()}break;case 'togglealarm':s.alarms[Number(id)].on=!s.alarms[Number(id)].on;save();render();break;case 'translate':{let text=value('transText');if(!text)break;if(!aiReady()){toast('AI 미연결 · 설정에서 서버 연결');break}let el=$('transResult');el.textContent='번역 중…';try{el.textContent=await gem(value('lang')+' 번역. 번역문만: '+text)}catch(e){el.textContent=e.message}break}case 'websearch':{const q=value('webSearch').trim();if(!q)break;go('x','search');setXSearchQuery(q);break}case 'wallet-shopping-orders':go('shopping','orders');break;case 'guide':openSheet(`<h2>WISH · 게임 안내</h2><p>첫 출근부터 시작합니다.</p><p>일상 → 본사 → 첫 인사로 시작하세요. 회사 업무와 카카오톡, SNS, 생활 앱을 함께 사용합니다.</p><p>AI 연결 전에는 제한된 기본 대사 모드입니다. 시간 모드는 설정에서 조절합니다.</p><p>사진 일부 및 영상·실제 음성은 아직 미확보입니다. 비어 있는 사진은 다른 멤버 사진으로 대체하지 않습니다.</p>`);break;case 'timemode':openSheet(`<h2>시간 진행</h2><div class="gap">${[['manual','수동 · 직접 시간 이동'],['real','실시간 · 현실 1분 = 게임 1분'],['fast','가속 · 현실 1분 = 게임 10분']].map(([k,t])=>btn(t,`data-act="setmode" data-id="${k}"`,s.mode===k?'':'secondary')).join('')}</div>`);break;case 'setmode':if(['manual','real','fast'].includes(id)&&id!==s.mode){s.mode=id;clockBase=Date.now();save()}closeSheet();render();break;case 'togglealerts':s.settings.notifications=!s.settings.notifications;save();closeSheet();render();break;case 'wallpaper':photoPicker('wall','me');break;case 'leaveaisetup':{const u=new URL(location.href);u.searchParams.delete('ai');location.replace(u.href);break}case 'retryreply':{const ch=b.dataset.channel||'kakao',err=replyErrors.get(ch+':'+id);if(err&&!busy.has(replyBusyKey(id,ch))){if(restoreAI())reply(id,err.text,ch);else recoverySheet(id,ch)}break}case 'recoverai':recoverySheet(id,b.dataset.channel||'kakao');break;case 'cloudstatus':showSaveSettings();break;
+ p.bio=value('profileBio');p.private=value('profilePrivate')==='yes';save();toast('내 프로필 저장');render();break}case 'uploadpick':{const kind=b.dataset.kind,wallpaper=kind==='wall'||kind==='lock-wall',sheet=b.closest('.sheet'),state=s;photoUpload(src=>{if(s===state&&(!wallpaper||sheet?.isConnected))applyPhoto(kind,id,src)});break}case 'pickphoto':{let src=photoSource(id);if(src)applyPhoto(b.dataset.kind,b.dataset.owner,src);break}case 'restorecontact':delete (s.contacts[id]??={}).photo;save();closeSheet();render();break;case 'startwork':s.loc='본사';advance(30,false,false,'work');go('life','meet');break;case 'meet':meet(t);break;case 'chooseperson':chooseInPerson();break;case 'talkperson':if(!canTalkHere(id)){chooseInPerson();break}closeSheet();go('life','talk',id);break;case 'rest':s.fatigue=Math.max(0,s.fatigue-20);if(!s.fatigue)s.fatigueCarry=0;advance(60,true,false,'rest');toast('휴식을 취했어요.');break;case 'sleep':advance(1440-s.min+480,false,false,'sleep');s.fatigue=5;s.fatigueCarry=0;s.loc='집';save();closeSheet();go('life');break;case 'advance':advance(Number(id));closeSheet();break;case 'task':{let x=Number(id);if(x===1&&!s.met){go('life');break}if(x===2){if(!s.events.some(e=>e.day===s.day&&!isPrivateSchedule(e))){toast('오늘 업무 일정이 아직 없어요. 첫 만남을 진행한 뒤 다시 확인해 주세요.');break}selectTodayCalendar();complete(2);go('calendar');break}if(x===3){go('delivery');break}if(x===4){action({dataset:{act:'vehicle'}});break}if(x===5){action({dataset:{act:'report'}});break}break}case 'vehicle':inputSheet('차량 배차',field('차량','<select id="vehicle"><option>회사 밴 A</option><option>회사 밴 B</option></select>')+field('이동 장소','<select id="vehicleDest">'+places.map(p=>`<option>${p}</option>`).join('')+'</select>'),'vehicleok');break;case 'vehicleok':s.files.push({t:'차량 배차',body:value('vehicle')+' → '+value('vehicleDest')});if(s.met)addChat('group','staff','차량 배차 확인했습니다.');complete(4);save();closeSheet();render();break;case 'leave':inputSheet('연차 신청',field('게임 날짜','<input id="leaveDay" type="number" min="1" value="'+(s.day+1)+'">')+field('사유','<input id="leaveReason" placeholder="개인 일정">'),'leaveok');break;case 'leaveok':{let d=Number(value('leaveDay'));if(!Number.isInteger(d)||d<s.day){toast('날짜를 확인하세요.');break}s.events.push({day:d,min:540,t:'연차 신청 (접수)',where:'개인'});s.files.push({t:'연차 신청',body:value('leaveReason')||'개인 일정'});s.mail.unshift({id:uid(),from:'인사팀',subject:'연차 신청 접수',body:`DAY ${d} 연차 신청이 접수되었습니다.`,read:false});save();closeSheet();render();break}case 'expense':openSheet(`<h2>경비 정산</h2>${s.ledger.filter(x=>workExpenseEligible(x)&&!x.claimed).map(x=>row(x.t,won(-x.amount),`data-act="claim" data-id="${s.ledger.indexOf(x)}"`)).join('')||empty('정산할 결제 내역 없음')}`);break;case 'claim':{let l=s.ledger[Number(id)];if(!l||l.claimed||l.amount>=0){toast('이미 정산했거나 유효하지 않습니다.');break}if(!workExpenseEligible(l)){toast('업무용 경비가 아닙니다.');break}l.claimed=true;s.balance-=l.amount;s.ledger.push({t:'회사 경비 환급',amount:-l.amount,day:s.day});save();closeSheet();render();break}case 'report':inputSheet('일일 업무 보고',field('보고 내용','<textarea id="reportText" rows="5" placeholder="오늘 업무 결과"></textarea>'),'reportok');break;case 'reportok':if(!value('reportText')){toast('보고 내용을 작성하세요.');break}s.files.push({t:'일일 업무 보고',body:value('reportText')});complete(5);save();closeSheet();render();break;case 'travel':inputSheet('출장 일정',field('목적지','<input id="dest" placeholder="도시 이름">')+field('날짜','<input id="travelDay" type="number" min="1" value="'+(s.day+2)+'">'),'travelok');break;case 'travelok':{let d=Number(value('travelDay'));if(!value('dest')||!Number.isInteger(d)||d<s.day){toast('목적지와 날짜를 확인하세요.');break}s.events.push({day:d,min:600,t:'출장 · '+value('dest'),where:'공항'});save();closeSheet();render();break}case 'addevent':inputSheet('새 일정',field('제목','<input id="eventTitle">')+field('DAY','<input id="eventDay" type="number" min="1" value="'+s.day+'">')+field('시간','<input id="eventTime" type="time" value="12:00">')+field('장소','<input id="eventPlace">'),'eventok');break;case 'eventok':{let d=Number(value('eventDay')),parts=value('eventTime').split(':').map(Number);if(!value('eventTitle').trim()||!Number.isInteger(d)||d<1||parts.length!==2||!Number.isInteger(parts[0])||parts[0]<0||parts[0]>23||!Number.isInteger(parts[1])||parts[1]<0||parts[1]>59){toast('일정 정보를 확인하세요.');break}s.events.push({day:d,min:parts[0]*60+parts[1],t:value('eventTitle').trim(),where:value('eventPlace').trim(),scope:app==='company'?'work':'personal'});save();closeSheet();render();break}case 'eventdetail':{let e=s.events[Number(id)];if(e)openSheet(`<h2>${esc(e.t)}</h2><p>DAY ${e.day} · ${time(e.min)} · ${esc(e.where)}</p>${calendarDeleteControl(e,id)}`);break}case 'delevent':{const i=Number(id),e=s.events[i];if(!Number.isInteger(i)||i<0||!e||isRosterEvent(e)||e.plan&&e.state==='booked')break;s.events.splice(i,1);save();closeSheet();render();break}case 'openmail':{let m=s.mail.find(x=>String(x.id)===id);if(m)m.read=true;save();go('mail','detail',id);break}case 'mailreply':inputSheet('메일 답장','<textarea id="mailText" rows="5" placeholder="내용 작성"></textarea>','mailreplyok');break;case 'mailreplyok':{const to=s.mail.find(m=>String(m.id)===selected),body=value('mailText').trim();if(!body||!to){toast('답장 내용과 받는 사람을 확인하세요.');break}(s.sentMail??=[]).unshift({id:uid(),inReplyTo:to.id,to:to.from,subject:'Re: '+to.subject,body,day:s.day,time:time()});s.files.push({t:'보낸 메일',body});save();closeSheet();go('mail','sent');toast('게임 속 메일을 보냈습니다.');break}case 'newnote':go('notes','edit',String(uid()));break;case 'savenote':{let n=s.notes.find(x=>String(x.id)===selected);if(!n){n={id:Number(selected)};s.notes.push(n)}n.t=value('noteTitle')||'제목 없음';n.body=value('noteBody');save();back();break}case 'delnote':s.notes=s.notes.filter(x=>String(x.id)!==selected);save();back();break;case 'viewphoto':if(ASSETS[id]){if(!s.received.includes(id))s.received.push(id);go('photos','photo',id)}else openSheet(`<img src="${esc(id)}" style="width:100%;object-fit:contain">`);break;case 'uploadphoto':importDevicePictures();break;case 'collect-sent-photos':await collectSentPictures();break;case 'capture':{let c=document.createElement('canvas');c.width=720;c.height=960;let ctx=c.getContext('2d');let g=ctx.createLinearGradient(0,0,720,960);g.addColorStop(0,'#b6cdbd');g.addColorStop(1,'#e6e1cb');ctx.fillStyle=g;ctx.fillRect(0,0,720,960);ctx.fillStyle='#43584f';ctx.font='bold 54px sans-serif';ctx.fillText(s.loc,45,790);ctx.font='28px sans-serif';ctx.fillText('DAY '+s.day+' · '+time()+' · 게임 장면 카드',45,845);s.photos.push({id:'p'+uid(),src:c.toDataURL('image/jpeg',.85)});save();go('photos');break}case 'photomenu':openSheet(`<h2>사진</h2>${btn('배경화면으로 설정','data-act="photowall"')}${btn('보관함에서 삭제','data-act="deletephoto"','danger')}`);break;case 'photowall':{const src=photoSource(selected);if(src)applyPhoto('wall','me',src);break}case 'reset-home-wallpaper':applyPhoto('wall','me','default');break;case 'deletephoto':{const chosen=String(selected);if(deviceAlbum.has(chosen)){try{await queueAlbumWrite(async()=>{await albumTransaction('readwrite',store=>store.delete(chosen));deviceAlbum.delete(chosen)})}catch{toast('사진첩에서 삭제하지 못했어요.');break}if(app==='photos'&&String(selected)===chosen){closeSheet();go('photos')}break} s.photos=s.photos.filter(p=>String(p.id)!==chosen);s.received=s.received.filter(x=>x!==chosen);save();closeSheet();go('photos');break}case 'xcompose':go('x','compose');break;case 'post':{let text=value('postText');if(!text&&!xDraft.photo){toast('내용이나 사진을 추가하세요.');break}s.posts.unshift({id:xUnusedPostId(),by:playerName(),handle:socialHandle('x'),text,t:time(),likes:0,reposts:0,comments:[],mine:true,...(xDraft.photo?{photo:xDraft.photo}:{}),...(s.flags.quote?{quote:s.flags.quote}:{})});ahNativeQuote(s.posts[0]);delete s.flags.quote;fanReaction(text);xReadingSessions.delete(s);save();go('x');break}case 'like':case 'repost':{let p=visibleXPost(id);if(p&&(a==='like'||!p.privateMember)){let k=a==='like'?'liked':'reposted',c=a==='like'?'likes':'reposts';p[k]=!p[k];p[c]=Math.max(0,(Number(p[c])||0)+(p[k]?1:-1));save();render()}break}case 'quote':{let p=visibleXPost(id);if(p&&!p.privateMember){s.flags.quote=xQuoteReference(p);go('x','compose')}break}case 'delpost':s.posts=s.posts.filter(x=>String(x.id)!==id||!x.mine);save();go('x');break;case 'follow':toggleSocialFollow(app,id);break;case 'igpost':inputSheet('게시물 작성','<textarea id="igText" rows="5" placeholder="문구"></textarea>','igpostok');break;case 'igpostok':if(value('igText')){s.ig.unshift({text:value('igText'),t:time()});save();closeSheet();render()}break;case 'transfer':inputSheet('송금',field('받는 사람','<input id="transferTo">')+field('금액','<input id="transferAmount" type="number" min="1">'),'transferok');break;case 'transferok':if(value('transferTo')&&debit(Number(value('transferAmount')),'송금 · '+value('transferTo'))){save();closeSheet();render()}break;case 'buy':{let g=GOODS[app]?.[Number(id)];if(g)openSheet(`<h2>${esc(g[0])}</h2><p>${won(g[1])}</p>${btn('주문하기',`data-act="buyok" data-id="${id}"`)}`);break}case 'buyok':{let g=GOODS[app]?.[Number(id)];if(g&&debit(g[1],g[0],app==='delivery'&&g[0]==='도시락 7인분'&&s.tasks.some(t=>t.id===3&&!t.done))){s.orders.push({app,t:g[0],price:g[1],status:'배송 중',eta:s.day*1440+s.min+(app==='delivery'?30:1440)});if(app==='delivery'&&g[0]==='도시락 7인분')complete(3);save();closeSheet();go(app,'orders')}break}case 'move':{let p=places[Number(id)];if(p){if(p===s.loc){if(!s.met&&p==='본사')go('life','meet');else toast('이미 현재 위치예요.');break}s.loc=p;advance(20,false,false,'travel');if(!s.met&&p==='본사')go('life','meet');else{const appearance=s.met&&currentPublicAppearance(p);if(appearance&&!s.flags['sighting'+s.day+p+appearance.min]){s.flags['sighting'+s.day+p+appearance.min]=true;addPost('위시 목격계','wish_sight',appearance.t+' 현장에 위시 나왔대. 현장 간 팬들 후기 올라오는 중');}save();go('life')}}break}case 'showtext':openSheet(`<h2>상세</h2><p style="white-space:pre-wrap">${esc(t)}</p>`);break;case 'export':{let blob=new Blob([JSON.stringify(s)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='wish2-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('저장 파일 내보내기');break}case 'import':chooseGameBackup();break;case 'addalarm':inputSheet('새 알람','<input id="alarmTime" type="time" value="09:00">','alarmok');break;case 'alarmok':if(value('alarmTime')){s.alarms.push({t:value('alarmTime'),on:true});save();closeSheet();render()}break;case 'togglealarm':s.alarms[Number(id)].on=!s.alarms[Number(id)].on;save();render();break;case 'translate':{let text=value('transText');if(!text)break;if(!aiReady()){toast('AI 미연결 · 설정에서 서버 연결');break}let el=$('transResult');el.textContent='번역 중…';try{el.textContent=await gem(value('lang')+' 번역. 번역문만: '+text)}catch(e){el.textContent=e.message}break}case 'websearch':{const q=value('webSearch').trim();if(!q)break;go('x','search');setXSearchQuery(q);break}case 'wallet-shopping-orders':go('shopping','orders');break;case 'guide':openSheet(`<h2>WISH · 게임 안내</h2><p>첫 출근부터 시작합니다.</p><p>일상 → 본사 → 첫 인사로 시작하세요. 회사 업무와 카카오톡, SNS, 생활 앱을 함께 사용합니다.</p><p>AI 연결 전에는 제한된 기본 대사 모드입니다. 시간 모드는 설정에서 조절합니다.</p><p>사진 일부 및 영상·실제 음성은 아직 미확보입니다. 비어 있는 사진은 다른 멤버 사진으로 대체하지 않습니다.</p>`);break;case 'timemode':openSheet(`<h2>시간 진행</h2><div class="gap">${[['manual','수동 · 직접 시간 이동'],['real','실시간 · 현실 1분 = 게임 1분'],['fast','가속 · 현실 1분 = 게임 10분']].map(([k,t])=>btn(t,`data-act="setmode" data-id="${k}"`,s.mode===k?'':'secondary')).join('')}</div>`);break;case 'setmode':if(['manual','real','fast'].includes(id)&&id!==s.mode){s.mode=id;clockBase=Date.now();save()}closeSheet();render();break;case 'togglealerts':s.settings.notifications=!s.settings.notifications;save();closeSheet();render();break;case 'wallpaper':photoPicker('wall','me');break;case 'leaveaisetup':{const u=new URL(location.href);u.searchParams.delete('ai');location.replace(u.href);break}case 'retryreply':{const ch=b.dataset.channel||'kakao',err=replyErrors.get(ch+':'+id);if(err&&!busy.has(replyBusyKey(id,ch))){if(restoreAI())reply(id,err.text,ch);else recoverySheet(id,ch)}break}case 'recoverai':recoverySheet(id,b.dataset.channel||'kakao');break;case 'cloudstatus':showSaveSettings();break;
  case 'connect-ai':closeSheet();cloudConnect();break;
- case 'configure-sync':openSheet(`<h2>공유 서버 저장</h2><p>같은 서버 비밀번호를 쓰는 사람끼리 진행 기록 하나를 공유해요. 친구와 따로 플레이하려면 이 브라우저에 계속 저장하세요.</p><div class="gap">${btn('이 브라우저에 계속 저장','data-close')}${btn('공유 기록 연결하기','data-act="enable-sync"','secondary')}</div>`);break;
- case 'enable-sync':if(!aiReady()||cloudSending||cloudBooting)break;if(!localSet(SYNC_KEY,'choose')){toast('이 브라우저에 저장 설정을 기록할 수 없어요.');break}closeSheet();await cloudStart();break;
- case 'disconnect-sync':stopSharedSave();closeSheet();render();break;
- case 'sync-now':closeSheet();if(!sharedSaveMode())break;if(cloudReady){cloudDirty=true;await cloudFlush()}else await cloudStart();break;
- case 'reset':openSheet(`<h2>게임 초기화</h2><p>모든 진행 기록, 내 프로필, 사진첩 데이터가 지워집니다.</p>${btn('초기화 확인','data-act="resetok"','danger')}`);break;case 'resetok':s=initial();save();closeSheet();go('home');break;case 'dating':{let r=s.rel[id];if(r){r.stage=4;r.coupleDay=s.day;r.memory.push('서로 연애에 동의했다. 이 사실은 다른 멤버에게 알려지지 않았다.');addChat(id,id,'우리 둘만 아는 거로 하자.');s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정'});save();closeSheet();render()}break}default:toast('아직 구현되지 않은 동작')} }
+ case 'reset':openSheet(`<h2>WISH2 초기화</h2><p>WISH2의 진행 기록, 프로필과 사진첩만 지워집니다. 원본 WISH에는 영향이 없어요.</p>${btn('초기화 확인','data-act="resetok"','danger')}`);break;case 'resetok':s=initial();save();closeSheet();go('home');break;case 'dating':{let r=s.rel[id];if(r){r.stage=4;r.coupleDay=s.day;r.memory.push('서로 연애에 동의했다. 이 사실은 다른 멤버에게 알려지지 않았다.');addChat(id,id,'우리 둘만 아는 거로 하자.');s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정'});save();closeSheet();render()}break}default:toast('아직 구현되지 않은 동작')} }
 $('phone').addEventListener('click',e=>{let b=e.target.closest('button,[data-act]');if(!b){if(e.target.classList.contains('overlay'))closeSheet();return}if(b.id==='homeGesture'){closeSheet();if(activeCall)endCall();go('home');history=[];return}if(b.hasAttribute('data-close')){closeSheet();return}if(b.hasAttribute('data-back')){back();return}if(b.dataset.notif){let a=b.dataset.notif,id=b.dataset.id;closeSheet();if(a==='kakao'&&id)go(a,'chat',id);else if(a==='bubble'&&id)go(a,'member',id);else if(a==='messages'&&id)go(a,'thread',id);else if(isDirectMessageApp(a)&&id)go(a,'dm-thread',id);else go(a);return}if(b.dataset.go){closeSheet();go(b.dataset.go);return}if(b.dataset.chat){closeSheet();go('kakao','chat',b.dataset.chat);return}if(b.dataset.sub!==undefined){sub(b.dataset.sub,b.dataset.id||'');return}if(b.dataset.view!==undefined){sub(b.dataset.view);return}if(b.dataset.act)Promise.resolve(action(b)).catch(e=>toast('동작 오류: '+e.message))});
 $('phone').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='chatForm'){let t=value('chatInput');send(selected,t)}else if(e.target.id==='sceneForm'){let t=value('sceneInput'),id=selected;if(!t||busy.has(id))return;if(!canTalkHere(id)){render();return}(s.chats['scene-'+id]??=[]).push({from:'me',text:t,t:time(),day:s.day});relation(id,t,0,'scene');save();render();reply(id,t,'scene')}else if(e.target.id==='commentForm'){let p=s.posts.find(x=>String(x.id)===selected),t=value('commentInput');if(p&&t){p.comments.push({by:playerName(),text:t,mine:true});if(!s.profile.x?.private)p.comments.push({by:'위시로그',text:'그렇게 볼 수도 있겠네'});save();render()}}else if(e.target.id==='callForm'){let t=value('callInput'),c=activeCall;if(!t||!c||!c.connected||c.pending)return;c.pending=true;c.log+='\n'+playerName()+': '+t;c.turns.push({role:'user',parts:[{text:t}]});relation(c.id,t,0,'call');renderCall();try{const scripted=scriptedDialogue(c.id,t,'call');if(!scripted)needAI();let out=scripted||await callReply(c,t);if(activeCall!==c)return;c.turns.push({role:'model',parts:[{text:out}]});c.log+='\n'+name(c.id)+': '+out;if(s.rel[c.id]){s.rel[c.id].memory.push('통화: '+t+' / '+out);s.rel[c.id].memory=s.rel[c.id].memory.slice(-80)}save()}catch(e){if(activeCall===c){c.turns.pop();c.log+='\n[연결 오류] '+aiFailureMessage(e)}}finally{c.pending=false;if(activeCall===c)renderCall()}}});
 $('phone').addEventListener('input',e=>{if(e.target.id==='listSearch'&&!e.isComposing){let q=e.target.value;search=q;let pos=e.target.selectionStart;render();let el=$('listSearch');el?.focus();try{el?.setSelectionRange(pos,pos)}catch{}}if(e.target.id==='appSearch')$('appResults').innerHTML=Object.keys(AP).filter(a=>AP[a][0].toLowerCase().includes(e.target.value.toLowerCase())).map(a=>row(AP[a][0],'',`data-go="${a}"`)).join('')});
@@ -4411,7 +4396,7 @@ nativeArt.x=['#000','#000','<path fill="white" d="M43.8 11H51L35.3 29l18.5 24H39
 nativeArt.kakao=['#fee500','#fee500','<path d="M32 10C18 10 7 19 7 30c0 8 6 15 15 18l-3 9 11-8h2c14 0 25-8 25-19S46 10 32 10Z" fill="#301b1b"/><text x="32" y="34.8" font-size="12" font-weight="900" fill="#fee500" text-anchor="middle">TALK</text>'];
 nativeArt.calendar=['#fff','#fff','<text x="32" y="17" text-anchor="middle" font-size="11" font-weight="550" fill="#f34039">DAY</text><text x="32" y="48" text-anchor="middle" font-size="38" font-weight="350" fill="#111">DAYNUM</text>'];
 const iosUI={mode:'',digits:'',pending:null,returnMode:'',wrong:false,brightness:68,get volume(){return s.settings.volume??19},set volume(value){s.settings.volume=value},textsize:12,flags:{wifi:true,airdrop:true,cellular:true,bluetooth:true,rotation:true},flash:false};
-function iosPIN(){const p=localGet('wish_game_phone_pin');return /^\d{4}$/.test(p||'')?p:'0000'}
+function iosPIN(){const p=localGet('wish2_game_phone_pin');return /^\d{4}$/.test(p||'')?p:'0000'}
 function iosLayer(mode,body){$('overlay').innerHTML=`<div class="ios-layer ios-${mode}" data-ios-layer="${mode}">${body}</div>`;iosUI.mode=mode;const bg=$('overlay').querySelector('.ios-wallpaper');if(bg)bg.style.backgroundImage=wallpaperImage(lockWallpaper());}
 function iosSignal(){return '<span class="ios-signal"><i></i><i></i><i></i><i></i></span>'}
 function iosStatus(pin=false){return `<div class="ios-status"><span>${pin?time():'SKT'}</span><span>${pin?'':iosSignal()}${iosSvg('wifi')}<i class="ios-bat"></i></span></div>`}
@@ -4441,7 +4426,7 @@ function iosFlash(){const layer=$('overlay').querySelector('.ios-layer');if(!lay
 function iosCalc(){iosUI.mode='';openSheet('<h2>계산기</h2><input id="iosCalcVal" inputmode="none" readonly style="width:100%;text-align:right;font-size:29px" value="0"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px">'+['AC','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].map(k=>`<button class="btn secondary" style="margin:0;padding:13px 0" data-ios="calc-digit" data-key="${k}">${k}</button>`).join('')+'</div>')}
 let calcOp='',calcLeft=null,calcFresh=true;
 function iosCalcPress(k){const el=$('iosCalcVal');if(!el)return;let a=Number(el.value);if(k==='AC'){el.value='0';calcLeft=null;calcOp='';calcFresh=true;return}if(k==='⌫'){el.value=el.value.slice(0,-1)||'0';return}if(k==='%'){el.value=String(a/100);return}if(['+','−','×','÷','='].includes(k)){if(calcLeft!==null&&calcOp&&!calcFresh){let r=calcOp==='+'?calcLeft+a:calcOp==='−'?calcLeft-a:calcOp==='×'?calcLeft*a:a===0?NaN:calcLeft/a;el.value=Number.isFinite(r)?String(Number(r.toPrecision(12))):'오류';a=Number(el.value)}calcLeft=k==='='?null:a;calcOp=k==='='?'':k;calcFresh=true;return}if(calcFresh||el.value==='0'||el.value==='오류'){el.value=k==='.'?'0.':k;calcFresh=false}else if(k!=='.'||!el.value.includes('.'))el.value+=k}
-const iosOriginalAction=action;action=async function(b){switch(b.dataset.act){case 'notifications':iosLock(app==='lock');return;case 'control':iosControl();return;case 'phonepin':{inputSheet('게임 속 암호 변경',field('새 4자리 암호','<input id="iosNewPin" type="password" inputmode="numeric" maxlength="4" placeholder="0000">')+'<p class="small">게임 속 잠금 화면 전용 · 기본 0000 · 서버 접속 암호와 무관</p>','phonepinok');return}case 'phonepinok':{const p=value('iosNewPin');if(!/^\d{4}$/.test(p)){toast('숫자 4자리를 입력하세요.');return}localSet('wish_game_phone_pin',p);closeSheet();toast('게임 속 암호 변경 완료');return}default:return iosOriginalAction(b)}};
+const iosOriginalAction=action;action=async function(b){switch(b.dataset.act){case 'notifications':iosLock(app==='lock');return;case 'control':iosControl();return;case 'phonepin':{inputSheet('게임 속 암호 변경',field('새 4자리 암호','<input id="iosNewPin" type="password" inputmode="numeric" maxlength="4" placeholder="0000">')+'<p class="small">게임 속 잠금 화면 전용 · 기본 0000 · 서버 접속 암호와 무관</p>','phonepinok');return}case 'phonepinok':{const p=value('iosNewPin');if(!/^\d{4}$/.test(p)){toast('숫자 4자리를 입력하세요.');return}localSet('wish2_game_phone_pin',p);closeSheet();toast('게임 속 암호 변경 완료');return}default:return iosOriginalAction(b)}};
 const iosOldSettings=renderSettings;renderSettings=function(){return iosOldSettings().replace(section('게임'),section('게임')+panel(row('게임 속 잠금 암호','4자리 · 기본 0000','data-act="phonepin"')))};
 const iosOldRender=render;render=function(){iosOldRender();$('phone').classList.toggle('ios-lock',app==='lock');if(app==='lock'&&!['pin','cc'].includes(iosUI.mode))iosLock(true);else if(app!=='lock'&&iosUI.mode==='lock-bg'&&iosUI.returnMode==='lock'){iosUI.mode='';closeSheet()}};
 // Intercept only the new phone surfaces; original app events continue unchanged.
@@ -4481,7 +4466,7 @@ renderCompany=function(){const rec=smRecords(),schedule=smSchedule(),today=sched
  else {const next=today.find(({e})=>e.min>=s.min);body=`<div class="sm-greeting"><span>MANAGEMENT · NCT WISH</span><h2>${esc(playerName())} 매니저님</h2><p>DAY ${s.day} · ${time()}</p><div class="sm-progress"><b>오늘 업무 ${done}/${s.tasks.length}</b><span>${s.tasks.length?Math.round(done/s.tasks.length*100):0}%</span></div><div class="sm-track"><i style="width:${s.tasks.length?done/s.tasks.length*100:0}%"></i></div></div><div class="sm-stats"><button data-view="tasks"><small>미완료 업무</small><b>${remaining}<em>건</em></b></button><button data-view="schedule"><small>오늘 일정</small><b>${today.length}<em>건</em></b></button><button data-view="approval"><small>신청 내역</small><b>${rec.length}<em>건</em></b></button></div>`+smCard('다음 일정',next?smEvent(next):empty('남은 일정이 없습니다.'))+`<div class="sm-shortcuts">${[['vehicle','차량 배차','company'],['leave','연차 신청','calendar'],['expense','경비 정산','bank'],['report','업무 보고','note']].map(([a,t,i])=>`<button data-act="${a}">${svg(i)}<span>${t}</span></button>`).join('')}</div>`+smCard('오늘의 업무',s.tasks.map(smTask).join(''))+smCard('최근 접수 문서',rec.length?rec.slice(-3).reverse().map(smRecordRow).join(''):empty('아직 접수 내역이 없습니다.'))}
  return `<div class="sm-app"><header class="sm-header"><button data-back aria-label="뒤로">‹</button><b>SM<span>Manager</span></b><button data-go="mail" aria-label="사내 메일">${svg('mail')}</button></header><main class="sm-main">${body}</main><nav class="sm-tabs">${smNav.map(([v,t,i])=>`<button data-view="${v}" class="${view===v?'active':''}">${svg(i)}<span>${t}</span></button>`).join('')}</nav></div>`;
 };
-const actionBeforeSM=action;action=async function(b){const a=b.dataset.act,id=b.dataset.id;if(a==='resetok'){if(albumBusy)return toast('사진 저장이 끝난 뒤 초기화할 수 있어요.');try{await queueAlbumWrite(async()=>{await loadDeviceAlbum();if(deviceAlbum.size){await albumTransaction('readwrite',store=>store.clear());deviceAlbum.clear()}s=initial()})}catch{toast('사진첩을 비울 수 없어 초기화를 중단했어요.');return}save();closeSheet();iosUI.mode='';app='lock';view=selected='';history=[];render();return}if(a==='sm-no-group'){toast('첫 만남 이후 업무방을 이용할 수 있어요.');return}if(a==='sm-record'){const r=smRecords().find(x=>x.id===id);if(r)openSheet(`<h2>${esc(r.title)}</h2><p>DAY ${r.day} · ${esc(r.time)} · ${esc(r.status)}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.body)}</p>`);return}if(a==='sm-file'){const f=s.files[Number(id)];if(f)openSheet(`<h2>${esc(f.t)}</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(f.body||'')}</p>`);return}
+const actionBeforeSM=action;action=async function(b){const a=b.dataset.act,id=b.dataset.id;if(a==='resetok'){if(albumBusy)return toast('사진 저장이 끝난 뒤 초기화할 수 있어요.');try{await queueAlbumWrite(async()=>{await loadDeviceAlbum();if(!wishOwnsGame())throw Error('다른 탭에서 실행 중');const fresh=initial();await wish2ResetState(JSON.stringify(fresh));deviceAlbum.clear();localRemove(ahLegacyKey);localRemove(comebackLocalKey);comebackSaved=null;s=fresh})}catch{toast('사진첩을 비울 수 없어 초기화를 중단했어요.');return}save();closeSheet();iosUI.mode='';app='lock';view=selected='';history=[];render();return}if(a==='sm-no-group'){toast('첫 만남 이후 업무방을 이용할 수 있어요.');return}if(a==='sm-record'){const r=smRecords().find(x=>x.id===id);if(r)openSheet(`<h2>${esc(r.title)}</h2><p>DAY ${r.day} · ${esc(r.time)} · ${esc(r.status)}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.body)}</p>`);return}if(a==='sm-file'){const f=s.files[Number(id)];if(f)openSheet(`<h2>${esc(f.t)}</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(f.body||'')}</p>`);return}
  const forms={vehicleok:['차량 배차','완료',()=>`${value('vehicle')} → ${value('vehicleDest')}`],leaveok:['연차 신청','접수',()=>`DAY ${value('leaveDay')} · ${value('leaveReason')||'개인 일정'}`],reportok:['일일 업무 보고','제출',()=>value('reportText')],travelok:['해외 출장 등록','등록',()=>`DAY ${value('travelDay')} · ${value('dest')}`],claim:['경비 정산','완료',()=>`${s.ledger[Number(id)]?.t||''} · ${won(-(s.ledger[Number(id)]?.amount||0))}`]};const info=forms[a];if(!info)return actionBeforeSM(b);const body=info[2](),before=[s.files.length,s.events.length,s.ledger.length].join(':');await actionBeforeSM(b);if(before!==[s.files.length,s.events.length,s.ledger.length].join(':')){smRecords().push({id:String(uid()),title:info[0],status:info[1],body,day:s.day,time:time()});save();render()}};
 
 // Fictional relationship simulation. Public evidence and private relationship state remain separate.
@@ -9046,7 +9031,7 @@ const comebackWorkChoices={solo:0,team:1,rest:2};
 const comebackRate=(value)=>value>=7?'높음':value>=3?'보통':'낮음';
 const comebackBound=(n,a,b)=>Math.max(a,Math.min(b,n));
 const comebackValidRun=r=>r&&Object.hasOwn(comebackCast,r.focus)&&Array.isArray(r.steps)&&r.steps.length<=comebackDays.length&&r.steps.every((step,i)=>step&&(step.variant===0||step.variant===1)&&Number.isInteger(step.work)&&step.work>=0&&step.work<=2&&(step.reply===undefined?i===r.steps.length-1:Number.isInteger(step.reply)&&step.reply>=0&&step.reply<=2)&&(!step.closed||step.reply!==undefined));
-const comebackLocalKey='wish_phone_v1.comeback_season.v1';
+const comebackLocalKey='wish2_phone_v1.comeback_season.v1';
 let comebackSaved=null;try{comebackSaved=JSON.parse(localStorage.getItem(comebackLocalKey)||'null')}catch{}
 function comebackData(){const c=comebackSaved;return c?.version===1?{run:comebackValidRun(c.run)?c.run:null,archive:Array.isArray(c.archive)?c.archive.filter(comebackValidRun).filter(r=>r.steps.length===comebackDays.length&&r.steps.at(-1)?.closed):[]}: {run:null,archive:[]}}
 function comebackMetrics(steps){
@@ -9489,7 +9474,7 @@ function ahOutcome(d){
  return {end,track,id};
 }
 
-const ahLegacyKey='wish_phone_v1.afterhours.v1';
+const ahLegacyKey='wish2_phone_v1.afterhours.v1';
 const ahConversation=[
  ['그때 왜 제 쪽을 보셨어요? 잠깐 걸으면서 말해요.','그 영상 봤어요? 어느 쪽을 봤는지 궁금해요.','영상보다 괜찮으신지가 더 궁금해요. 오늘 푹 쉬세요.'],
  ['사람들이 잘라 듣는 말보다, 방금 해 준 말이 더 좋아요.','산책 좋아요. 어디서 볼까요?','사람들 해석 말고 직접 듣고 싶어요.'],
@@ -9750,7 +9735,6 @@ $('phone').addEventListener('click',e=>{
   e.preventDefault();e.stopImmediatePropagation();
   const a=link.dataset.ahLink;go(a,a==='x'?'thread':'article',link.dataset.id);return;
  }
- if(e.target.closest('[data-act="resetok"]'))try{localStorage.removeItem(ahLegacyKey)}catch{}
 },true);
 
 let clockBase=Date.now();setInterval(()=>{let now=Date.now();if(!s.playerName||(sharedSaveMode()&&!cloudReady)||cloudConflict||s.mode==='manual'){clockBase=now;return}let unit=s.mode==='fast'?6000:60000,n=Math.floor((now-clockBase)/unit);if(n>0){clockBase+=n*unit;advance(Math.min(n,1440),true,true)}},1000);render();
@@ -9761,12 +9745,96 @@ loadDeviceAlbum().then(()=>{if(app==='photos'&&!view&&!document.querySelector('#
 resumePendingBubbleMessages();
 if(new URLSearchParams(location.search).get('connect')==='1'&&!cloudToken)cloudConnect();
 </script><script>
-const wishPlayLock='wish_phone_v1.play',wishSwitchKey=wishPlayLock+'.request';
+// WISH2 uses a separate IndexedDB so a large WISH save need not be duplicated
+// inside localStorage's small per-origin quota. A durable blank snapshot also
+// marks an empty migration or reset: WISH is never reimported after that.
+const wishPlayLock='wish2_phone_v1.play',wishSwitchKey=wishPlayLock+'.request';
+let wish2StoreDb=null,wish2BootRecord=null;
+function wish2SafeLocal(key){try{return localStorage.getItem(key)}catch{return null}}
+function wish2OpenStore(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('wish2_device_save_v1',1);
+  let blocked=false;
+  req.onupgradeneeded=()=>{
+   req.result.createObjectStore('state');
+   req.result.createObjectStore('pictures',{keyPath:'id'});
+  };
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>{blocked=true;reject(Error('WISH2 저장소가 사용 중입니다.'))};
+  req.onsuccess=()=>{if(blocked)req.result.close();else resolve(req.result)};
+ });
+}
+function wish2Tx(names,mode,fn){
+ return new Promise((resolve,reject)=>{
+  const tx=wish2StoreDb.transaction(names,mode);let value;
+  tx.oncomplete=()=>resolve(value);
+  tx.onabort=()=>reject(tx.error||Error('WISH2 저장 실패'));
+  try{
+   const req=fn(tx);
+   if(req)req.onsuccess=()=>{value=req.result};
+  }catch(err){try{tx.abort()}catch{}reject(err)}
+ });
+}
+function wish2ReadLegacyAlbum(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('wish_device_album_v1');
+  let absent=false;
+  // Never create a database or write anything for WISH itself.
+  req.onupgradeneeded=event=>{if(event.oldVersion===0){absent=true;req.transaction.abort()}};
+  req.onerror=()=>absent?resolve([]):reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result;
+   if(!db.objectStoreNames.contains('pictures')){db.close();resolve([]);return}
+   const tx=db.transaction('pictures','readonly'),read=tx.objectStore('pictures').getAll();
+   tx.oncomplete=()=>{db.close();resolve(read.result||[])};
+   tx.onabort=()=>{db.close();reject(tx.error||Error('기존 사진을 확인할 수 없어요.'))};
+  };
+ });
+}
+async function wish2PrepareSave(){
+ if(wish2BootRecord)return;
+ if(!wish2StoreDb)wish2StoreDb=await wish2OpenStore();
+ const existing=await wish2Tx(['state'],'readonly',tx=>tx.objectStore('state').get('current'));
+ if(existing!==undefined){
+  if(!existing||!(existing.raw===null||typeof existing.raw==='string'))throw Error('WISH2 저장 기록 형식 오류');
+  wish2BootRecord=existing;return;
+ }
+ const raw=wish2SafeLocal('wish_phone_v1');
+ if(raw!==null){
+  const parsed=JSON.parse(raw);
+  if(parsed?.v!==1||!parsed?.chats||!parsed?.rel)throw Error('기존 게임의 저장 파일을 읽을 수 없어요.');
+ }
+ const pictures=await wish2ReadLegacyAlbum();
+ for(const [oldKey,newKey] of [
+  ['wish_cloud_token_v1','wish2_cloud_token_v1'],
+  ['wish_game_phone_pin','wish2_game_phone_pin'],
+  ['wish_phone_v1.comeback_season.v1','wish2_phone_v1.comeback_season.v1'],
+  ['wish_phone_v1.afterhours.v1','wish2_phone_v1.afterhours.v1']
+ ]){
+  const old=wish2SafeLocal(oldKey);
+  if(old!==null&&wish2SafeLocal(newKey)===null)try{localStorage.setItem(newKey,old)}catch{}
+ }
+ const record={raw};
+ await wish2Tx(['state','pictures'],'readwrite',tx=>{
+  for(const picture of pictures)tx.objectStore('pictures').put(picture);
+  tx.objectStore('state').put(record,'current');
+ });
+ wish2BootRecord=record;
+}
+function wish2WriteState(raw){
+ return wish2Tx(['state'],'readwrite',tx=>tx.objectStore('state').put({raw},'current'));
+}
+function wish2ResetState(raw){
+ return wish2Tx(['state','pictures'],'readwrite',tx=>{
+  tx.objectStore('pictures').clear();
+  tx.objectStore('state').put({raw},'current');
+ });
+}
 const wishTabID=crypto.randomUUID?.()||String(Math.random())+Date.now();
 let wishActive=false,wishStarted=false,wishFenced=false,wishRelease=null;
-function wishIsStandby(){return window.history.state?.wishStandby===true}
+function wishIsStandby(){return window.history.state?.wish2Standby===true}
 function wishSetStandby(value){
- try{window.history.replaceState({...window.history.state,wishStandby:value},'')}catch{}
+ try{window.history.replaceState({...window.history.state,wish2Standby:value},'')}catch{}
 }
 function wishOwnsGame(){
  if(!wishActive)return false;
@@ -9784,9 +9852,13 @@ async function wishOpen(takeover=false){
  // it can win the Web Lock during a reload of the newly active tab.
  if(!takeover&&wishIsStandby()){wishPause();return}
  button.disabled=true;
- function activate(){
+ async function activate(){
   wishSetStandby(false);
   if(wishStarted){location.reload();return}
+  const gate=document.getElementById('wishTabGate');
+  gate.querySelector('p').textContent='WISH2 저장을 확인하고 있어요.';
+  gate.hidden=false;
+  await wish2PrepareSave();
   wishActive=true;wishStarted=true;
   try{localStorage.setItem(wishPlayLock,wishTabID);wishFenced=true}catch{}
   document.getElementById('wishTabGate').hidden=true;
@@ -9797,12 +9869,12 @@ async function wishOpen(takeover=false){
  const locks=navigator.locks;
  if(!locks){
   try{if(!takeover&&localStorage.getItem(wishPlayLock)){wishPause();button.disabled=false;return}}catch{}
-  activate();button.disabled=false;return;
+  await activate();button.disabled=false;return;
  }
  const hold=async lock=>{
   if(!lock){wishPause();button.disabled=false;return}
   const released=new Promise(resolve=>wishRelease=resolve);
-  activate();button.disabled=false;await released;
+  await activate();button.disabled=false;await released;
  };
  if(!takeover){await locks.request(wishPlayLock,{ifAvailable:true},hold);return}
  const controller=new AbortController();
@@ -9818,7 +9890,11 @@ async function wishOpen(takeover=false){
  }finally{clearTimeout(timer)}
 }
 function wishStartTab(takeover){
- wishOpen(takeover).catch(()=>{wishPause();document.getElementById('wishContinue').disabled=false});
+ wishOpen(takeover).catch(()=>{
+  wishPause();
+  document.querySelector('#wishTabGate p').textContent='WISH2 저장을 열지 못했어요. 기존 기록은 건드리지 않았어요.';
+  const button=document.getElementById('wishContinue');button.textContent='다시 시도';button.disabled=false;
+ });
 }
 window.addEventListener('storage',event=>{
  if(wishActive&&(event.key===wishSwitchKey&&event.newValue===localStorage.getItem(wishSwitchKey)||event.key===wishPlayLock&&event.newValue&&!wishOwnsGame())){
