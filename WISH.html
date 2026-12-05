@@ -9174,6 +9174,14 @@ function ahContextualReply(ctx,i,chosen,member){
 // Correct only this exact old canned exchange on display. Do not rewrite saves, choices, or the player's words.
 function ahDisplayedChatText(id,arr,i){
  const x=arr[i],prior=arr[i-1];
+ if(id==='sakuya'&&x?.from===id&&x.ahEpisode===1){
+  const lines={
+   '지난번에 우리 둘이 하던 얘기 있잖아요. 나는 그 뒤로도 종종 생각났어요.':'아까 비하인드 봤어요?',
+   '어제 먼저 연락한다고 했잖아요. 그거 그냥 인사는 아니었어요.':'제가 끝나고 잠깐 보자고 한 데 나왔더라고요.',
+   '목소리는 여기저기 잘라서 듣는데 내 말은 네가 처음부터 끝까지 들었으면 했어요.':'그거요, 음악 끄고 나서 잠깐 얘기하자는 거였어요.'
+  };
+  if(lines[x.text])return lines[x.text];
+ }
  if(id==='riku'&&x?.from==='riku'&&x.ahEpisode===0&&x.text===ahVoice.riku[2]&&prior?.from==='me'&&prior.ahEpisode===0&&prior.text===ahConversation[0][1]){
   return ahClipPerspective({v:s.afterhoursFlow?.lens===1?1:0},id);
  }
@@ -9183,7 +9191,7 @@ function ahDisplayedChatText(id,arr,i){
 function ahAfterChoice(d,i,chosen){
  if(chosen===undefined)return null;
  const j=ahContext(d,i),row=ahStories[i],side=chosen===1?1:0,member=j.ids[side];
- return {side,member,scene:row.outcome[chosen],say:ahContextualReply(j,i,chosen,member)};
+ return {side,member,scene:row.outcome[chosen],say:ahMemberStoryReply(j,i,chosen,member)};
 }
 function ahOutcome(d){
  const i=ahStories.length-1,c=d.steps[i],ctx=ahContext(d,i),r=ahAfterChoice(d,i,c);
@@ -9200,7 +9208,7 @@ function ahOutcome(d){
 const ahLegacyKey='wish_phone_v1.afterhours.v1';
 const ahConversation=[
  ['그때 왜 저를 본 거예요? 잠깐 걸으면서 말해요.','그 영상 너도 봤어? 네가 본 쪽이 궁금해.','영상보다 네가 괜찮은지가 더 궁금해. 오늘 푹 쉬어.'],
- ['사람들이 잘라 듣는 말보다, 방금 네가 나한테 해준 말이 더 좋아요.','산책 좋아요. 어디서 볼까요?','사람들 해석 말고 네 말로 듣고 싶어.'],
+ ['저는 영상보다 지금 해 준 말이 더 좋아요.','산책 좋아요. 어디서 볼까요?','그때 무슨 뜻이었어요? 직접 듣고 싶어요.'],
  ['지금 만나서 우리 둘이 불편한 게 뭔지부터 얘기하자.','밖에서 기다릴게요. 먼저 말해줘서 고마워요.','촬영 날짜만 알려주자. 우리 얘기는 빼고.','두 촬영일이 다른 걸 확인했어. 기자에게 정정 요청할게.'],
  ['네가 직접 질문을 골라. 저녁 약속은 그대로 지킬게.','오늘 시간 돼. 일 빼고 우리 얘기만 할까?','사생활 질문은 빼고 새 곡 얘기를 먼저 전하자.'],
  ['갈게. 자리 하나 남겨줄래?','나도 지금 보고 싶었어. 잠깐 보자.','오늘은 쉬고, 다음엔 내가 먼저 날짜 정할게.'],
@@ -9256,6 +9264,81 @@ function ahIncoming(id,from,text,episode){
  addChat(id,from,text);
  chatMessages(id).at(-1).ahEpisode=episode;
 }
+const ahMeetWords=/(?:도착|왜\s*안\s*(?:와|오)|다\s*왔|오는\s*중|어느\s*쪽|가로등|벤치|숙소\s*앞|만나기로|기다리|약속.{0,10}(?:시간|장소|미루|바꾸))/u;
+function ahMeetingInProgress(id){
+ const now=s.day*1440+s.min,r=s.rel[id],plan=bookedPlan(id);
+ if(r?.planDraft&&now-r.planDraft.at<120&&now>=r.planDraft.at)return true;
+ if(plan&&Math.abs(now-plan.day*1440-plan.min)<=90)return true;
+ const date=romanceState().dates.findLast(d=>d.member===id&&d.day===s.day&&d.min<=s.min);
+ if(date&&s.min-date.min<45)return true;
+ const recent=[chatMessages(id),chatMessages(id,'x'),chatMessages(id,'instagram'),srcSmsThread(id)];
+ return recent.some(thread=>thread.filter(x=>x.ahEpisode==null).slice(-2).some(turn=>{
+  const [hour,minute]=String(turn.t||'').split(':').map(Number);
+  const age=(s.day-turn.day)*1440+s.min-hour*60-minute;
+  return age>=0&&age<360&&ahMeetWords.test(turn.text||'');
+ }));
+}
+function ahReadyToOpen(id){
+ if(waitingOnMemberReply(id)||memberNeedsSpace(id)||ahMeetingInProgress(id)||activeCall?.id===id||
+   busy.has('x:'+id)||busy.has('instagram:'+id)||srcSmsBusy.has(id))return false;
+ if(app==='kakao'&&view==='chat'&&selected===id&&document.activeElement?.matches('input,textarea'))return false;
+ const last=chatMessages(id).at(-1);
+ if(!last||last.ahEpisode!=null||last.day!==s.day)return true;
+ const [h,m]=String(last.t||'').split(':').map(Number);
+ return !(s.min-h*60-m<45);
+}
+// Each opening names the actual episode before asking for a reaction.
+const ahLeadOpen={
+ sakuya:['리허설 영상 봤어요? 마지막에 저 돌아본 거 나왔더라고요.','아까 비하인드 봤어요? 제가 끝나고 잠깐 보자고 한 데 나왔던데요.','그 재킷 사진 봤어요? 같은 날 찍은 건 아닌데, 다들 같은 날인 줄 아나 봐요.','인터뷰 질문 왔어요. 근데 마지막 질문은 저 뭐라고 해요.','비 와요. 오늘 끝나고 볼 거면 뛰지 말고 천천히 와요.','오늘 무대 끝나면 할 말 있어요. 방송에서 할 얘기는 아니고요.'],
+ riku:['아까 리허설 영상 봤어요? 돌아본 거까지 나올 줄 몰랐어요ㅋㅋ','비하인드에 제 목소리 들어갔어요 ㅋㅋ 끝나고 잠깐 보자고 한 거요.','그 재킷 사진 두 장 날짜 다른 거 봤어요? 인용은 벌써 딴 얘기 하고 있던데요ㅋㅋ','인터뷰 질문 봤어요? 편곡 얘긴 할 말 진짜 많은데요ㅋㅋ','비 엄청 오네요. 끝나고 잠깐 볼래요? 급하게 뛰어오진 말고요!','오늘 무대 끝나고 할 말 있는데요. 이번엔 까먹기 전에 할래요ㅋㅋ'],
+ yushi:['리허설 영상 마지막 봤어요? 제가 돌아본 데요.','비하인드 봤어요? 끝나고 잠깐이라고 한 거요.','재킷 사진 봤어요. 날짜가 달라요.','인터뷰 질문지 봤어요. 편곡 얘기는 제가 할래요.','밖에 비 와요. 끝나고 봐요?','무대 끝나면 잠깐 얘기하고 싶어요.'],
+ sion:['리허설 끝부분 봤어요? 제가 돌아본 데까지 올라왔더라고요.','비하인드에 제가 끝나고 잠깐이라고 한 거 들렸어요? 그 뒤가 잘렸더라고요.','같은 재킷이라고 올라온 사진, 찍은 날부터 달라요. 봤어요?','인터뷰 질문 봤어요? 사적인 건 빼고 후렴 얘기부터 할까요.','밖에 비 많이 와요. 끝나고 볼 거면 천천히 와요.','오늘 무대 끝나면 잠깐 걸을래요? 일 말고 할 얘기가 있어요.'],
+ ryo:['리허설 영상 마지막에 제가 돌아본 거 봤어요? 거기까지 나올 줄은 몰랐어요ㅋㅋ','비하인드에 제가 끝나고 잠깐 보자고 한 데가 나왔어요! 봤어요?','재킷 사진 본 거 있어요? 두 사진 날짜가 다른데 다들 옷만 보고 있어요ㅋㅋ','인터뷰 질문 봤어요? 저는 바뀐 후렴 얘기 하고 싶어요!','비 오네요! 끝나고 볼 거면 급하게 나오지 말고요.','오늘 무대 끝나면 잠깐 얘기할래요? 이번엔 제가 먼저 말할 거예요.'],
+ jaehee:['리허설 영상 마지막 보셨어여? 제가 뒤돌아본 데까지 나왔더라고요 ㅎㅎ','비하인드에 끝나고 잠깐이라고 한 거 들으셨어여? 제가 그 뒤에 하려던 말이 있어요.','재킷 사진 봤어여? 한 장은 다른 날 찍은 건데 되게 헷갈리게 붙여 놨더라고요.','인터뷰 질문 왔어여. 편곡 바꾸고 처음 맞춰 본 얘기는 저도 하고 싶어요.','비 오는데 괜찮아여? 끝나고 볼 거면 천천히 와요!','오늘 무대 끝나고 잠깐 얘기해여. 그때는 제가 먼저 말할게요.']
+};
+function ahOpening(id,i,side,ctx){
+ if(i===0&&side===1){
+  if(id==='riku')return ctx.v===1?'아까 이어폰 줍는 영상 봤어용? 누구한테 준 건 저는 잘 모르겠던데요ㅋㅋ':'리허설 영상 봤어용? 제가 있던 데선 누굴 보고 돌아본 건지는 안 보였어요ㅋㅋ';
+  return ctx.v===1?'아까 이어폰 줍는 영상 봤어요? 제 쪽에서는 건네는 데까진 못 봤어요.':'리허설 영상 봤어요? 제 자리에서는 누굴 보고 돌아본 건지는 안 보였어요.';
+ }
+ if(side===1&&i===1)return id==='riku'?'아까 영상 봤어요? 영상 얘기 말고도 할 말 있었는데, 이따 잠깐 시간 돼요?':id==='yushi'?'아까 비하인드 봤어요. 근데 전 영상 말고 따로 할 얘기가 있어요.':'비하인드 올라왔더라고요. 그 얘기 말고 잠깐 따로 할 말 있는데, 이따 시간 돼요?';
+ if(side===1&&i===2)return id==='ryo'?'재킷 사진 봤어요! 다른 날 찍은 거 같은데, 유리는 어떻게 봤어요?':'그 재킷 얘기 봤어요. 저는 딴 얘기 하고 싶었는데, 지금 잠깐 괜찮아요?';
+ if(side===1&&i===3)return id==='yushi'?'인터뷰 질문지 봤어요. 끝나고 그 얘기 말고 다른 얘기 해요.':'인터뷰 질문은 봤는데요. 끝나고 일 얘기 말고 잠깐 따로 얘기해요.';
+ if(side===1&&i===5)return id==='ryo'?'오늘 무대 끝났다고 우리 얘기까지 끝나는 건 아니죠? 유리 생각도 듣고 싶어요.':'오늘 무대는 끝났는데, 아까 둘이 하던 얘기는 좀 더 하고 싶어요.';
+ if(i===0&&ctx.v===1)return ({sakuya:'이어폰 주운 데까지 영상에 나왔어요. 그때 할 말 있었는데 못 했어요.',riku:'이어폰 주워 드린 데까지 나왔던데요ㅋㅋ 그때 못 한 말 있어요.',yushi:'이어폰 주워 드린 거 영상에 나왔어요. 그때 못 한 얘기가 있어요.'})[id]||'이어폰 주워 준 장면까지 올라왔더라고요. 그때 할 말이 있었어요.';
+ if(i===1&&ctx.v===1)return ({sakuya:'연습 끝나고 부른 노래 올라왔더라고요. 그 노래는 그냥 좋아해서 불렀어요.',riku:'아까 커버 영상 봤어요? 원래 좋아하는 곡이라 그냥 부른 거예요ㅋㅋ',yushi:'연습 끝에 부른 노래 봤어요? 그냥 좋아하는 곡이에요.'})[id]||'연습 끝나고 한 소절 부른 영상 봤어요? 제가 좋아하는 곡이에요.';
+ if(i===2&&ctx.v===1)return ({sakuya:'대기실 의자에 재킷 걸려 있던 거 봤어요? 그거 원래 거기 있었어요.',riku:'대기실 영상에 재킷 나온 거 봤어요? 그거 원래 거기 걸려 있던 건데ㅋㅋ',ryo:'대기실 재킷 얘기요! 그거 제가 들어갔을 때도 의자에 있었어요.'})[id]||'대기실 영상에 나온 재킷 봤어요? 원래 의자에 걸려 있던 거예요.';
+ return ahLeadOpen[id][i];
+}
+const ahSakuyaReplies=[
+ ['어. 저 그때 말 걸려다가 그냥 돌아왔어요. 지금 얘기해도 돼요?','봤어요. 제 쪽에서는 누구 본 건지 안 보였어요.','저 괜찮아요. 유리는 오늘 좀 쉬어요.'],
+ ['저 그 말 하려고 톡했어요. 영상에 나온 게 다는 아니에요.','좋아요. 몇 시에 어디서 볼까요?','음악 끄고 나서 잠깐 얘기하자는 말이었어요. 그거요.'],
+ ['어. 저도 그 얘기 하고 싶었어요. 어디서 볼까요?','저도 괜찮은 척 좀 했어요. 그거부터 얘기해도 돼요?','어, 날짜만요. 우리 얘기는 빼고요.','원본이랑 날짜만 보내요. 나머진 우리만 알아도 돼요.'],
+ ['후렴 얘기는 제가 할래요. 끝나면 일 얘기 그만해요ㅋㅋ','좋아요. 근데 질문지 말고 아까 하던 얘기부터요.','어, 이건 빼요. 후렴 처음 맞춰 봤을 때 얘기할래요.'],
+ ['좋아요. 비 오니까 시간 정하고 같이 가요.','저도 보고 싶었어요. 어디서 볼까요?','어, 오늘은 쉬어요. 다음에 봐요.'],
+ ['저도요. 다음엔 우리 약속으로 봐요.','좋아요. 그럼 다음에도 둘이 얘기해요.','저도 좋아해요. 지금 당장 정해야 되는 건 아니잖아요.','어, 알겠어요. 말해 줘서 고마워요.']
+];
+const ahMemberReplies={
+ riku:{'1:0':'오 저도 그 말이 더 좋아요ㅋㅋ 영상보다 지금 얘기하는 게 낫죠.','1:1':'산책 좋아요! 시간하고 장소부터 정해요ㅋㅋ','3:0':'편곡 얘기는 제가 할게요! 근데 끝나고는 인터뷰 얘기 금지ㅋㅋ','4:1':'저도요! 천천히 와요. 어디서 볼까요?'},
+ yushi:{'1:0':'저한테 직접 말해 준 게 더 좋아요.','1:2':'잠깐 둘이 얘기하고 싶었어요. 그 말이에요.','3:0':'편곡 얘기는 제가 할게요. 그 질문은 빼요.','4:1':'저도요. 어디서 볼까요?','5:2':'저도 좋아해요. 천천히 해요.'},
+ sion:{'1:0':'어, 저도 그렇게 듣고 싶었어요. 영상으론 그 뒤가 안 들렸잖아요.','2:2':'어, 날짜만 정리해요. 둘이 나눈 얘기는 두고요.','3:2':'어, 그건 빼요. 후렴 얘기면 저도 할 말 많아요.','4:2':'오늘은 쉬어요. 다음에 시간 맞춰 봐요.'},
+ ryo:{'1:1':'좋아요! 어디서 걸을지 같이 정해요.','1:2':'아 그거요? 끝나고 둘이 얘기하고 싶었다는 말이에요!','2:2':'날짜만 알려줘요! 우리 얘기까지 붙으면 또 다른 말 나와요.','4:0':'좋아요! 근데 비 많이 와서 시간부터 정하는 게 낫겠어요.','5:2':'저도 그래요! 천천히 하면 되죠.'},
+ jaehee:{'1:0':'저도요. 영상에서 나온 말보다 지금 이렇게 얘기하는 게 훨씬 좋아여.','1:1':'산책 좋아여! 몇 시에 어디서 볼까요?','3:0':'편곡 얘기 제가 한 번 해 볼게여. 처음 맞춰 봤을 때부터요!','4:2':'오늘은 푹 쉬어여. 다음에 시간 맞춰 봬요.'}
+};
+function ahMemberStoryReply(ctx,i,index,id){
+ if(id==='sakuya'){
+  if(i===0&&index===0&&ctx.v===1)return '이어폰 주워 주고 물어보려다가 그냥 갔어요. 지금 얘기해도 돼요?';
+  if(i===1&&index===2&&ctx.v===1)return '그 노래 그냥 좋아해서 부른 거예요. 하고 싶었던 말은 지금 하잖아요.';
+  if(i===5&&index===0&&ctx.trust[id]<5)return '저도 좋긴 한데요. 당장 정하지 말고 다음에 또 봐요.';
+  return ahSakuyaReplies[i][index];
+ }
+ const own=ahMemberReplies[id]?.[i+':'+index];
+ if(own)return own;
+ let line=ahContextualReply(ctx,i,index,id).replace(/^응,?\s*/u,id==='sion'?'어, ':'').replace(/너한테|네가|너랑|너는|네 마음|너 괜찮/u,v=>({'너한테':'유리한테','네가':'유리가','너랑':'유리랑','너는':'유리는','네 마음':'유리 마음','너 괜찮':'유리 괜찮'})[v]).replace(/나도|내가/gu,v=>v==='나도'?'저도':'제가');
+ if(id==='yushi'&&line.length>54)line=line.match(/^[^.?!]+[.?!]/u)?.[0]||line;
+ return line;
+}
+
 function ahTick(){
  if(!s.playerName||!wishOwnsGame()||cloudConflict||(sharedSaveMode()&&!cloudReady))return;
  const prior=s.afterhoursFlow,f=ahFlow();
@@ -9267,15 +9350,16 @@ function ahTick(){
    ahIncoming('staff','staff','X에 어제 공개된 리허설 영상 마지막 3초가 돌고 있어요. 팬들이 누구 쪽을 본 거냐고 하네요. 원본 보면 별일 아닌데 편집된 장면만 퍼졌더라고요. 오시면 상황부터 알려드릴게요.',0);
   }
  }
- if(!f.closed&&s.met&&i<ahStories.length&&f.arrived<i&&(s.day*1440+s.min>=f.nextAt)){
-  ahPublicBeat(f,i);
-  const ctx=ahContext(f,i),st=ahStories[i];f.arrived=i;changed=true;
-  for(let side=0;side<2;side++){
-   const id=ctx.ids[side];
-   if(ctx.last?.choice===id&&ctx.last.kind<=1)ahIncoming(id,id,'지난번에 우리 둘이 하던 얘기 있잖아요. 나는 그 뒤로도 종종 생각났어요.',i);
-   const prompt=st.dm[side][i===0&&ctx.v===1?1:0];
-   ahIncoming(id,id,prompt,i);
-   ahIncoming(id,id,i===0&&ctx.v===1?(side===0?'아까 이어폰 주워준 거 저였어요. 그때 얘기할까 하다가 이제 물어요. 오늘 조금 같이 걸을래요?':'팬들은 이어폰 얘기만 하던데 나는 그 전에 네 표정이 더 신경 쓰였어요. 잠깐 얘기해요.') :st.dm[side][1],i);
+ if(!f.closed&&s.met&&i<ahStories.length&&s.day*1440+s.min>=f.nextAt){
+  const ctx=ahContext(f,i);
+  for(const [side,id] of ctx.ids.entries()){
+   const last=chatMessages(id).findLast(turn=>turn.from===id&&turn.ahEpisode===i);
+   if(last?.ahOpener||f.openers?.[i]?.includes(id)||last&&!(id==='sakuya'&&i===1&&/^목소리는 여기저기 잘라서/u.test(last.text))||!ahReadyToOpen(id))continue;
+   if(f.arrived!==i){ahPublicBeat(f,i);f.arrived=i}
+   ahIncoming(id,id,ahOpening(id,i,side,ctx),i);
+   chatMessages(id).at(-1).ahOpener=true;
+   (f.openers??={})[i]=[...(f.openers[i]||[]),id];
+   changed=true;
   }
  }
  if(changed)save();
@@ -9284,7 +9368,8 @@ function ahPromptFor(id){
  const f=s.afterhoursFlow,i=f?.steps.length;
  if(!f||f.closed||i!==f.arrived||i>=ahStories.length)return null;
  const ctx=ahContext(f,i),side=ctx.ids.indexOf(id);
- return side<0?null:{f,i,side,ctx};
+ const last=chatMessages(id).at(-1);
+ return side<0||last?.from!==id||last.ahEpisode!==i||ahMeetingInProgress(id)?null:{f,i,side,ctx};
 }
 const ahRikuRehearsal=[
  {text:'나도 그때 네가 무슨 말 하려던 건지 궁금했어.',answer:'그때 바로 물어보고 싶었는데 사람들 다 있길래 참았어용. 매니저님은 제가 돌아본 거 알고 있었어요?',route:true},
@@ -9296,6 +9381,7 @@ function ahRikuRehearsalChoices(id,messages){
  const last=messages.at(-1);
  if(id!=='riku'||last?.from!==id||last.ahEpisode!==0)return [];
  const line=last.text;
+ if(last.ahOpener){const p=ahPromptFor(id);if(p?.i===0&&p.side===1)return p.ctx.v===1?[ahRikuRehearsal[3]]:ahRikuRehearsal.slice(0,2)}
  if(line===ahStories[0].dm[1][1]||line===ahClipPerspective({v:0},id))return ahRikuRehearsal.slice(0,2);
  if(line===ahRikuRehearsal[1].answer)return [ahRikuRehearsal[2]];
  if(line==='팬들은 이어폰 얘기만 하던데 나는 그 전에 네 표정이 더 신경 쓰였어요. 잠깐 얘기해요.'||line===ahClipPerspective({v:1},id))return [ahRikuRehearsal[3]];
@@ -9357,7 +9443,6 @@ function ahWriteAfter(p,index,text,contextAnswer){
  ahRecordChoice(id,i,index,text);
  ahIncoming(id,id,contextAnswer||result.say,i);
  // Put the result in the same private chat, not in a separate episode screen.
- if(i===0&&index===0)ahIncoming(id,id,'그럼 끝나고 정문 반대쪽에서 봐요. 거기서 얘기해요.',i);
  f.steps.push(index);f.seen=0;f.nextAt=(s.day+1)*1440+(ahWhen[i+1]||9*60);
  const updated=ahContext(f,i+1);
  const old=s.posts.find(post=>post.id===keys.post);
@@ -9377,6 +9462,7 @@ const ahBaseQuick=kakaoQuickReplies;
 kakaoQuickReplies=function(id,messages){
  if(busy.has(id))return [];
  const last=messages.at(-1),riku=ahRikuRehearsalChoices(id,messages),p=ahPromptFor(id);
+ if(last?.ahEpisode!=null&&ahMeetingInProgress(id))return [];
  if(riku.length)return riku.map(choice=>choice.text);
  if(p&&last?.from===id&&last.ahEpisode===p.i)return ahChoices(p).map(([,line])=>line);
  return ahBaseQuick(id,messages);
@@ -9384,6 +9470,9 @@ kakaoQuickReplies=function(id,messages){
 const ahBaseSend=send;
 send=function(id,text,channel='kakao'){
  const p=channel==='kakao'&&ahPromptFor(id),draft=String(text||'').trim();
+ const isStoryChoice=p&&ahChoices(p).some(([,line])=>line===draft);
+ if(channel==='kakao'&&draft&&!isStoryChoice&&memberIds.has(id)&&
+    (privatePlanArrivalText(id,draft,bookedPlan(id))||ahMeetWords.test(draft)&&privatePlanTime.test(draft)||/약속.{0,15}(?:취소|미뤄|바꿔|옮겨)/u.test(draft)))return ahBaseSend(id,text,channel);
  if(channel==='kakao'&&draft&&!busy.has(id)){
   const riku=ahRikuRehearsalChoices(id,chatMessages(id)).find(choice=>choice.text===draft);
   if(riku){
