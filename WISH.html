@@ -2355,9 +2355,9 @@ function rikuCadence(room){
  return '리쿠의 사적인 메시지: 먼저 질문에 짧게 답하고 덧붙일 생각이 있을 때만 한마디 더 한다. 편한 해요체도 딱딱한 보고체처럼 쓰지 않는다. 장난과 말끝 장식은 가끔만. 팬에게 쓰는 반말이나 애교를 업무중인 상대에게 그대로 옮기지 않고 이 대화에서 이미 쓰던 높임말을 유지한다. 상대 위치나 서로의 도착 순서로 농담하려면 대화에 실제로 나온 사실만 쓴다.';
 }
 function sakuyaCadence(room){
- if(room==='bubble'||room==='weverse'||room==='comment')return '사쿠야 팬 메시지: 하고 싶은 말부터 한 줄. 가끔 새로 눈에 들어온 구체적인 걸 한마디 더 한다. 자기 생각은 짧은 반말이나 -는데, -해서로 남길 수 있다. 상대에게 묻거나 약속할 때는 짧은 해요체도 자연스럽다. 실없는 부분에서만 ㅋㅋ. 유행어나 오타를 정해 놓고 넣지 않는다.';
+ if(room==='bubble'||room==='weverse'||room==='comment')return '사쿠야 팬 메시지: 하고 싶은 말부터 한 줄. 가끔 새로 눈에 들어온 구체적인 걸 한마디 더 한다. 자기 생각은 짧은 반말이나 -는데, -해서로 남길 수 있다. 딱 떠오른 반응은 짧게 끝내고, 관찰이나 자기가 하려는 일 하나만 덧붙인다. 상대에게 묻거나 약속할 때는 짧은 해요체도 자연스럽다. 실없는 부분에서만 ㅋㅋ. 유행어나 오타를 정해 놓고 넣지 않는다.';
  const team=room==='group';
- return '사쿠야 대화 리듬: 지금 질문에 먼저 답하고, 필요할 때 구체적인 말 한 줄만 보탠다. 보통 짧은 해요체 한두 문장. 가벼우면 혼잣말 조각을 붙일 수 있지만 상대에게 갑자기 반말하거나 너라고 부르지 않는다. '+(team?'팀 단체방에서는 필요한 말만 한다. ':'호칭 없이 말해도 되고, 필요하면 자연스럽게 이름을 부른다. 초반 업무에서만 매니저님을 가끔 쓴다. ')+'곧바로 답할 수 있으면 상대의 말을 다시 풀어 쓰지 않는다. 상담하듯 감정을 설명하거나 시적인 고백, 지문, 과한 높임말을 쓰지 않는다. ㅋㅋ는 실제로 웃긴 때만, 우먀·아츠·아츠이는 아주 드물게 해당 상황에서만 쓴다. 참고 대화의 소재나 문장은 재연하지 않는다.';
+ return '사쿠야 대화 리듬: 지금 질문에 먼저 답하고, 필요할 때 구체적인 말 한 줄만 보탠다. 보통 짧은 해요체 한두 문장. 가벼우면 혼잣말 조각을 붙일 수 있지만 상대에게 갑자기 반말하거나 너라고 부르지 않는다. '+(team?'팀 단체방에서는 필요한 말만 한다. ':'호칭 없이 말해도 되고, 필요하면 자연스럽게 이름을 부른다. 초반 업무에서만 매니저님을 가끔 쓴다. ')+'바로 답할 수 있으면 한마디로 끝내도 된다. 약속이나 위치는 먼저 평범한 행동 하나로 답한다. ‘확정된 일정’, ‘다시 조율해 주세요’ 같은 화면 문구를 대사로 읽지 않고, 이미 아는 장소와 시간을 또 묻지 않는다. 상담하듯 감정을 설명하거나 시적인 고백, 지문, 과한 높임말을 쓰지 않는다. ㅋㅋ는 실제로 웃긴 때만, 우먀·아츠·아츠이는 아주 드물게 해당 상황에서만 쓴다. 참고 대화의 소재나 문장은 재연하지 않는다.';
 }
 function sakuyaCadenceIssue(line,room){
  if(typeof line!=='string'||!line)return '';
@@ -4421,7 +4421,7 @@ function bookOffer(id,offer){
  if(offer.day*1440+offer.min<s.day*1440+s.min||offer.min<0||offer.min>=1440||!offer.immediate&&offer.min+d.mins>1440)return '그 시간에는 만나기 어려워요. 다른 시간으로 정해요.';
  if(planClash(offer.day,offer.min,offer.choice,old))return '그 시간엔 다른 일정이 있어요. 다른 시간은 어때요?';
  if(old&&old.day===offer.day&&old.min===offer.min&&old.choice===offer.choice){delete s.rel[id].offer;return spokenPlan(old)+'에서 보기로 한 거 기억하고 있어요.'}
- const confirmation=offer.immediate?'지금 '+privatePlanLabel(d.id)+'에서 봐요.':memberMessages[id].book(spokenPlan(offer));
+ const confirmation=offer.immediate?(id==='sakuya'?'저 지금 나갈게요. '+privatePlanLabel(d.id)+'에서 봐요.':'지금 '+privatePlanLabel(d.id)+'에서 봐요.'):memberMessages[id].book(spokenPlan(offer));
  const changes={plan:id,state:'booked',coordinationPrivate:true,immediate:!!offer.immediate,choice:d.id,confirmation,day:offer.day,min:offer.min,t:name(id)+' · '+privatePlanLabel(d.id)+' 약속',where:'개인 비밀 일정'};
  if(old){
   delete old.pendingChat;delete old.reminded;delete old.duration;
@@ -4437,7 +4437,7 @@ const familiarReplies={
  yushi:{space:'네. 조금만 있다가 얘기해요. 그게 편해요.',listen:'조금 생각해 보고 말할게요. 듣고 있어 줘요.',thanks:'네. 그렇게 봐 줬구나.',play:'옆에서 한 번 보고 해도 돼요?',apology:'들었어요. 지금은 천천히 가고 싶어요.',limit:'재촉하면 더 말이 안 나와요. 나중에 할게요.'},
  jaehee:{space:'고마워요. 저 마음 정리되면 꼭 말할게요. 그냥 넘어간 건 아니에요.',listen:'진짜 들어 줄 거죠? 아까부터 할 말이 좀 있었어요.',thanks:'이 말 들으니까 저도 고맙다는 말 꼭 하고 싶어졌어요.',play:'저 이런 거 은근 진지해져요. 일단 해 봐요!',apology:'먼저 말해 줘서 고마워요. 저도 아까 어떤 기분이었는지 얘기해도 돼요?',limit:'저도 대답하고 싶은데 지금 자꾸 물으면 더 어렵더라고요.'},
  ryo:{space:'그럼 준비되면 제가 알려 줄게요!',listen:'진짜요? 제가 어느 부분에서 그런 생각을 했냐면요.',thanks:'저는 뭐가 제일 좋았는지도 궁금해요!',play:'좋아요! 처음은 같이 해 보고 그다음에 승부해요.',apology:'얘기해 줘서 다행이에요. 뭐가 달라졌는지도 보고 싶어요.',limit:'잠깐만요. 생각도 안 하고 답부터 하고 싶진 않아요.'},
- sakuya:{space:'생각할 시간 받았네요. 다 쓰면 올게요.',listen:'잠깐이요. 말 꺼낼 순서 고르는 중이에요.',thanks:'오늘 한 일 중에 이 말 들은 거 적어 놔야겠어요.',play:'좋아요. 아직 안 했으니까 지금은 무승부네요.',apology:'들었어요. 다음에는 말보다 먼저 보여 주세요.',limit:'답 정해 놓고 물어보면 제 답이 아니잖아요. 잠깐 쉴게요.'}
+ sakuya:{space:'어, 그럼 조금 있다 말할게요.',listen:'잠깐만요. 어디부터 말하지.',thanks:'고마워요. 그 말 좀 좋았어요.',play:'좋아요. 저 먼저 해 봐도 돼요?',apology:'어, 알겠어요. 말해 줘서 고마워요.',limit:'지금은 잘 모르겠어요. 있다가 얘기해요.'}
 };
 const familiarStatements=[
  ['space',/^(?:제가|내가|조금|그럼|괜찮아(?:요)?[, ]*)*\s*(?:기다릴게(?:요)?|천천히\s*(?:해|해요|말해요|와요)|무리하지\s*마(?:요|세요)?|푹\s*쉬(?:어|어요|세요)?)$/u],
@@ -4788,7 +4788,7 @@ function offlineMeetingReply(id,text,channel){
   yushi:{confirmation:['네. 그때 봐요.','알겠어요. 이따 봐요.'],late:['괜찮아요. 기다릴게요.','천천히 와요.'],arrival:['네. 이따 봐요.','조심히 와요.']},
   jaehee:{confirmation:['네! 그 시간에 뵐게요.','알겠어요! 이따 봬요.'],late:['급하게 오지 마세요! 기다리고 있을게요.','괜찮아요! 천천히 오셔도 돼요.'],arrival:['이따 봬요! 오실 때 조심하세요.','좋아요! 조금 있다 봬요.']},
   ryo:{confirmation:['알겠어요! 그때 봬요.','네! 시간 맞춰 갈게요.'],late:['알겠어요! 도착하면 알려 주세요.','괜찮아요! 천천히 오세요.'],arrival:['네! 이따 봬요.','도착하면 알려 주세요!']},
-  sakuya:{confirmation:['네, 기억해 둘게요.','알겠어요. 그때 봬요.'],late:['늦어도 괜찮아요. 저 기다릴게요.','급하게 안 와도 돼요. 천천히 오세요.'],arrival:['천천히 오세요. 기다릴게요.','조금 있다 봬요. 조심해서 오세요.']}
+  sakuya:{confirmation:['어, 그때 봐요.','좋아요. 저 기억할게요.'],late:['괜찮아요. 천천히 와요.','저 기다릴게요. 뛰지 말고요.'],arrival:['어, 천천히 와요.','조금 있다 봐요.']}
  }[id]?.[kind]||[];
  const recent=history.filter(turn=>turn.from===id).map(turn=>String(turn.text||''));
  return lines.find(candidate=>!recent.includes(candidate))||lines[0]||'';
@@ -5151,6 +5151,10 @@ function staleKakaoLocationClaim(id,messages){
  return !!actual&&(actual.kind==='rest'||actual.kind==='travel'||!!privateLocationConflict(id,current.text));
 }
 
+function privatePlanReplyProblem(info,id){
+ if(id!=='sakuya')return privateMeetingProblem(info);
+ return {upcoming:'아직이요. 조금 있다 봐요.',late:'시간 지나 버렸어요. 다시 볼래요?',space:'지금은 좀 어려워요. 조금 있다 얘기해요.',busy:'저 지금은 못 나가요. 조금 있다 볼래요?'}[info.status]||privateMeetingProblem(info);
+}
 function privatePlanArrivalText(id,line,old,channel){
  const t=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
  const arrival=/^(?:(?:저|저는|나|난)\s*)?(?:(?:여기|거기|숙소\s*앞|공원|카페|식당|입구|벤치)\s*(?:에|으로|쪽에)?\s*)?(?:도착했(?:어|어요|습니다)|왔(?:어|어요|습니다))$/u.test(t);
@@ -5171,29 +5175,29 @@ function privatePlanArrivalText(id,line,old,channel){
   if(recent){
    if(!recent.choice){
     const r=s.rel[id];r.planDraft={day:s.day,choice:'',min:null,at:now,channel,prompt:'어디서 봐요?',immediate:true};
-    return '아까 바로 보기로 한 거 기억해요. 어디로 나오면 돼요?';
+    return id==='sakuya'?'어, 아까 보자고 한 거요. 어디로 가요?':'아까 바로 보기로 한 거 기억해요. 어디로 나오면 돼요?';
    }
    if(!s.events.some(e=>e.plan===id&&Math.abs(e.day*1440+e.min-recent.day*1440-recent.min)<=5)){
     const label=privatePlanLabel(recent.choice),candidate={...recent,plan:id,state:'booked',coordinationPrivate:true,immediate:true,
        t:name(id)+' · '+label+' 약속',where:'개인 비밀 일정',reminded:true};
     const info=confirmedMeeting(id,candidate);
     if(info?.status==='here'){s.events.push(candidate);delete s.rel[id].planDraft;old=candidate}
-    else if(info)return privateMeetingProblem(info);
+    else if(info)return privatePlanReplyProblem(info,id);
    }
   }
  }
  if(date&&s.loc===date.place)return id==='sakuya'?'어, 저도 여기 있어요.':'저도 여기 있어요.';
  if(!old){
   const missed=recentMissedPlan(id);
-  if(missed)return spokenPlan(missed)+' 약속은 시간이 지났어요. 다시 볼까요?';
-  return id==='sakuya'?'우리 시간 정했어요? 지금 잡힌 약속은 없어요.':'아직 잡힌 약속이 없어요. 어디서 몇 시에 볼까요?';
+  if(missed)return id==='sakuya'?'아까 시간은 지났어요. 지금 다시 볼래요?':spokenPlan(missed)+' 약속은 시간이 지났어요. 다시 볼까요?';
+  return id==='sakuya'?'저 아직 안 나갔어요. 어디서 봐요?':'아직 잡힌 약속이 없어요. 어디서 몇 시에 볼까요?';
  }
  const due=old.day*1440+old.min,label=privatePlanLabel(old.choice);
- if(now<due)return spokenPlan(old)+'에서 보기로 했어요. 아직 약속 시간 전이에요.';
- if(s.loc!==dateChoices.find(d=>d.id===old.choice)?.place)return '우리 보기로 한 곳은 '+label+'이에요.';
+ if(now<due)return id==='sakuya'?'아직이요. '+spokenPlan(old)+'에서 봐요.':spokenPlan(old)+'에서 보기로 했어요. 아직 약속 시간 전이에요.';
+ if(s.loc!==dateChoices.find(d=>d.id===old.choice)?.place)return id==='sakuya'?label+'에서 보기로 했어요.':'우리 보기로 한 곳은 '+label+'이에요.';
  const meeting=confirmedMeeting(id,old);
- if(meeting?.status!=='here')return meeting?privateMeetingProblem(meeting):'약속 시간과 장소를 다시 정해요.';
- return id==='sakuya'?label+'에서 봐요. 저도 왔어요.':label+'에 왔어요. 여기서 봐요.';
+ if(meeting?.status!=='here')return meeting?privatePlanReplyProblem(meeting,id):'약속 시간과 장소를 다시 정해요.';
+ return id==='sakuya'?(arrival?'어, 저도 왔어요.':label+'에 왔어요.') :label+'에 왔어요. 여기서 봐요.';
 }
 function latestPlanMessage(id,channel){
  if(channel==='sms')return srcSmsThread(id).findLast(turn=>!turn.out);
@@ -5294,14 +5298,14 @@ function planDialogue(id,text,channel){
  if(nowInvite){
   const choice=privatePlanPlace(line)||draft?.choice||agreedImmediateVenue(immediateChatTurns(id,channel,90))||
     (old&&Math.abs(now-old.day*1440-old.min)<=planArrivalGrace?old.choice:'');
-  if(cannotBook)return '지금은 바로 나가기 어려워요.';
+  if(cannotBook)return id==='sakuya'?'저 지금은 못 나가요. 조금 있다 볼래요?':'지금은 바로 나가기 어려워요.';
   if(!choice){
-   const prompt='어디로 나오면 돼요?';r.planDraft={day:s.day,choice:'',min:null,at:now,channel,prompt,immediate:true};return prompt;
+   const prompt=id==='sakuya'?'어디로 가요?':'어디로 나오면 돼요?';r.planDraft={day:s.day,choice:'',min:null,at:now,channel,prompt,immediate:true};return prompt;
   }
   if(old&&old.choice===choice&&privatePlanSlot(id))return '지금 '+privatePlanLabel(choice)+'에서 봐요.';
   if(old&&old.choice!==choice)return '원래 약속은 '+spokenPlan(old)+'이에요. 지금 '+privatePlanLabel(choice)+'에서 보는 걸로 바꿀까요?';
   const info=confirmedMeeting(id,{day:s.day,min:s.min,choice});
-  if(!info||info.status!=='here')return info?privateMeetingProblem(info):'지금은 바로 보기 어려워요.';
+  if(!info||info.status!=='here')return info?privatePlanReplyProblem(info,id):'지금은 바로 보기 어려워요.';
   return bookOffer(id,{day:s.day,min:s.min,choice,channel,immediate:true});
  }
  const arrival=privatePlanArrivalText(id,clean,old,channel);
@@ -8183,12 +8187,12 @@ const memberFanReplies={
  sakuya:{
   bite:['한 입 이용권 드릴게요','크기는 알아서 정하는 걸로'],
   support:['응원 고마워요','이거 보니까 기분 좋아졌어요','한 번 더 읽고 갈래요'],
-  rest:['잠깐 쉬러 갈게요','쉬는 것도 일정이면','이건 시간 지키기 쉽겠네요'],
+  rest:['잠깐 쉴게요','앉았는데 일어나기 싫어졌어요'],
   tired:['오늘 남은 일 하나만 하면 돼요','이불 안에 들어가기','그건 내일로 미루지 말아요'],
   food:['메뉴판 보면 하나만 고르라잖아요','고르는 동안에는','다 제 거예요'],
   music:['잘 들리는 부분보다 안 들리던 소리가 재밌어요','한 번 찾으면','다음부터 그것만 들려요'],
-  photo:['안 지운 사진은 다 이유가 있어요','가끔 이유를 잊는데','그것도 그냥 둬요'],
-  generic:['그 얘기 조금만 더 해줘요','지금 다음 말 기다리고 있어요','여기서 끊기면 궁금해요']
+  photo:['사진 고르다 보면','거의 똑같은 게 있거든요','근데 두 장 다 남겨요'],
+  generic:['어 그건 궁금한데','어떻게 된 거예요?']
  }
 };
 const memberMealReplies={
