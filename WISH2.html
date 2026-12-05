@@ -4579,7 +4579,7 @@ function xPublicFanIssue(issueId){
    .sort(newerSocialPost);
   const member=M.find(item=>item.id===issue.member);
   if(!member||!posts.length)continue;
-  const hasArticle=(s.romance?.news||[]).some(item=>String(item.incident)===String(issue.id));
+  const hasArticle=(s.romance?.news||[]).some(item=>wishDeskVisible(item)&&String(item.incident)===String(issue.id));
   const status=issue.status==='press'&&hasArticle?'관련 기사 공개':issue.status==='closed'?'이전 목격담':'온라인 목격담에 대한 반응';
   return {id:String(issue.id),member:member.n,status,publicPosts:posts.slice(0,2).map(post=>String(post.text||'').slice(0,300))};
  }
@@ -4627,7 +4627,7 @@ function xUnusedPostId(){
 }
 function romancePost(by,handle,text,incident,likes=12,reposts=3){const p={id:xUnusedPostId(),by,handle,text,t:time(),day:s.day,likes,reposts,comments:[],mine:false,incident};s.posts.unshift(p);s.posts=retainSocialPosts(s.posts);return p}
 function romanceNotice(id,source,{automatic=false}={}){const r=romanceState(),m=M.find(x=>x.id===id);if(!m||r.incidents.some(x=>x.member===id&&x.day===s.day))return;if(automatic&&r.incidents.some(x=>x.member===id&&(x.automatic||/인근$/u.test(x.source||''))&&s.day>=x.day&&s.day-x.day<5))return;const i={id:String(uid()),member:id,source,...(automatic?{automatic:true}:{}),day:s.day,min:s.min,created:s.day*1440+s.min,status:'rumor',attention:s.rel[id]?.stage===4&&s.rel[id].leadKnows?1:2,response:'',next:s.day*1440+s.min+120};r.incidents.unshift(i);const p=romancePost('위시 목격계','wish_sight',`${m.n} ${source} 목격담 올라왔대 근데 같이 있던 사람 누군지는 아무도 모른다네`,i.id,38,11);p.comments=[{by:'귤껍질',text:'스태프일 수도 있잖아 뭘 벌써 확정해'},{by:'위시만봄',text:'목격담 하나 가지고 너무 멀리 가는 거 아님?'},{by:'소다',text:'그래서 직접 본 사람은 어디 있는데'}];romancePost('별사탕','starwish',`${m.n} 얘기 인용 왜 이렇게 늘어나는 거야 일단 원글부터 봐`,i.id,16,5);notify('x','새 목격담 · 팬덤에서 의견이 갈리고 있어요');save()}
-function romanceTick(){const r=romanceState(),now=s.day*1440+s.min;for(const i of r.incidents){if(i.status==='closed'||now<i.next)continue;const m=name(i.member);if(i.status==='rumor'){i.status='discussion';i.attention+=i.response==='privacy'?0:i.response==='official'?-1:2;i.next=now+180;const p=romancePost('위시 이야기','wish_talk',`${m} 목격담 인용 타고 원글까지 갔더니 거기서도 누군지 모른대 뭐하냐`,i.id,41,18);p.comments=[{by:'밤하늘',text:'아니 원글에도 모른다 써있는데 뭘 봤다는 거임'},{by:'오늘도위시',text:'봤다는 글을 봤다는 글만 백 개째임'},{by:'파란별',text:'그냥 개인 시간일 수도 있지'}];notify('x','팬덤 반응 · 목격담 관련 인용 증가')}else if(i.status==='discussion'){if(i.attention>=4&&(!i.response||i.response==='monitor')){i.status='press';i.next=now+240;if(s.rel[i.member])recordBondTrace(s.rel[i.member],'strain');const article={id:String(uid()),incident:i.id,day:s.day,time:time(),title:`${m} 관련 온라인 목격담 확산… 사실관계 미확인`,body:'온라인에서 제기된 목격담이 확산하고 있다. 동행인의 신원 및 관계는 확인되지 않았으며, 해당 내용만으로 열애 여부를 판단할 수 없다.'};r.news.unshift(article);s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'[확인 요청] 온라인 목격담 대응',body:`${m} 관련 미확인 목격담이 확산 중입니다. SMManager에서 상황을 확인하고 대응 방침을 선택해 주세요. 확인되지 않은 개인 정보는 공개하지 않습니다.`,read:false});notify('mail','한서연 팀장 · 온라인 목격담 대응 요청');notify('safari','연예 뉴스 · 목격담 관련 기사')}else{i.status='closed';i.attention=0;romancePost('위시로그','wish_log','출처가 어디냐고 물으면 또 다들 조용하네',i.id,22,2)}}else if(i.status==='press'){i.status='closed';i.attention=0;romancePost('팬덤 기록','wish_record','기사까지 눌러봤는데 새로 나온 얘기가 한 줄도 없네',i.id,31,4)}}}
+function romanceTick(){const r=romanceState(),now=s.day*1440+s.min;for(const i of r.incidents){if(i.status==='closed'||now<i.next)continue;const m=name(i.member);if(i.status==='rumor'){i.status='discussion';i.attention+=i.response==='privacy'?0:i.response==='official'?-1:2;i.next=now+180;const p=romancePost('위시 이야기','wish_talk',`${m} 목격담 인용 타고 원글까지 갔더니 거기서도 누군지 모른대 뭐하냐`,i.id,41,18);p.comments=[{by:'밤하늘',text:'아니 원글에도 모른다 써있는데 뭘 봤다는 거임'},{by:'오늘도위시',text:'봤다는 글을 봤다는 글만 백 개째임'},{by:'파란별',text:'그냥 개인 시간일 수도 있지'}];notify('x','팬덤 반응 · 목격담 관련 인용 증가')}else if(i.status==='discussion'){if(i.attention>=4&&(!i.response||i.response==='monitor')){i.status='press';i.next=now+240;if(s.rel[i.member])recordBondTrace(s.rel[i.member],'strain');s.mail.unshift({id:uid(),from:'매니지먼트팀',subject:'[확인 요청] 온라인 목격담 대응',body:`${m} 관련 미확인 목격담이 확산 중입니다. SMManager에서 상황을 확인하고 대응 방침을 선택해 주세요. 확인되지 않은 개인 정보는 공개하지 않습니다.`,read:false});notify('mail','한서연 팀장 · 온라인 목격담 대응 요청')}else{i.status='closed';i.attention=0;romancePost('위시로그','wish_log','출처가 어디냐고 물으면 또 다들 조용하네',i.id,22,2)}}else if(i.status==='press'){i.status='closed';i.attention=0;romancePost('팬덤 기록','wish_record','원글 다시 보니까 사진 올라온 것도 아니네 여기까지 하자',i.id,31,4)}}}
 const romanceContext=characterContext;characterContext=function(target,room,text){const c=romanceContext(target,room,text);
  const speaker=M.find(m=>m.id===target);
  if(target==='staff'&&['kakao','call','sms','scene'].includes(room))c.sharedWithLead=M.filter(m=>s.rel[m.id].leadKnows&&s.rel[m.id].stage===4).map(m=>m.n);
@@ -4681,9 +4681,9 @@ const romanceLife=renderLife;renderLife=function(){
  if(!view&&s.met)return h.replace('<div class="pad gap">','<div class="pad gap">'+btn('멤버 관계','data-view="romance"'));
  return h;
 };
-function romanceDesk(){const active=publicIncidents();return `<div class="romance-desk"><div class="romance-label">MEDIA MONITORING</div><h3>팬덤 및 언론 동향</h3><p>${active.length?'확인이 필요한 이슈 '+active.length+'건':'현재 확인이 필요한 이슈 없음'}</p>${active.map(i=>smRow(name(i.member)+' 관련 목격담',({rumor:'미확인 목격담',discussion:'팬덤 논쟁',press:'기사 보도'})[i.status],`data-act="romance-incident" data-id="${i.id}"`,smTag(i.response?'대응 기록':'확인 필요'))).join('')}${smRow('연예 기사 모아보기','언론 동향','data-act="romance-news"')}</div>`}
+function romanceDesk(){const active=publicIncidents();return `<div class="romance-desk"><div class="romance-label">MEDIA MONITORING</div><h3>팬덤 및 언론 동향</h3><p>${active.length?'확인이 필요한 이슈 '+active.length+'건':'현재 확인이 필요한 이슈 없음'}</p>${active.map(i=>smRow(name(i.member)+' 관련 목격담',({rumor:'미확인 목격담',discussion:'팬덤 논쟁',press:'내부 확인 중'})[i.status],`data-act="romance-incident" data-id="${i.id}"`,smTag(i.response?'대응 기록':'확인 필요'))).join('')}${smRow('연예 기사 모아보기','언론 동향','data-act="romance-news"')}</div>`}
 const romanceCompany=renderCompany;renderCompany=function(){const h=romanceCompany();return !view||view==='tasks'?h.replace('</main>',shiftCard()+(!view?romanceDesk():'')+'</main>'):h};
-const romanceX=renderX;renderX=function(){const h=romanceX();if(view==='search'){const active=publicIncidents();return h.replace('실시간 트렌드</h2>','실시간 트렌드</h2>'+active.map(i=>`<button class="romance-trend" data-act="romance-trend" data-id="${i.id}">#${esc(name(i.member))} · ${i.status==='press'?'기사':'목격담'}</button>`).join(''))}return h};
+const romanceX=renderX;renderX=function(){const h=romanceX();if(view==='search'){const active=publicIncidents();return h.replace('실시간 트렌드</h2>','실시간 트렌드</h2>'+active.map(i=>`<button class="romance-trend" data-act="romance-trend" data-id="${i.id}">#${esc(name(i.member))} · ${i.status==='press'?'확산 중':'목격담'}</button>`).join(''))}return h};
 const romanceSafari=renderSafari;renderSafari=function(){if(view==='news')return head('연예 뉴스')+content(wishDeskIndex(true),'white');if(view==='article'){const n=romanceState().news.find(n=>String(n.id)===String(selected));return head('기사')+content(wishDeskDetail(n),'white')}return romanceSafari()};
 const romanceFan=fanReaction;fanReaction=function(text){if(s.profile.x?.private)return;const p=s.posts[0];if(!p)return;const m=M.find(m=>text.includes(m.n));if(m&&/목격|데이트|같이\s*(?:봤|있)|열애|사귀/.test(text)){p.comments.push({by:'위시로그',text:'확인된 내용인지 먼저 알려줘'},{by:'초록별',text:'추측으로 실명이나 사생활 퍼뜨리지 말자'});p.likes+=8;p.reposts+=3;if(s.met&&/봤|목격/.test(text))romanceNotice(m.id,'공개 게시물에서 언급된 장소');return}romanceFan(text)};
 // Planned meetings are the same records in the calendar, chats and relationship screen.
@@ -6326,42 +6326,37 @@ function extraWeather(){
 // Desk copy is written from public in-world footage and statements, not private player scenes.
 const wishDeskEditions=[
  [
-  ['NCT WISH, 리허설 비하인드 공개…영상 끝 3초에 쏠린 눈','엔딩 직전 장면, 짧은 영상으로 재공유','그룹 NCT WISH가 공식 채널에 리허설 비하인드 영상을 공개했다. 안무를 맞추는 과정과 연습이 끝난 뒤 멤버들이 자리를 정리하는 모습이 담겼다.','공개 직후 X에선 영상 마지막 3초를 잘라 올린 게시물이 공유됐다. 한 멤버가 이동하다 화면 바깥을 돌아보는 장면이다. 팬들 사이에선 시선이 향한 곳을 두고 여러 해석이 나왔다.','원본 영상에는 멤버가 바라본 대상이 나오지 않는다.'],
-  ['NCT WISH 연습 영상 화제…이어폰 주워 건넨 짧은 순간','본편과 다른 각도에서 포착','NCT WISH의 연습 현장을 다른 각도에서 담은 영상이 X에서 공유됐다. 리허설을 마친 뒤 한 멤버가 바닥에 떨어진 이어폰을 주워 건네는 모습이다.','공식 비하인드 본편에는 나오지 않은 장면이다. 팬들은 이어폰을 건네며 손끝으로 방향을 가리키는 짧은 대목을 잘라 공유했다.','공개된 영상으로는 이어폰 주인의 신원을 확인할 수 없다.']
+  ['NCT WISH, 컴백 리허설 비하인드 공개…단체 안무 맞추는 과정 담았다','공식 유튜브에 연습 영상 공개','NCT WISH가 공식 유튜브 채널에 컴백 무대 리허설 영상을 공개했다. 멤버들은 타이틀곡 후렴에서 대형이 바뀌는 구간을 반복해 맞췄다.','영상에는 안무가의 지시에 따라 멤버들이 바닥 표시를 다시 붙이고, 음악 없이 이동 순서를 점검하는 과정도 담겼다.'],
+  ['NCT WISH, 컴백 리허설 비하인드 공개…인이어 맞추고 군무 점검','공식 채널서 무대 준비 과정 공개','NCT WISH가 공식 유튜브 채널에 컴백 무대 리허설 영상을 공개했다. 멤버들은 개인 인이어 점검을 마친 뒤 타이틀곡 첫 소절부터 엔딩까지 동선을 맞췄다.','본편에는 후렴 직전 대열이 좁아지는 구간을 다시 맞추는 모습도 담겼다.']
  ],[
-  ['NCT WISH 비하인드, “끝나고 잠깐” 앞뒤 맥락에 관심','원본엔 음악을 끄는 대화도 담겨','NCT WISH가 공개한 새 비하인드 영상 속 짧은 대사가 X에서 화제를 모았다. 일부 팬 번역 계정이 화면 밖에서 들린 “끝나고 잠깐”을 옮기면서다.','원본에는 해당 대사 앞에 음악을 꺼 달라는 말이 나온다. 짧게 편집된 영상에선 이 부분이 빠졌고, 원본과 발췌본을 비교하는 글이 이어졌다.','공개본에는 해당 발언이 누구를 향한 것인지 설명하는 자막은 없다.'],
-  ['NCT WISH, 연습 끝 깜짝 커버…짧은 무반주 한 소절','곡 제목 묻는 팬 반응 이어져','NCT WISH의 비하인드 영상에 연습을 마친 멤버가 노래를 한 소절 부르는 모습이 담겼다. 별도 음원 없이 현장에서 짧게 부른 대목이다.','영상 자막에는 곡 정보가 소개됐다. X에선 곡 제목을 묻거나 해당 대목만 반복해 듣는다는 반응이 이어졌다.','일부 게시물이 가사에 별도의 의미를 붙였으나, 영상에서 노래를 특정인에게 불렀다는 설명은 나오지 않았다.']
+  ['NCT WISH, 신곡 녹음 비하인드 공개…후렴 화음 쌓는 과정 담았다','공식 유튜브에서 녹음실 영상 공개','NCT WISH가 공식 유튜브 채널에 신곡 녹음 비하인드를 공개했다. 공개된 영상에서 멤버들은 후렴을 개별 녹음한 뒤 녹음실에서 목소리를 겹쳐 들어 봤다.','메인 멜로디를 부른 녹음과 낮은 화음을 따로 담은 녹음도 차례로 공개됐다.'],
+  ['NCT WISH, 신곡 연습 비하인드 공개…연습실서 무반주 라이브','공식 채널에 수록곡 한 소절 담긴 영상 공개','NCT WISH가 공식 유튜브 채널에 연습 비하인드를 공개했다. 타이틀곡 안무 연습을 마친 뒤 수록곡을 반주 없이 부르는 장면이 영상 말미에 담겼다.','공개된 분량은 수록곡의 한 소절이다. 곡 정보는 영상 자막에서 확인할 수 있다.']
+ ],
+ [null,null],
+ [
+  ['NCT WISH, 컴백 인터뷰 예고…타이틀곡 무대 버전 소개','소속사 공식 채널에 예고편 공개','NCT WISH가 소속사 공식 채널을 통해 컴백 인터뷰를 예고했다. 예고편에는 타이틀곡 후렴을 음원과 다르게 편곡한 이유를 묻는 대목이 담겼다.','멤버들이 연습 초기에 맞췄던 동선과 최종 대형을 차례로 보여 주는 장면도 공개됐다.'],
+  ['NCT WISH, 컴백 인터뷰 예고…멤버별 추천 수록곡 공개','공식 채널 예고편에 앨범 작업기 담겨','NCT WISH가 소속사 공식 채널에 컴백 인터뷰 예고편을 공개했다. 멤버들이 각자 추천하는 수록곡을 고르고 녹음할 때 기억에 남은 부분을 짚었다.','타이틀곡 무대 버전을 연습실에서 처음 맞춰 보는 모습도 예고편에 담겼다.']
  ],[
-  ['NCT WISH 착장 비교 확산…원본은 쇼케이스와 자체 콘텐츠','같은 날 촬영했다는 게시물과 달라','NCT WISH 관련 이미지 두 장을 나란히 놓고 비교한 게시물이 X에서 확산했다. 같은 날 촬영된 사진이라는 설명이 붙었지만 출처를 거슬러 올라가면 서로 다른 일정의 영상이다.','한 장은 쇼케이스 영상, 다른 한 장은 자체 콘텐츠에서 발췌됐다. 원본의 일정 표기와 촬영 장소도 서로 다르다.','비교 이미지에는 각 사진의 출처와 촬영 맥락이 빠져 있다.'],
-  ['NCT WISH 대기실 영상 속 재킷, 앞선 촬영에도 등장','짧은 미리보기와 본편 비교글 올라와','NCT WISH의 대기실 비하인드 미리보기에 나온 재킷을 두고 X에서 비교 게시물이 올라왔다. 미리보기에는 재킷이 의자에 걸려 있는 모습만 나온다.','팬들이 함께 공유한 앞선 촬영 영상에는 다른 멤버가 비슷한 재킷을 입은 장면이 담겼다. 두 장면은 같은 날의 영상이 아니다.','미리보기에는 재킷을 누가 가져왔는지 확인할 수 있는 장면이 없다.']
+  ['NCT WISH, 음악방송서 신곡 무대…후렴 화음 살렸다','방송사 공식 채널서 무대 영상 공개','NCT WISH가 음악방송에서 타이틀곡 무대를 선보였다. 방송사가 공개한 영상에는 후렴에서 보컬이 한 줄씩 바뀌고 마지막에 화음으로 합쳐지는 구성이 담겼다.','방송사 공식 채널에는 도입부터 엔딩까지 담긴 무대 전체 영상이 올라왔다.'],
+  ['NCT WISH, 음악방송 무대 비하인드 공개…대기실서 수록곡 라이브','그룹 공식 채널에 방송 준비 영상 공개','NCT WISH가 공식 유튜브 채널에 음악방송 비하인드를 공개했다. 무대를 마친 멤버들이 대기실에서 수록곡을 반주 없이 이어 부르는 장면이 담겼다.','방송사 채널에 올라온 타이틀곡 무대 영상과 별도로 공개된 후속 영상이다.']
  ],[
-  ['NCT WISH, 컴백 인터뷰 예고…새 무대·수록곡 작업기 전한다','인터뷰는 앨범과 공연 준비 중심','NCT WISH가 컴백을 맞아 새 앨범과 무대 준비 과정을 소개하는 인터뷰를 진행한다. 공개된 예고에는 타이틀곡 연습 과정과 수록곡에 관한 질문이 담겼다.','소속사는 인터뷰가 앨범과 활동 관련 이야기로 진행될 예정이라고 전했다. 온라인에서 거론된 사생활 관련 질문은 받지 않는다는 방침이다.','인터뷰 본편은 컴백 일정에 맞춰 공개된다.'],
-  ['NCT WISH 컴백 인터뷰 예고…타이틀 편곡 뒷이야기 담는다','멤버들이 고른 수록곡도 소개','NCT WISH가 새 앨범 인터뷰에서 타이틀곡 편곡 과정과 무대 준비 뒷이야기를 전한다. 인터뷰 예고 영상에는 연습실에서 처음 편곡을 들어 본 멤버들의 반응이 담겼다.','본편에서는 멤버마다 자주 듣는 수록곡과 실제 무대에서 달라진 부분도 다룬다.','공개된 예고에서는 음원과 무대 버전의 차이만 짧게 소개됐다.']
- ],[
-  ['NCT WISH, 음악방송 무대 클립 공개…라이브 구간 주목','후렴 화음에 팬들 다시보기','NCT WISH가 출연한 음악방송 무대가 방송사 채널에 공개됐다. 팬들 사이에선 멤버들의 목소리가 순서대로 겹치는 후렴 부분이 특히 주목받았다.','X에는 무대 영상 링크와 함께 라이브 구간을 다시 들어 보라는 글이 이어졌다. 방송 이후의 동선에 관한 게시물도 올라왔으나 음악방송 영상으로 확인되는 내용은 아니다.','방송사 채널에서 공개된 클립은 무대 영상이다.'],
-  ['NCT WISH, 무대 뒤 부른 수록곡 한 소절…“풀버전 듣고 싶다”','짧은 라이브에 팬들 호응','NCT WISH의 무대 비하인드 영상에 수록곡 라이브가 짧게 담겼다. 정식 무대가 끝난 뒤 멤버들이 반주 없이 한 소절을 이어 부르는 장면이다.','영상이 공개되자 X에선 해당 곡의 전체 버전을 듣고 싶다는 글이 이어졌다. 팬들은 본 무대의 편곡과 비하인드의 라이브를 비교하기도 했다.','공개된 비하인드에는 수록곡 한 소절만 담겼다.']
- ],[
-  ['NCT WISH 착장 비교 다시 확산…두 장면의 출처 살펴보니','서로 다른 일정의 영상','다른 날 촬영된 NCT WISH의 영상 두 편을 하나로 묶은 착장 비교 이미지가 다시 공유됐다. 일부 게시물에는 두 장면이 같은 날 촬영됐다는 설명이 붙었다.','각 원본에는 서로 다른 일정이 표시돼 있다. 짧게 잘라 퍼진 이미지에선 이 정보가 보이지 않는다.','X에서도 최초 캡처보다 영상 원본을 먼저 보자는 반응이 나왔다.'],
-  ['NCT WISH, 활동 마무리 무대…마지막 후렴 새 편곡','라이브 클립 공유 이어져','NCT WISH가 이번 활동의 마지막 음악방송 무대에 올랐다. 마지막 후렴의 편곡을 바꿔 멤버들이 한 줄씩 보컬을 이어가는 구성을 선보였다.','방송 직후 X에는 후렴과 엔딩 구간을 발췌한 영상이 올라왔다. 기존 무대와 달라진 편곡을 비교하는 글도 이어졌다.','무대 전체 영상은 방송사 채널에 올라왔다.']
+  ['NCT WISH, 컴백 활동 마지막 음악방송…엔딩에 단체 화음 더했다','방송사 공식 채널에서 무대 전체 공개','NCT WISH가 음악방송에서 컴백 활동 마지막 무대를 선보였다. 기존 무대와 달리 마지막 후렴을 두 차례 이어 부르고, 엔딩 직전에 멤버 전체의 화음을 더했다.','방송사 공식 채널에 마지막 무대 전체 영상이 공개됐다.'],
+  ['NCT WISH, 마지막 음악방송 무대…후렴 보컬 파트 바꿨다','방송사 공식 채널에 활동 마무리 무대 공개','NCT WISH가 음악방송에서 컴백 활동을 마무리했다. 마지막 무대에서는 타이틀곡 후렴을 기존과 다른 순서로 한 줄씩 이어 불렀다.','멤버들은 파트가 바뀌는 지점에 맞춰 대열도 바꿨다. 방송사 공식 채널에서 무대 전체 영상을 볼 수 있다.']
  ]
 ];
 const wishDeskFollow={
- 'ah-news-follow-2':['[바로잡습니다] NCT WISH 착장 비교, 서로 다른 날 촬영','영상 출처와 두 촬영일을 재확인','본지는 NCT WISH 대기실 영상과 온라인에서 공유된 착장 비교를 보도하면서 두 영상의 촬영일이 다르다는 점을 충분히 밝히지 않았습니다.','공개 영상의 원본과 일정 표기를 다시 확인한 결과, 비교된 두 장면은 서로 다른 날 촬영됐습니다.','해당 기사에 두 영상의 출처와 촬영 맥락을 추가했습니다.'],
- 'ah-news-follow-3':['NCT WISH 컴백 인터뷰…“무대에선 후렴을 다르게 들려주고 싶었어요”','타이틀곡 편곡과 라이브 준비 과정 공개','NCT WISH가 컴백 인터뷰에서 타이틀곡의 무대 버전을 준비한 과정을 공개했다. 신곡 후렴은 음원과 달리 멤버들의 목소리가 차례로 드러나도록 구성했다.','멤버들은 연습실에서 후렴을 여러 방식으로 불러 본 뒤 지금의 순서를 골랐다고 설명했다. 동선도 보컬이 바뀌는 지점에 맞춰 조정했다.','인터뷰에는 멤버들이 직접 고른 수록곡과 연습 때 즐겨 들은 부분도 소개됐다.']
+ 'ah-news-follow-3':['NCT WISH, 컴백 인터뷰 공개…“후렴을 한 줄씩 나눠 불렀다”','타이틀곡의 음원·무대 차이 공개','NCT WISH가 공식 채널에 공개한 컴백 인터뷰에서 타이틀곡의 무대 버전을 준비한 과정을 밝혔다. 멤버들은 마지막 후렴을 한 줄씩 나눠 부르면서 목소리가 바뀌는 지점마다 대열도 옮겼다고 설명했다.','공개된 인터뷰에는 멤버들이 연습실에서 후렴을 여러 방식으로 불러 본 과정과 각자 고른 추천 수록곡도 담겼다.']
 };
-const wishDeskClose=[
- ['NCT WISH 착장 게시물 재확산…공개 영상에 담긴 내용은','원본 출처 확인 없이 재공유된 캡처도','NCT WISH 활동 영상의 일부를 잘라 만든 착장 비교 게시물이 다시 X에 올라왔다. 캡처에 여러 해석이 붙으며 공유가 이어졌다.','재공유된 이미지와 달리 원본에서는 서로 다른 일정에 촬영된 장면임을 확인할 수 있다.','온라인 추측을 뒷받침할 별도의 공개 자료는 나오지 않았다.'],
- ['NCT WISH 활동 영상 재조명…촬영 경위와 무대에 관심','비교 영상 출처 확인 뒤 무대 후기 이어져','NCT WISH의 활동 마지막 무대 공개 이후 리허설 비하인드도 다시 관심을 받았다. X에는 각 영상의 촬영 일정이 담긴 원본 링크가 공유됐다.','팬들의 반응은 새 편곡과 현장 라이브로 옮겨갔다. 마지막 후렴의 보컬 배치를 앞선 무대와 비교하는 글도 이어졌다.','마지막 무대 영상과 비하인드는 각 공식 채널에서 볼 수 있다.'],
- ['NCT WISH, 마지막 무대 여운…후렴 라이브 다시 화제','무대 버전 편곡에 팬 반응 이어져','NCT WISH의 활동 마무리 무대가 공개된 뒤 마지막 후렴 라이브가 팬들 사이에서 화제를 모았다.','X에는 하이라이트에 그치지 않고 무대 전체를 다시 보자는 글과 앞선 음악방송 무대를 함께 모은 게시물이 올라왔다.','방송사 공식 채널에 공개된 영상에서는 마지막 후렴의 무대 편곡을 확인할 수 있다.']
-];
-const wishDeskOldClosing=['바깥은 아직 시끄럽다','공개된 사실만 남겼다','무대가 마지막으로 남았다'];
+function wishDeskVisible(n){
+ const id=String(n?.id);
+ return !!n&&!n.incident&&!['ah-news-2','ah-news-follow-2','ah-news-ending'].includes(id);
+}
 function wishDeskEdition(n){
  const id=String(n.id), main=/^ah-news-([0-5])$/.exec(id);
  if(main){
   const i=Number(main[1]),j=n.edition===0||n.edition===1?n.edition:Math.max(0,ahStories[i].v.findIndex(v=>v[4]===n.title));
   return wishDeskEditions[i][j];
  }
- if(id==='ah-news-ending')return wishDeskClose[Math.max(0,wishDeskOldClosing.indexOf(n.title))];
  return Object.hasOwn(wishDeskFollow,id)?wishDeskFollow[id]:null;
 }
 function wishDeskDate(n){
@@ -6370,16 +6365,15 @@ function wishDeskDate(n){
 }
 function wishDeskHead(){return '<div class="wd-mast"><b>스테이지데일리</b><span>게임 내 가상 매체</span></div>'}
 function wishDeskDetail(n){
- if(!n)return empty('기사를 찾을 수 없습니다.');
+ if(!wishDeskVisible(n))return empty('게재된 기사가 없습니다.');
  const edition=wishDeskEdition(n),title=edition?.[0]||n.title,dek=edition?.[1],ep=Number(n.ahEpisode),xid='ah-feed-'+ep;
- const hasX=Number.isInteger(ep)&&s.posts.some(p=>p.id===xid);
- const correction=String(n.id)==='ah-news-2'&&romanceState().news.find(a=>a.id==='ah-news-follow-2');
- const section=String(n.id)==='ah-news-follow-2'?'바로잡습니다':'연예 · 가요';
+ const hasX=Number.isInteger(ep)&&s.posts.some(p=>p.id===xid&&!p.text.includes('현장 매니저 같이 나온'));
+ const section='연예 · 가요';
  const paragraphs=edition?.slice(2)||String(cleanGeneratedNotice(n.body)||'').replace(/^게임 속 가상 보도\s*·\s*/u,'').split(/\n\s*\n/).filter(Boolean);
- return `<article class="romance-article-body wd-article">${wishDeskHead()}<div class="wd-section">${section}</div><h1>${esc(title)}</h1>${dek?`<div class="wd-dek">${esc(dek)}</div>`:''}<div class="wd-credit"><b>연예팀</b><time>입력 ${esc(wishDeskDate(n))}</time></div>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}${correction?`<aside class="wd-related"><b>기사 정정</b><p>두 영상의 원본과 촬영일을 추가로 확인했습니다.</p><button type="button" data-ah-link="news" data-id="${esc(correction.id)}">정정 기사 보기 ›</button></aside>`:''}${hasX?`<aside class="wd-related"><b>관련 반응</b><button type="button" data-ah-link="x" data-id="${xid}">X에서 팬 반응 보기 ›</button></aside>`:''}</article>`;
+ return `<article class="romance-article-body wd-article">${wishDeskHead()}<div class="wd-section">${section}</div><h1>${esc(title)}</h1>${dek?`<div class="wd-dek">${esc(dek)}</div>`:''}<div class="wd-credit"><b>연예팀</b><time>입력 ${esc(wishDeskDate(n))}</time></div>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}${hasX?`<aside class="wd-related"><b>관련 반응</b><button type="button" data-ah-link="x" data-id="${xid}">X에서 팬 반응 보기 ›</button></aside>`:''}</article>`;
 }
 function wishDeskIndex(isSafari){
- const ns=romanceState().news;
+ const ns=romanceState().news.filter(wishDeskVisible);
  return '<div class="wd-index">'+wishDeskHead()+'<h1>연예</h1>'+ (ns.length?ns.map(n=>{
   const e=wishDeskEdition(n);
   return `<button class="wd-row" ${isSafari?'data-act="romance-article"':'data-sub="article"'} data-id="${esc(String(n.id))}"><span>가요 · ${esc(wishDeskDate(n))}</span><b>${esc(e?.[0]||n.title)}</b>${e?.[1]?`<span>${esc(e[1])}</span>`:''}</button>`;
@@ -6391,9 +6385,9 @@ function wishDeskWeekday(day,index){
 }
 function wishDeskXCard(post){
  const m=/^ah-feed-(?:quote-)?([0-5])$/.exec(String(post?.id));
- if(!m)return '';
+ if(!m||(m[1]==='5'&&/첫 짤은|원본 정리글/u.test(post.text)))return '';
  const n=romanceState().news.find(a=>a.id==='ah-news-'+m[1]);
- if(!n)return '';
+ if(!wishDeskVisible(n))return '';
  return `<button type="button" class="wd-x-card" data-ah-link="news" data-id="${esc(n.id)}"><small>관련 기사 · 스테이지데일리</small><b>${esc(wishDeskEdition(n)?.[0]||n.title)}</b></button>`;
 }
 
@@ -7874,7 +7868,7 @@ function xSearchResultsMarkup(){
  if(query&&!accounts&&!posts.length)return socialBlank('search','검색 결과 없음','별명, @아이디, 게시물 내용으로 검색해 보세요.');
  const trends=query?'':`<div class="x-trends"><h2>실시간 트렌드</h2>
   <button data-social="x-search-term" data-index="#NCTWISH">#NCTWISH</button>
-  ${publicIncidents().map(i=>`<button data-act="romance-trend" data-id="${i.id}">#${esc(name(i.member))} · ${i.status==='press'?'기사':'목격담'}</button>`).join('')}
+  ${publicIncidents().map(i=>`<button data-act="romance-trend" data-id="${i.id}">#${esc(name(i.member))} · ${i.status==='press'?'확산 중':'목격담'}</button>`).join('')}
  </div>`;
  return trends+(accounts?`<h2 class="x-search-heading">계정</h2>${accounts}`:'')+
   (posts.length?`<h2 class="x-search-heading">게시물</h2>${posts.map(xPostNew).join('')}`:'');
@@ -9790,7 +9784,7 @@ function ahContext(d,i){
 const ahDailyMemory=[
  ['리허설 영상에서 돌아본 이유를 물어봤어요.','서로 다른 자리에서 본 리허설 영상 얘기를 했어요.','영상보다 먼저 안부를 물었어요.'],
  ['영상에 안 나온 말에 대해 얘기했어요.','어디서 산책할지 얘기했어요.','비하인드에서 했던 말의 뜻을 물어봤어요.'],
- ['재킷 사진 때문에 뭐가 불편했는지 얘기했어요.','괜찮은 척했던 얘기를 들었어요.','두 사진이 다른 날 찍혔다는 사실만 전하기로 했어요.','기사에 사진의 촬영 날짜를 바로잡아 달라고 했어요.'],
+ ['재킷 사진 때문에 뭐가 불편했는지 얘기했어요.','괜찮은 척했던 얘기를 들었어요.','두 사진이 다른 날 찍혔다는 사실만 전하기로 했어요.','X 원글에 사진의 촬영 날짜를 바로잡아 달라고 했어요.'],
  ['인터뷰에서 답할 질문을 같이 살펴봤어요.','인터뷰 말고 둘이 할 얘기를 나눴어요.','사생활 질문 대신 신곡 이야기를 하기로 했어요.'],
  ['퇴근 뒤 잠깐 볼지 얘기했어요.','먼저 온 연락에 보고 싶었다고 답했어요.','오늘은 쉬고 다음에 보기로 했어요.'],
  ['다음에도 둘이 만나고 싶다고 말했어요.','서로 어떤 마음인지 얘기했어요.','서두르지 않고 천천히 보기로 했어요.','연애로 이어가진 않겠다고 말했어요.']
@@ -10036,7 +10030,7 @@ const ahLegacyKey='wish2_phone_v1.afterhours.v1';
 const ahConversation=[
  ['그때 왜 제 쪽을 보셨어요? 잠깐 걸으면서 말해요.','그 영상 봤어요? 어느 쪽을 봤는지 궁금해요.','영상보다 괜찮으신지가 더 궁금해요. 오늘 푹 쉬세요.'],
  ['사람들이 잘라 듣는 말보다, 방금 해 준 말이 더 좋아요.','산책 좋아요. 어디서 볼까요?','사람들 해석 말고 직접 듣고 싶어요.'],
- ['지금 만나서 우리 둘이 불편한 게 뭔지부터 얘기해요.','밖에서 기다릴게요. 먼저 말해줘서 고마워요.','촬영 날짜만 알려주세요. 우리 얘기는 빼고요.','두 촬영일이 다른 걸 확인했어요. 기자에게 정정 요청할게요.'],
+ ['지금 만나서 우리 둘이 불편한 게 뭔지부터 얘기해요.','밖에서 기다릴게요. 먼저 말해줘서 고마워요.','촬영 날짜만 알려주세요. 우리 얘기는 빼고요.','두 촬영일이 다른 걸 확인했어요. 원글에 정정해 달라고 할게요.'],
  ['질문은 직접 고르세요. 저녁 약속은 그대로 지킬게요.','오늘 시간 돼요. 일 빼고 우리 얘기만 할까요?','사생활 질문은 빼고 새 곡 얘기를 먼저 전해요.'],
  ['갈게요. 자리 하나 남겨 줄래요?','저도 지금 보고 싶었어요. 잠깐 봐요.','오늘은 쉬고, 다음엔 제가 먼저 날짜 정할게요.'],
  ['다음번부터는 연애로 만나 보고 싶어요.','저도 마음 있어요. 서두르지 말고 만나 볼래요?','좋아해요. 그래도 우리 편한 속도로 가고 싶어요.','같이 보낸 시간은 좋았어요. 그래도 연애는 아닌 것 같아요.']
@@ -10069,15 +10063,52 @@ function ahArticle(i,id,title,body,edition){
  if(a.some(r=>String(r.id)===id))return;
  a.unshift({id,title,body,day:s.day,time:time(),ahEpisode:i,edition});
 }
+function ahJacketCast(ctx){
+ const lead=name(ctx.ids[0]);
+ const first=ctx.v===0?'컴백 쇼케이스 비하인드':'음악방송 출근길 영상';
+ const second=ctx.v===0?'다음 날 촬영한 자체 콘텐츠 비하인드':'이틀 뒤 촬영한 대기실 비하인드';
+ const job=ctx.v===0?'촬영 장비를 옮기던':'의상 박스를 나르던';
+ const detail=ctx.v===0?'촬영 장비':'의상 박스';
+ return {lead,first,second,job,detail};
+}
+function ahJacketPublic(ctx){
+ const {lead,first,second,job}=ahJacketCast(ctx);
+ return [
+  `첫 화면은 ${first}. 검정 재킷을 입은 ${lead} 혼자 나옵니다. 두 번째는 ${second}. 복도에서 ${lead}와 ${job} 위시 현장 매니저가 같은 프레임에 잡힙니다. 두 화면은 서로 다른 날 찍혔습니다.`,
+  `${lead}랑 위시 매니저 같이 찍힌 두 번째 짤 봄? 첫 짤이랑 재킷 똑같길래 첫 짤 찍은 날 둘이 따로 나간 거라는 인용 봤는데 원본 본 사람 있음?`,
+  `첫 짤은 ${first}고 둘째는 ${second}잖아. ${lead}랑 매니저 같이 나온 건 둘째뿐이고 둘 다 일하는 중인데 왜 두 날을 이어 붙임`
+ ];
+}
+function ahJacketPrivate(ctx,id,question=false,noArticle=false){
+ const {lead,first,second,detail}=ahJacketCast(ctx),self=id===ctx.ids[0];
+ if(!question){
+  const fact=self?`저랑 매니저님 같이 나온 복도 영상이요. ${detail} 옮기던 때예요.`:
+    `${lead}랑 매니저님 같이 잡힌 건 ${detail} 옮기던 때예요.`;
+  const tails={sakuya:'근데 다른 날 찍은 재킷 짤이랑 붙였더라고요.',riku:'근데 다른 날 찍은 짤까지 붙였던데요ㅋㅋ',yushi:'첫 짤이랑 같은 날 아니에요.',sion:'첫 짤 찍은 날이랑 겹친다고 하던데, 날짜부터 달라요.',ryo:'첫 짤은 날짜 다른데 옷만 보고 붙였나 봐요!',jaehee:'다른 날 찍은 짤이 앞에 붙어 있더라고요. 저도 처음엔 헷갈렸어여.'};
+  return fact+' '+(tails[id]||tails.yushi);
+ }
+ const together=self?'저랑 매니저님':lead+'랑 매니저님';
+ const answer=`첫 짤은 ${first}에서 ${self?'저만':lead+'만'} 나온 거예요. ${together} 같이 잡힌 건 ${second} 쪽이고요. 복도에서 ${detail} 옮기던 때예요. 같은 날 둘이 따로 나갔다는 건 짤 두 개 보고 한 얘기고요.`;
+ return noArticle?'기사 난 건 아니에요. X에서 짤 두 개가 같이 돈 거예요. '+answer:answer;
+}
 function ahPublicBeat(f,i){
  if(f.posted>=i)return;
  const ctx=ahContext(f,i),v=ahStories[i].v[ctx.v],ids=ahIds(i);
  f.posted=i;
- const xCopy=i===5&&ctx.v===0&&f.steps[2]!==3?'원본 보니까 날짜 다른데 첫 캡처만 계속 돌고 있네':v[2];
+ if(i===2){
+  const [sourceText,rumor,check]=ahJacketPublic(ctx),sourceId='ah-feed-source-2';
+  ahPost(i,sourceId,['위시 클립 정리','wish_clipnotes'],sourceText);
+  ahPost(i,ids.post,ahOutlets[i],rumor,s.posts.find(p=>p.id===sourceId));
+  const post=s.posts.find(p=>p.id===ids.post);if(post)post.jacketCopy=1;
+  ahPost(i,ids.quote,ahOutlets[(i+1)%6],check,s.posts.find(p=>p.id===ids.post));
+  return;
+ }
+ const xCopy=i===5&&ctx.v===0&&f.steps[2]!==3?ahJacketPublic(ahContext(f,2))[2]:v[2];
  ahPost(i,ids.post,ahOutlets[i],xCopy,null,true);
  const source=s.posts.find(p=>p.id===ids.post);
- ahPost(i,ids.quote,ahOutlets[(i+1)%6],i===5&&ctx.v===0&&f.steps[2]!==3?'비교짤 말고 영상 두 개 다 올라와 있음 무대나 보러 감':v[3],source);
- ahArticle(i,ids.news,v[4],wishDeskEditions[i][ctx.v].slice(2).join('\n\n'),ctx.v);
+ ahPost(i,ids.quote,ahOutlets[(i+1)%6],i===5&&ctx.v===0&&f.steps[2]!==3?'원본 정리글로 끝낼 얘기였네 이제 마지막 무대나 얘기하자':v[3],source);
+ const edition=wishDeskEditions[i][ctx.v];
+ if(edition)ahArticle(i,ids.news,edition[0],edition.slice(2).join('\n\n'),ctx.v);
 }
 function ahNativeQuote(post){
  const f=s.afterhoursFlow,source=String(post?.quote?.postId||''),i=f?.posted;
@@ -10107,6 +10138,7 @@ function ahTick(){
   const ctx=ahContext(f,i),st=ahStories[i];f.arrived=i;changed=true;
   for(let side=0;side<2;side++){
    const id=ctx.ids[side];
+   if(i===2){ahIncoming(id,id,ahChoicePrompt({i,side,ctx}),i);continue}
    if(id==='sakuya'){ahIncoming(id,id,ahChoicePrompt({i,side,ctx}),i);continue}
    if(ctx.last?.choice===id&&ctx.last.kind<=1)ahIncoming(id,id,ahFollowUp[id],i);
    const prompt=st.dm[side][i===0&&ctx.v===1?1:0];
@@ -10124,6 +10156,7 @@ function ahPromptFor(id){
 }
 function ahChoicePrompt(p){
  const {i,side,ctx}=p;
+ if(i===2)return ahJacketPrivate(ctx,ctx.ids[side]);
  if(ctx.ids[side]==='sakuya'){
   const turns=[
    ctx.v===1?'아까 이어폰 주운 거 영상에 나왔어요. 그때 할 말 있었는데.':'리허설 영상 봤어요? 마지막에 저 돌아본 거요.',
@@ -10142,7 +10175,7 @@ function ahLegacyChoicePrompt({i,side,ctx}){
  return i===0&&ctx.v===1?(side===0?'아까 이어폰 주워준 거 저였어요. 그때 말할까 하다가 이제 물어봐요. 오늘 조금 같이 걸을래요?':'팬들은 이어폰 얘기만 하던데, 저는 그 전에 표정이 더 신경 쓰였어요. 잠깐 얘기해요.') :st.dm[side][1];
 }
 function ahIsChoicePrompt(p,id,last){
- return !!p&&last?.from===id&&last.ahEpisode===p.i&&(last.text===ahChoicePrompt(p)||last.text===ahLegacyChoicePrompt(p));
+ return !!p&&last?.from===id&&last.ahEpisode===p.i&&(p.i===2||last.text===ahChoicePrompt(p)||last.text===ahLegacyChoicePrompt(p));
 }
 const ahFollowUp={
  sion:'지난번에 둘이 하던 얘기 있잖아요. 저는 그 뒤로도 가끔 생각났어요.',
@@ -10180,7 +10213,7 @@ function typedRikuRehearsal(id,text){
 function ahChoices(p){
  const arr=p.side===1?[1]:[0,2];
  if(p.side===0&&p.i===5)arr.push(3);
- if(p.side===0&&p.i===2&&(p.f.seen&3)===3)arr.push(3);
+ if(p.side===0&&p.i===2&&(p.f.seen&1))arr.push(3);
  return arr.map(index=>[index,p.i===0&&p.ctx.v===1&&index===0?'아까 이어폰 주워줘서 고마워요. 잠깐 걸을까요?':ahConversation[p.i][index]]);
 }
 function ahReplyIndex(p,text){
@@ -10331,15 +10364,14 @@ function ahWriteAfter(p,index,text,contextAnswer){
  f.steps.push(index);f.seen=0;f.nextAt=(s.day+1)*1440+(ahWhen[i+1]||9*60);
  const updated=ahContext(f,i+1);
  const old=s.posts.find(post=>post.id===keys.post);
- const response=i===2&&index>=2?'촬영일 다른 거 확인됐대요. 날짜만 보면 될 걸 왜 사생활까지 붙임':i===3&&index===2?'곡 얘기 제대로 나왔다. 편곡 처음 바뀐 부분부터 다시 들어볼 사람':updated.heat>=2?'인용마다 설명이 또 달라짐 원본 본 사람은 도대체 몇 명임':'아 진짜 이럴 때 무대 클립 올라오면 급하게 갈아타는 탐라 너무 웃겨 나도 봄';
+ const response=i===2?(index>=2?ahJacketPublic(ctx)[2]:`${ahJacketCast(ctx).lead}랑 현장 매니저 같이 나온 게 복도 영상 하나뿐인데 두 짤이 왜 하루치가 된 거임`):i===3&&index===2?'곡 얘기 제대로 나왔다. 편곡 처음 바뀐 부분부터 다시 들어볼 사람':updated.heat>=2?'인용마다 설명이 또 달라짐 원본 본 사람은 도대체 몇 명임':'아 진짜 이럴 때 무대 클립 올라오면 급하게 갈아타는 탐라 너무 웃겨 나도 봄';
  ahPost(i,keys.after,ahOutlets[(i+2)%6],response,old);
- if(i===2&&index===3)ahArticle(i,keys.follow,'정정 · 두 영상의 촬영일은 서로 달라','공개된 원본을 확인해 서로 다른 날짜의 장면임을 본문에 바로잡았다. 개인 대화나 사생활은 근거에 포함하지 않았다.');
- else if(i===3&&index===2)ahArticle(i,keys.follow,'컴백 인터뷰 · 타이틀 편곡을 바꾼 이유','새 무대 연출과 편곡을 멤버들이 직접 설명했다.');
+ if(i===3&&index===2)ahArticle(i,keys.follow,'컴백 인터뷰 · 타이틀 편곡을 바꾼 이유','새 무대 연출과 편곡을 멤버들이 직접 설명했다.');
  if(f.steps.length===ahStories.length){
   f.closed=true;const ending=ahOutcome(f);
   const line=ahWrittenEnding(id,ending.end[0]);
   ahIncoming(id,id,line,i);
-  ahArticle(i,'ah-news-ending',ending.track[0],ending.track[1].replace(/둘은 .*?했다\./u,'사적인 관계를 확인할 근거는 없었다.').replace(/공식 입장이 둘의 마음까지 설명하지는 않았다\./u,'보도는 공개된 내용만 반영했다.').replace(/마지막 개인 메시지는 공개된 기록에 없었다\./u,''));
+
  }
  save();render();
 }
@@ -10361,6 +10393,14 @@ send=function(id,text,channel='kakao'){
    if(riku.route&&p?.i===0&&p.side===1){ahWriteAfter(p,1,draft,riku.answer);return}
    ahIncoming(id,'me',draft,0);relation(id,draft,0,'kakao');ahIncoming(id,id,riku.answer,0);save();render();return;
   }
+ }
+ if(p?.i===2&&draft&&!busy.has(id)&&ahReplyIndex(p,draft)===null&&
+    /(?:누구|누가|어디서|어떤|왜|무슨|뭔\s*일|뭐.{0,6}(?:찍|나|일)|봤|뭘|착장|둘이|정말|진짜|기사|정리해)/u.test(draft)&&
+    (/(?:재킷|기사|사진|영상|짤|착장|같이.{0,6}찍|같이.{0,6}나|동행|목격)/u.test(draft)||
+     /^(?:아니\s*)?(?:그래서\s*)?(?:누가|누구|뭔\s*일|무슨\s*일|왜|뭐가)/u.test(draft))&&
+    !/(?:보고\s*싶|강아지|고양이|같이.{0,12}(?:볼까요|만나|가자))/u.test(draft)){
+  ahIncoming(id,'me',draft,2);relation(id,draft,0,'kakao');
+  ahIncoming(id,id,ahJacketPrivate(p.ctx,id,true,/기사/u.test(draft)),2);save();render();return;
  }
  const current=p?chatMessages(id).at(-1):null,otherStory=activeKakaoStory(id);
  const exactOther=otherStory?.choices.some(choice=>reactionKey(choice.text)===reactionKey(draft));
@@ -10390,7 +10430,7 @@ renderKakao=function(){
  const keys=ahIds(i);
  let links='';
  if(s.posts.some(r=>r.id===keys.post))links+='<button type="button" data-ah-link="x" data-id="'+keys.post+'">X 게시물 보기</button>';
- if(romanceState().news.some(r=>r.id===keys.news))links+='<button type="button" data-ah-link="news" data-id="'+keys.news+'">연예 기사 보기</button>';
+ if(romanceState().news.some(r=>r.id===keys.news&&wishDeskVisible(r)))links+='<button type="button" data-ah-link="news" data-id="'+keys.news+'">연예 기사 보기</button>';
  return links?h.replace('<form class="bar" id="chatForm">','<div class="ah-related" aria-label="대화에 나온 링크">'+links+'</div><form class="bar" id="chatForm">'):h;
 };
 function ahRoomPriority(id,messages){
@@ -10400,9 +10440,22 @@ function ahRoomPriority(id,messages){
  if(f.steps.length!==f.arrived)return 0;
  const rank=ahContext(f,f.arrived).ids.indexOf(id);return rank<0?0:2-rank;
 }
+function ahRefreshLegacyJacketPosts(f){
+ if(!f||f.posted<2)return;
+ const ctx=ahContext(f,2),[sourceText,rumor,check]=ahJacketPublic(ctx);
+ const old=s.posts.find(x=>x.id==='ah-feed-2');
+ if(!old||old.mine||old.jacketCopy===1)return;
+ const source={id:'ah-feed-source-2',by:'위시 클립 정리',handle:'wish_clipnotes',text:sourceText,
+   day:old.day,t:old.t,likes:0,reposts:0,comments:[],mine:false,ahEpisode:2};
+ if(!s.posts.some(x=>x.id===source.id))s.posts=retainSocialPosts([source,...s.posts]);
+ old.text=rumor;old.quote=xQuoteReference(source);old.jacketCopy=1;
+ const quote=s.posts.find(x=>x.id==='ah-feed-quote-2');
+ if(quote&&!quote.mine){quote.text=check;quote.quote=xQuoteReference(old)}
+}
 const ahBaseRender=render;
 render=function(previous){
  ahTick();
+ ahRefreshLegacyJacketPosts(s.afterhoursFlow);
  const f=s.afterhoursFlow;if(f&&f.steps.length===f.arrived&&!f.closed){
   const i=f.arrived,keys=ahIds(i);
   const bit=app==='x'&&view==='thread'&&[keys.post,keys.quote,keys.after].includes(String(selected))?1:app==='news'&&view==='article'&&String(selected)===keys.news?2:0;
