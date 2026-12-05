@@ -2832,11 +2832,13 @@ function escapePlayerName(){return String(playerName()).replace(/[.*+?^${}()|[\]
 function playerHonorificPattern(){return new RegExp('(?:매니저님|'+escapePlayerName()+'\\s*님)')}
 function validateCharacter(out,target,room,text){if(memberIds.has(target)&&privatePlanRooms.includes(room)){
   const conflict=privateLocationConflict(target,out);if(conflict)return conflict;
+ const arrivalOrder=/(?:벌써|이미|먼저|아까).{0,32}(?:도착한\s*거|도착했|와\s*(?:있|계)|왔(?:어|어요|나요))[^\n]{0,70}(?:저(?:가|는|도)|제(?:가|일)|나(?:는|도)|내가).{0,12}먼저.{0,16}(?:도착|갈|가겠)/u;
+ if(arrivalOrder.test(out))return '상대가 벌써 도착했다고 한 뒤 자신이 먼저 도착한다고 말하지 않기. 불확실한 상대 위치는 지어내지 않기';
  const here=privatePlanSlot(target),actualDate=activeDateDialogue(target);
   if(!bookedPlan(target)&&!actualDate&&/(?:약속.{0,10}(?:캘린더에|등록했|잡았)|(?:가로등|벤치).{0,24}(?:기다리고|있어요)|(?:입구.{0,14}|서 계신 거|서 있는 거).{0,14}보여요)/u.test(out))
    return '실제 약속 없이 약속 등록이나 만남, 벤치 또는 가로등을 꾸며내지 않기';
   if(here&&here.place!==s.loc&&/(?:서 계신 거|서 있는 거).{0,10}보여요/u.test(out))return '서로 다른 위치라 상대가 보인다고 답하지 않기';
- }if(!out)return '빈 응답';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*님').test(out))return '멤버가 어색한 이름+님 호칭 사용';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*매니저님').test(out))return '멤버가 이름과 매니저님을 겹쳐 부름';if(memberIds.has(target)&&aiTonePattern.test(out))return '상담원 같은 AI 말투와 상투적 감탄';if(memberIds.has(target)&&fakeLaughPattern.test(out))return '과장된 웃음소리';if(memberIds.has(target)&&mixedRegisterPattern.test(out))return '반말과 높임말이 섞인 문장';if(memberIds.has(target)&&managerSecretPattern.test(out))return '대화 상대인 매니저에게 비밀을 지켜 달라는 모순';if(isDirectMessageApp(room)&&privateAccountBlunder.test(out))return '이미 들어와 있는 비공개 계정 DM에서 계정을 밖에서 알아본 것처럼 되물음';if(new RegExp('(?:'+escapePlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]').test(out))return '여러 화자 또는 이름 접두어';if(room!=='scene'&&/\r|\n/.test(out))return '메시지 여러 개';if(memberIds.has(target)&&memberRoleError.test(out)&&!playerHonorificPattern().test(out)&&!/(?:했어요|하셨어요|받았어요|받으셨어요|끝났어요)\?$/.test(out))return '아이돌이 매니저 업무를 자신의 일로 서술';if(target==='staff'&&/^팀장님[!,.\s]/.test(out))return '팀장과 플레이어 역할 혼동';if(/뭐\s*(?:해|하|하고)|어디\s*(?:야|에|있)|밥\s*(?:먹|은)/.test(text)&&/^(?:네[,.]?\s*)?(?:확인했어요|알겠습니다|알겠어요|확인했습니다)[.!]?$/u.test(out))return '질문에 직접 답하지 않음';return ''}
+ }if(!out)return '빈 응답';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*님').test(out))return '멤버가 어색한 이름+님 호칭 사용';if(memberIds.has(target)&&new RegExp(escapePlayerName()+'\\s*매니저님').test(out))return '멤버가 이름과 매니저님을 겹쳐 부름';if(memberIds.has(target)&&aiTonePattern.test(out))return '상담원 같은 AI 말투와 상투적 감탄';if(memberIds.has(target)&&fakeLaughPattern.test(out))return '과장된 웃음소리';if(memberIds.has(target)&&(mixedRegisterPattern.test(out)||new RegExp(escapePlayerName()+'[야아](?=[,!?\\s])[^.!?\\n]{0,70}(?:어요|아요|에요|예요|세요|지요|가요|와요|해요|돼요|죠)(?=$|[^가-힣])').test(out)))return '반말과 높임말이 섞인 문장';if(memberIds.has(target)&&managerSecretPattern.test(out))return '대화 상대인 매니저에게 비밀을 지켜 달라는 모순';if(isDirectMessageApp(room)&&privateAccountBlunder.test(out))return '이미 들어와 있는 비공개 계정 DM에서 계정을 밖에서 알아본 것처럼 되물음';if(new RegExp('(?:'+escapePlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]').test(out))return '여러 화자 또는 이름 접두어';if(room!=='scene'&&/\r|\n/.test(out))return '메시지 여러 개';if(memberIds.has(target)&&memberRoleError.test(out)&&!playerHonorificPattern().test(out)&&!/(?:했어요|하셨어요|받았어요|받으셨어요|끝났어요)\?$/.test(out))return '아이돌이 매니저 업무를 자신의 일로 서술';if(target==='staff'&&/^팀장님[!,.\s]/.test(out))return '팀장과 플레이어 역할 혼동';if(/뭐\s*(?:해|하|하고)|어디\s*(?:야|에|있)|밥\s*(?:먹|은)/.test(text)&&/^(?:네[,.]?\s*)?(?:확인했어요|알겠습니다|알겠어요|확인했습니다)[.!]?$/u.test(out))return '질문에 직접 답하지 않음';return ''}
 // Remove redundant standalone opening fillers in text messages only; preserve meaningful words.
 function trimOpeningFiller(out,room){
  if(room!=='kakao'&&room!=='group'&&!isDirectMessageApp(room))return out;
@@ -2901,7 +2903,7 @@ async function characterGem(target,text,room,callTurns=[]){
   allowPlayful=canUseSionEnding(recent);
  }
  const isMember=memberIds.has(target),japanese=isMember&&wantsJapaneseReply(text);
- const rules=characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 멤버 위치는 currentMemberLocation, 상대 위치는 currentPlayerLocation만 사용한다. 이전 날짜의 대화에 나온 장소는 지금 위치가 아니다. 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
+ const rules=characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 멤버 위치는 currentMemberLocation, 상대 위치는 currentPlayerLocation만 사용한다. 이전 날짜의 대화는 명시적으로 다시 언급할 때만 이어가고, 거기에 나온 장소나 약속을 오늘 일로 가정하지 않는다. 어디 있는지 물으면 먼저 멤버 자신의 실제 위치나 이동 목적지만 답한다. 상대가 어디 도착했다고 추측하지 않는다. 같은 목적지에 상대가 벌써 도착했다고 한 뒤 자신이 먼저 도착할 수 있다고 말하지 않는다. 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
 [카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
  let reason='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
@@ -5376,11 +5378,25 @@ function privateLocationHistory(id,channel){
  if(channel==='call')return (activeCall?.turns||[]).map(t=>({from:t.role==='model'?id:'me',text:t.parts?.[0]?.text||'',day:s.day}));
  return chatMessages(id,channel);
 }
+function asksCurrentPrivateLocation(id,text){
+ let line=String(text||'').normalize('NFKC').trim().replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
+ const pre=/^(?:(?:아니|근데|그럼)[,\s]*|(?:혹시|지금|현재)\s*)+/u;
+ line=line.replace(pre,'');
+ const n=name(id);
+ if(n&&line.startsWith(n)){
+  line=line.slice(n.length).replace(/^(?:씨|형|님|야|아)?(?=[,\s]|어디|지금|혹시)[,\s]*/u,'').replace(pre,'');
+ }
+ if(/^어딨(?:어(?:요)?|나(?:요)?|으세요|음|니)?$/u.test(line))return true;
+ return /^(?:어디(?:에|서)?\s*(?:있(?:어(?:요)?|나요|으세요|니|음)|예요|에요|야|쉬고\s*있어요)|대기실(?:에\s*있어요|이에요)|숙소(?:에\s*있어요|예요)|(?:숙소|대기실)(?:에)?\s*(?:아니에요|있어요))$/u.test(line);
+}
 function privatePresenceReply(id,text,channel){
  const line=String(text||'').normalize('NFKC').trim();
  const clean=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
- const ask=/^(?:(?:아니|근데|그럼|지금|아까|사쿠야|리쿠|유우시|시온|재희|료)[,?？\s]*)*(?:어디(?:에|서)?\s*(?:있(?:어|어요|나요|으세요)|예요|야|쉬고\s*있어요)|지금\s*대기실(?:에\s*있어요|이에요)|지금\s*숙소(?:에\s*있어요|예요)|숙소(?:에|예요)?\s*(?:아니에요|있어요)|대기실(?:에|이에요)?\s*(?:아니에요|있어요))$/u.test(clean);
- if(ask)return privateLocationSentence(id);
+ if(asksCurrentPrivateLocation(id,clean)){
+  const fact=privateLocationFact(id);
+  if(fact?.kind==='travel'&&fact.destination==='본사'&&id==='riku')return '저 지금 본사 가는 중이에요.';
+  return privateLocationSentence(id,fact);
+ }
  const absence=/^(?:(?:어|엥|응|아니|왜|거기|여기|근데|아무도|사쿠야가?|리쿠가?|유우시가?|시온이가?|재희가?|료가?)[?!？！,.\s]*)*(?:없(?:는데(?:요)?|어요|어)|안\s*보여(?:요)?|못\s*찾겠(?:어|어요)|어디로\s*갔어요)$/u.test(clean);
  const inquiry=/^(?:(?:지금|혹시|거기)[,?？\s]*)*(?:어느\s*쪽에\s*(?:있어요|왔어요|도착했어요)|지금\s*어디\s*가면\s*돼요)$/u.test(clean);
  const yes=/^(?:네|넵|응|알겠어요|좋아요)$/u.test(clean);
