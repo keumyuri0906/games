@@ -1270,6 +1270,7 @@ function go(a,v='',id=''){
  if(a==='life'&&v==='talk'&&!canTalkHere(id)){toast('지금 이곳에서 만날 수 없어요.');return}
  if(app!==a||view!==v||selected!==id)history.push([app,view,selected,{key:screenViewKey(),positions:captureScreenScroll()}]);
  app=a;view=v;selected=id;search='';
+ if(a==='life'&&!v&&tryPrivatePlanArrival())return;
  if(a==='weverse')seedTodayWeverse();
  if(a==='kakao'&&v==='chat')repairSavedKakaoConversation(id);
  markAppNotificationsRead(a,v,id);
@@ -2403,7 +2404,12 @@ function selectGroupSpeaker(text){const directed=M.filter(m=>new RegExp('(?:^|[\
  const previous=previousDialogueTurn('group','group',text);
  if(clarificationRequest(text)&&previous&&(previous.speakerId==='staff'||memberIds.has(previous.speakerId)))return previous.speakerId;
  if(/배차|정산|인수인계|연차|업무\s*보고|출근\s*장소/.test(text))return 'staff';const last=(s.chats.group||[]).filter(x=>memberIds.has(x.from)).at(-1)?.from;const i=M.findIndex(m=>m.id===last);return M[(i+1)%M.length].id}
-function validateCharacter(out,target,room,text){
+function validateCharacter(out,target,room,text){if(memberIds.has(target)&&privatePlanRooms.includes(room)){
+  const here=privatePlanSlot(target),actualDate=activeDateDialogue(target);
+  if(!bookedPlan(target)&&!actualDate&&/(?:약속.{0,10}(?:캘린더에|등록했|잡았)|(?:가로등|벤치).{0,24}(?:기다리고|있어요)|(?:입구.{0,14}|서 계신 거|서 있는 거).{0,14}보여요)/u.test(out))
+   return '실제 약속 없이 약속 등록이나 만남, 벤치 또는 가로등을 꾸며내지 않기';
+  if(here&&here.place!==s.loc&&/(?:서 계신 거|서 있는 거).{0,10}보여요/u.test(out))return '서로 다른 위치라 상대가 보인다고 답하지 않기';
+ }
  if(!out)return '빈 응답';
  if(memberIds.has(target)&&new RegExp(escapedPlayerName()+'\\s*님','u').test(out))return '멤버가 어색한 이름+님 호칭 사용';
  if(new RegExp('(?:'+escapedPlayerName()+'|한서연(?: 팀장)?|시온|리쿠|유우시|재희|료|사쿠야)\\s*[:：]','u').test(out))return '여러 화자 또는 이름 접두어';
@@ -2483,7 +2489,7 @@ async function characterGem(target,text,room,callTurns=[]){
   allowPlayful=canUseSionEnding(recent);
  }
  const isMember=memberIds.has(target),japanese=isMember&&wantsJapaneseReply(text);
- const rules=characterRules(target,room,allowPlayful)+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
+ const rules=characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
 [카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
  let reason='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
@@ -2637,7 +2643,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
  const alarms=new Set(s.alarms.filter(a=>a.on&&/^\d\d:\d\d$/.test(a.t)).map(a=>Number(a.t.slice(0,2))*60+Number(a.t.slice(3))));
  const planBeats=new Set();
  for(const e of s.events)if(e.plan&&e.state==='booked'){
-  const due=e.day*1440+e.min;planBeats.add(due-30);planBeats.add(due+61);
+  const due=e.day*1440+e.min;planBeats.add(due-30);planBeats.add(due);planBeats.add(due+61);
  }
  const deadlines=[...planBeats,...s.orders.filter(o=>o.status!=='완료').map(o=>o.eta)];
  for(let day=s.day;day<=Math.floor(end/1440);day++)for(let i=0;i<memberActivityWindows.length;i++){
@@ -2730,6 +2736,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
   romanceTick();
  }
  save();
+ if(draw&&tryPrivatePlanArrival())return;
  if(draw&&!document.activeElement?.matches('input,textarea,select')&&!activeCall&&!busy.size){
   if(background)renderWhenScrollSettles();
   else render();
@@ -4128,7 +4135,7 @@ const actionBeforeSM=action;action=async function(b){const a=b.dataset.act,id=b.
 
 // Fictional relationship simulation. Public evidence and private relationship state remain separate.
 function romanceState(){const r=s.romance??={dates:[],incidents:[],news:[],lastTick:0};r.dates??=[];r.incidents??=[];r.news??=[];return r}
-const dateChoices=[{id:'cafe',title:'카페에서 잠깐 만나기',place:'카페',risk:2,mins:45,desc:'사람이 오가는 공간에서 가볍게 이야기한다.'},{id:'walk',title:'저녁 산책',place:'공원',risk:1,mins:40,desc:'일정을 마친 뒤 함께 걷는다.'},{id:'quiet',title:'조용한 식사',place:'식당',risk:1,mins:60,desc:'한적한 자리에서 식사하며 이야기한다.'},{id:'call',title:'집에서 전화하기',place:'집',risk:0,mins:0,desc:'서로 이동하지 않고 통화한다.'}];
+const dateChoices=[{id:'dormfront',title:'숙소 앞에서 잠깐 보기',place:'숙소',risk:0,mins:20,desc:'숙소 안이 아니라 입구 앞에서 잠깐 이야기한다.'},{id:'cafe',title:'카페에서 잠깐 만나기',place:'카페',risk:2,mins:45,desc:'사람이 오가는 공간에서 가볍게 이야기한다.'},{id:'walk',title:'저녁 산책',place:'공원',risk:1,mins:40,desc:'일정을 마친 뒤 함께 걷는다.'},{id:'quiet',title:'조용한 식사',place:'식당',risk:1,mins:60,desc:'한적한 자리에서 식사하며 이야기한다.'},{id:'call',title:'집에서 전화하기',place:'집',risk:0,mins:0,desc:'서로 이동하지 않고 통화한다.'}];
 const publicIncidents=()=>romanceState().incidents.filter(i=>i.status!=='closed');
 // Only pass events that already have a public X post to simulated fans.
 function xPublicFanIssue(issueId){
@@ -4239,16 +4246,16 @@ const romanceSafari=renderSafari;renderSafari=function(){if(view==='news')return
 const romanceFan=fanReaction;fanReaction=function(text){if(s.profile.x?.private)return;const p=s.posts[0];if(!p)return;const m=M.find(m=>text.includes(m.n));if(m&&/목격|데이트|같이\s*(?:봤|있)|열애|사귀/.test(text)){p.comments.push({by:'위시로그',text:'확인된 내용인지 먼저 알려줘'},{by:'초록별',text:'추측으로 실명이나 사생활 퍼뜨리지 말자'});p.likes+=8;p.reposts+=3;if(s.met&&/봤|목격/.test(text))romanceNotice(m.id,'공개 게시물에서 언급된 장소');return}romanceFan(text)};
 // Planned meetings are the same records in the calendar, chats and relationship screen.
 function bookedPlan(id){return s.events.find(e=>e.plan===id&&e.state==='booked')}
-function planLabel(e){return 'DAY '+e.day+' '+time(e.min)+' · '+dateChoices.find(d=>d.id===e.choice).place}
+function planLabel(e){return 'DAY '+e.day+' '+time(e.min)+' · '+privatePlanLabel(e.choice)}
 function spokenPlan(e){
  const when=e.day===s.day?'오늘':e.day===s.day+1?'내일':e.day===s.day+2?'모레':(cal27Date(e.day).getUTCMonth()+1)+'월 '+cal27Date(e.day).getUTCDate()+'일';
  const hour=Math.floor(e.min/60),mins=e.min%60,place=dateChoices.find(d=>d.id===e.choice).place;
- return when+' '+(hour<12?'오전 ':'오후 ')+(hour%12||12)+'시'+(mins===30?' 반':mins?' '+mins+'분':'')+' '+place;
+ return when+' '+(hour<12?'오전 ':'오후 ')+(hour%12||12)+'시'+(mins===30?' 반':mins?' '+mins+'분':'')+' '+privatePlanLabel(e.choice);
 }
 function finishPlan(e,state){
  delete e.pendingChat;
  if(e.anniversary&&state!=='변경')s.rel[e.plan].anniversary='일주일 기념 약속 · '+state;
- e.state=state;e.t=name(e.plan)+' · '+dateChoices.find(d=>d.id===e.choice).place+' 약속 ('+state+')'}
+ e.state=state;e.t=name(e.plan)+' · '+privatePlanLabel(e.choice)+' 약속 ('+state+')'}
 function planClash(day,min,choice,except){
  const length=dateChoices.find(d=>d.id===choice).mins;
  if(s.met&&day>s.day&&teamDayPlan(day).some(e=>min<e.min+e.duration&&min+length>e.min))return true;
@@ -4278,10 +4285,13 @@ function bookOffer(id,offer){
  if(offer.day*1440+offer.min<=s.day*1440+s.min||offer.min<0||offer.min+d.mins>=1440)return '그 시간에는 만나기 어려워요. 다른 시간으로 정해요.';
  if(planClash(offer.day,offer.min,offer.choice,old))return '그 시간엔 다른 일정이 있어요. 다른 시간은 어때요?';
  if(old&&old.day===offer.day&&old.min===offer.min&&old.choice===offer.choice){delete s.rel[id].offer;return spokenPlan(old)+'에서 보기로 한 거 기억하고 있어요.'}
- if(old)finishPlan(old,'변경');
  const confirmation=memberMessages[id].book(spokenPlan(offer));
- s.events.push({plan:id,state:'booked',choice:d.id,confirmation,...(old?.anniversary?{anniversary:true}:{}),day:offer.day,min:offer.min,t:name(id)+' · '+d.place+' 약속',where:'개인 비밀 일정'});
- delete s.rel[id].offer;
+ const changes={plan:id,state:'booked',coordinationPrivate:true,choice:d.id,confirmation,day:offer.day,min:offer.min,t:name(id)+' · '+privatePlanLabel(d.id)+' 약속',where:'개인 비밀 일정'};
+ if(old){
+  delete old.pendingChat;delete old.reminded;delete old.duration;
+  Object.assign(old,changes);
+ }else s.events.push(changes);
+ delete s.rel[id].offer;delete s.rel[id].planDraft;
  return confirmation;
 }
 // These brief replies cover complete statements when free-form AI chat is disconnected.
@@ -4836,10 +4846,10 @@ function scriptedDialogue(id,text,channel,currentIncluded=true){
  if(id==='staff'){const schedule=staffScheduleReply(text);if(schedule)return schedule}
  const dateReply=dateDialogueReply(id,text,channel);
  if(dateReply)return dateReply;
- const story=storyChoiceReply(id,text,channel);
- if(story)return story;
  const planned=planDialogue(id,text,channel);
  if(planned)return planned;
+ const story=storyChoiceReply(id,text,channel);
+ if(story)return story;
  const previous=previousDialogueTurn(id,channel,text,currentIncluded);
  const clarification=clarifyRestAlarm(id,text,previous);
  if(clarification)return clarification;
@@ -4853,49 +4863,134 @@ function scriptedDialogue(id,text,channel,currentIncluded=true){
  if(care)return care;
  return familiarReplies[id][kind];
 }
+// Private conversations, the itinerary and the calendar use a single appointment per member.
+const privatePlanRooms=['kakao','x','instagram','sms','call','scene'];
+const privatePlanTime=/\d{1,2}\s*(?:시|:\d{2})/u;
+const privatePlanDay=/오늘|내일|모레|[일월화수목금토]요일/u;
+const privatePlanPlace=(line)=>/숙소\s*(?:앞|입구|로비|근처)?/u.test(line)?'dormfront':/카페|커피/u.test(line)?'cafe':/공원|산책|걸을/u.test(line)?'walk':/식당|밥|식사|먹으/u.test(line)?'quiet':'';
+const privatePlanLabel=choice=>choice==='dormfront'?'숙소 앞':dateChoices.find(d=>d.id===choice)?.place;
+function privatePlanSlot(id){
+ const plan=bookedPlan(id);
+ if(!plan||plan.day!==s.day||s.min<plan.min||s.min>=plan.min+20)return null;
+ if(memberNeedsSpace(id)||currentFeeling(s.rel[id])==='mending')return null;
+ if(planClash(s.day,s.min,plan.choice,plan))return null;
+ const choice=dateChoices.find(d=>d.id===plan.choice);
+ return choice?.mins?{plan,choice,place:choice.place,label:privatePlanLabel(plan.choice)}:null;
+}
+function privatePlanArrivalText(id,line,old){
+ const t=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
+ const arrival=/^(?:(?:저|저는|나|난)\s*)?(?:(?:여기|거기|숙소\s*앞|공원|카페|식당|입구|벤치)\s*(?:에|으로|쪽에)?\s*)?(?:도착했(?:어|어요|습니다)|왔(?:어|어요|습니다))$/u.test(t);
+ const where=/^(?:지금\s*)?어디(?:에\s*있(?:어요|나요)|예요|야)$/u.test(t);
+ if(where){
+  const presence=typeof memberPresence==='function'?memberPresence(id):meetingPlace(id);
+  if(presence?.kind==='travel'||presence?.place==='이동 중')return '지금 '+(presence.destination||presence.to||'다음 장소')+' 쪽으로 이동 중이에요.';
+  if(presence?.place)return presence.place+(presence.kind==='busy'&&!presence.available?'에서 일정 중이에요.':'에 있어요.');
+  return '아직 만날 수 있는 시간은 아니에요.';
+ }
+ const seeking=/^(?:지금\s*)?(?:(?:왜\s*안\s*(?:와|와요|오세요)|(?:어디|어느\s*쪽)(?:에|까지|으로)?\s*(?:도착했(?:어|어요|나요)|왔(?:어|어요|나요)|있(?:어|어요|나요)|가면\s*돼요)|(?:아직|다)\s*(?:왔(?:어|어요|나요)|도착했(?:어|어요|나요))|(?:저|나)\s*보여(?:요)?))$/u.test(t);
+ if(!arrival&&!seeking)return '';
+ const date=romanceState().dates.findLast(d=>d.member===id&&d.day===s.day&&d.min<=s.min&&s.min<=d.min+(dateChoices.find(c=>c.id===d.choice)?.mins||0)+15);
+ if(date&&s.loc===date.place)return id==='sakuya'?'어, 저도 여기 있어요.':'저도 여기 있어요.';
+ if(!old)return id==='sakuya'?'우리 시간 정했어요? 지금 잡힌 약속은 없어요.':'아직 잡힌 약속이 없어요. 어디서 몇 시에 볼까요?';
+ const now=s.day*1440+s.min,due=old.day*1440+old.min,label=privatePlanLabel(old.choice);
+ if(now<due)return spokenPlan(old)+'에서 보기로 했어요. 아직 약속 시간 전이에요.';
+ if(s.loc!==dateChoices.find(d=>d.id===old.choice)?.place)return '우리 보기로 한 곳은 '+label+'이에요.';
+ if(!privatePlanSlot(id))return now>=due+20?'약속 시간이 지나서 지금은 만나기 어려워요.':'지금은 바로 만나기 어려워요. 조금 있다가 다시 얘기해요.';
+ return id==='sakuya'?label+'에서 봐요. 저도 왔어요.':label+'에 왔어요. 여기서 봐요.';
+}
 function planDialogue(id,text,channel){
- const r=s.rel[id];if(!r||!s.met||!privateRoutes[id])return '';
- const line=text.trim(),now=s.day*1440+s.min,old=bookedPlan(id);
- if(/자고\s*(?:했|하|말)|면\s*좋겠|친구(?:랑|와)|누구랑|누구와|약속.{0,5}취소.{0,5}(?:아니|안\s*해|하지\s*마)|못\s*가는\s*건\s*아니/.test(line))return '';
+ const r=s.rel[id];
+ if(!r||!s.met||!privateRoutes[id]||!privatePlanRooms.includes(channel))return '';
+ const line=String(text||'').normalize('NFKC').trim(),clean=line.replace(/[.!~…ㅎㅋ\s]+$/u,'').trim();
+ if(!clean||/자고\s*(?:했|하|말)|면\s*좋겠|친구(?:랑|와)|누구랑|누구와|약속.{0,5}취소.{0,5}(?:아니|안\s*해|하지\s*마)|못\s*가는\s*건\s*아니/u.test(line))return '';
+ const now=s.day*1440+s.min,old=bookedPlan(id),last=previousMemberLine(id,channel);
  if(r.offer&&r.offer.day*1440+r.offer.min<=now)delete r.offer;
- const last=previousMemberLine(id,channel);
- const waiting=r.offer?.channel===channel;
- const answering=waiting&&(r.offer.prompt?last===r.offer.prompt:/괜찮으면 그때 봐|내일 19시 괜찮아요/.test(last));
- const clean=line.replace(/[.!~…ㅎㅋ\s]+$/u,'').trim();
+ if(r.planDraft&&(now-r.planDraft.at>720||s.day>r.planDraft.day))delete r.planDraft;
+ const offer=r.offer,draft=r.planDraft;
+ const ref=/(?:우리|그|아까|방금|내일|오늘)?\s*(?:약속|그때|그\s*시간|그\s*장소)/u.test(clean);
+ const seesOffer=offer&&(last===offer.prompt||offer.channel===channel&&!offer.prompt&&/괜찮으면 그때 봐|내일 19시 괜찮아요/u.test(last));
  const cancel=/^(?:(?:우리|오늘|내일|모레|이번|그|저녁|카페|산책)\s*)*약속(?:은|을|이|만)?\s*(?:취소(?:해|해요|할게요?|하자|해줘|할래요?|해주세요|할까요)?|못\s*(?:가요?|가겠어요|지켜요))$/u.test(clean);
  const decline=/^(?:(?:미안(?:해요?)?|네|저|오늘|내일|그때)(?:은|는)?[,\s]*)*(?:못\s*(?:가요?|가겠어요|갈 것 같아요|만나요)|다음에\s*(?:봐요|보자|만나요)|어려워요)$/u.test(clean);
- const bookedReply=old&&(last===old.confirmation||last.includes(spokenPlan(old))&&/에서 봐요|보기로/.test(last))&&(!/내일|오늘|모레|요일/.test(clean)||planDay(clean)===old.day);
- if((old||waiting)&&(cancel||(answering||bookedReply)&&decline)){
-  if(old&&(!waiting||cancel))finishPlan(old,'취소');
-  delete r.offer;rememberFeeling(r,'lingering');
-  return old&&old.state==='booked'?'그럼 원래대로 '+spokenPlan(old)+'에서 봐요.':'알겠어요. 이번 약속은 비워 둘게요.';
+ const bookedAnswer=old&&(last===old.confirmation||last.includes(spokenPlan(old))&&/에서 봐요|보기로/u.test(last))
+  &&(!privatePlanDay.test(clean)||planDay(clean)===old.day);
+ if((old||offer||draft)&&(cancel||((seesOffer||bookedAnswer)&&decline))){
+  if(old&&(cancel||!offer))finishPlan(old,'취소');
+  delete r.offer;delete r.planDraft;rememberFeeling(r,'lingering');
+  return old&&old.state==='booked'?'그럼 원래대로 '+spokenPlan(old)+'에서 봐요.':'알겠어요. 이번엔 안 만나는 걸로 해요.';
  }
- if(r.offer&&(r.stage<1||memberNeedsSpace(id)))delete r.offer;
- const explicit=/^(?:그\s*(?:약속|시간)\s*(?:좋아|괜찮아)|그때\s*(?:봐|보자)|약속\s*(?:좋아|잡자))(?:요)?$/u.test(clean);
- const yes=/^(?:응[, ]*|네[, ]*)?(?:응|네|넵|그래|좋아|좋지|그러자|좋습니다|알겠어요)(?:요)?$/u.test(clean);
- if(r.offer&&waiting&&(explicit||answering&&yes))return bookOffer(id,r.offer);
- const timeAnswer=/^(?:오전|오후|저녁|밤)?\s*\d{1,2}(?:\s*시(?:\s*(?:반|\d{1,2}\s*분))?|:\d{2})\s*(?:에|로|가|는)?\s*(?:하자|해요|봐요|보자|괜찮아요|어때요?|좋아요|요)?[?？]?$/u;
- if(r.offer&&answering&&timeAnswer.test(clean))return bookOffer(id,{...r.offer,min:planMinute(line,r.offer.min)});
- const when=/오늘|내일|모레|요일|\d{1,2}\s*(?:시|:\d{2})/.test(line);
- if(/(?:뭐|무엇|누가|어디서|몇\s*명).{0,8}(?:먹|만나)|(?:날씨|컨디션|몸|기분|옷).{0,4}어때/.test(line))return '';
- if(/(?:일정|촬영|연습|인터뷰|출근|회의|학교)(?:을|를|가|이|에|는)?\s*(?:미루|바꾸|갈래|가자)|하자고|갈 거|취소.{0,6}(?:말|않)/.test(line))return '';
- const activity=/카페|커피|산책|식당|밥|식사|걷|걸을/.test(line);
- const direct=/(?:만나자|만날래(?:요)?|만나실래요|보자|볼래(?:요)?|먹자|먹을래(?:요)?|걸을래(?:요)?)[?？.!~ㅎㅋ\s]*$/u.test(line);
- const joint=/(?:같이|우리|둘이)/.test(line)||activity;
- const invite=direct||joint&&/(?:가자|갈래(?:요)?|갈까요|봐요|먹어요|만나요|어때(?:요)?|산책(?:해요|하자|할래(?:요)?|할까요))[?？.!~ㅎㅋ\s]*$/u.test(line);
- const move=(old||waiting)&&/(?:약속|시간|\d\s*시로|\d{2}:\d{2}로).{0,8}(?:미루|미뤄|바꾸|바꿔)/.test(line);
- const invitation=invite||move;
- if(!when||!invitation||/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고|만약/.test(line))return '';
- if(r.stage<1||memberNeedsSpace(id))return '아직은 둘이 약속 잡기 조금 어려워요.';
- const choice=/산책|걷|걸을/.test(line)?'walk':/카페|커피/.test(line)?'cafe':/밥|식사|먹|저녁/.test(line)?'quiet':old?.choice||privateRoutes[id].place;
- const prior=old||r.offer,proposal={choice,day:planDay(line,prior?.day??s.day),min:planMinute(line,prior?.min),channel};
- if(proposal.min<0||proposal.day*1440+proposal.min<=now||proposal.min+dateChoices.find(d=>d.id===choice).mins>=1440)return '몇 시로 다시 잡을까요?';
- if(planClash(proposal.day,proposal.min,choice,old))return '그 시간엔 일정이 겹쳐요. 다른 시간으로 잡을까요?';
- if(/\d{1,2}\s*(?:시|:\d{2})/.test(line))return bookOffer(id,proposal);
- proposal.prompt=memberMessages[id].offer(spokenPlan(proposal));
- r.offer=proposal;
- return proposal.prompt;
+ const yes=/^(?:(?:그\s*(?:시간|약속)(?:으로)?\s*)?(?:네|넵|응|그래|좋아요?|알겠어요|괜찮아요?|그러자|좋습니다)|(?:그때|거기서)\s*(?:봐요?|보자)|약속\s*(?:좋아요?|잡아요|잡자))$/u.test(clean);
+ const cannotBook=r.stage<1||memberNeedsSpace(id)||currentFeeling(r)==='mending';
+ if(offer&&(seesOffer||ref)&&yes){
+  if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
+  delete r.planDraft;return bookOffer(id,offer);
+ }
+ if(/(?:일정|촬영|연습|회의|출근|인터뷰)(?:을|를|가|이|에|는)?\s*(?:미루|바꾸|옮기|가자|갈래)/u.test(line))return '';
+ const arrival=privatePlanArrivalText(id,clean,old);
+ if(arrival)return arrival;
+ if(old&&/(?:약속).{0,16}(?:언제|몇\s*시|어디)/u.test(clean))return spokenPlan(old)+'에서 보기로 했어요.';
+ const venue=privatePlanPlace(line),hasTime=privatePlanTime.test(line);
+ const invite=/(?:만나(?:자|요|실래요|볼까요)|만날래(?:요)?|만날까요|보자|봐요|볼래(?:요)?|볼까요|갈래(?:요)?|갈까요|가자|산책(?:할래(?:요)?|할까요|해요|하자)|먹을래(?:요)?|먹자|먹어요|걸을래(?:요)?)[?？.!~ㅎㅋ\s]*$/u.test(line);
+ const change=(old||offer||draft)&&((ref||hasTime||venue)&&/(?:미루|미뤄|바꾸|바꿔|옮기|옮겨|조정)/u.test(line));
+ const anchor=venue||hasTime||privatePlanDay.test(line)||/이따|지금|우리\s*둘이|같이/u.test(line);
+ const shortSlot=/^(?:(?:오늘|내일|모레|그럼|그러면|저녁|오후|오전|밤|아침|새벽)[,\s]*)*\d{1,2}(?:\s*시(?:\s*(?:반|\d{1,2}\s*분))?|:\d{2})(?:\s*(?:에|로|가|은|는|쯤))?\s*(?:어때요?|괜찮아요?|좋아요?|봐요|보자|해요|하자|요)?[?？]?$/u.test(clean);
+ const draftAnswer=draft&&(draft.channel===channel&&last===draft.prompt||ref||venue||shortSlot||draft.clockGuess!=null&&/^(?:아침|오전|오후|저녁|밤|새벽)/u.test(line));
+ const periodAnswer=draft?.clockGuess!=null&&/^(?:아침|오전|오후|저녁|밤|새벽)(?:에|으로|로|이요|요)?[?？]?$/u.test(clean);
+ const namedVenue=venue&&/^(?:(?:숙소\s*(?:앞|입구|로비|근처)?|공원|카페|식당)(?:에서|으로|로|에)?\s*)(?:요|어때요|괜찮아요)?[?？]?$/u.test(clean);
+ const moveTime=old&&ref&&hasTime;
+ if(!(invite&&anchor||change||moveTime||draftAnswer&&(shortSlot||namedVenue||periodAnswer||hasTime&&venue)||(seesOffer||ref&&offer)&&shortSlot))return '';
+ if(/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고\s*(?:만나지|보지)|만약|어디서\s*(?:먹|만나)/u.test(line))return '';
+ if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
+ const prior=draft||offer||old;
+ const day=planDay(line,prior?.day??s.day);
+ const choice=venue||prior?.choice||'';
+ let min=hasTime?planMinute(line,offer?.min??old?.min??(draft?.period==='pm'?1140:undefined)):draft?.min;
+ if(!hasTime&&min==null&&change&&old&&venue)min=old.min;
+ if(!hasTime&&min==null&&/지금/u.test(line))min=s.min+1;
+ const clockGuess=hasTime?min:draft?.clockGuess;
+ if(periodAnswer)min=draft.clockGuess%720+(/오후|저녁|밤/u.test(clean)?720:0);
+ const hasPeriod=/아침|오전|오후|저녁|밤|새벽/u.test(line)||/(?:\d{1,2}:\d{2})/u.test(line);
+ if(hasTime&&!hasPeriod&&!offer&&!old){
+  if(draft?.period==='pm'&&min<720)min+=720;
+  else if(day===s.day&&min>=0&&min<720&&min<=s.min&&min+720>s.min)min+=720;
+  else if(min>=0&&min<720&&!draft?.period)min=null;
+ }
+ if(!choice||min==null){
+  const prompt=!choice?'어디서 볼까요?':hasTime?'오전이에요, 오후예요?':'몇 시쯤 볼까요?';
+  r.planDraft={day,choice,min:min??null,at:now,channel,prompt,clockGuess,period:/오후|녁|밤/u.test(line)?'pm':/오전|아침|새벽/u.test(line)?'am':draft?.period};
+  return prompt;
+ }
+ const proposal={choice,day,min,channel};
+ const kind=dateChoices.find(d=>d.id===choice);
+ if(!kind?.mins||min<0||day*1440+min<=now||min+kind.mins>=1440)return '그 시간에는 만나기 어려워요. 몇 시로 다시 잡을까요?';
+ if(planClash(day,min,choice,old))return '그 시간엔 일정이 겹쳐요. 다른 시간은 어때요?';
+ delete r.planDraft;
+ return bookOffer(id,proposal);
 }
+function tryPrivatePlanArrival(){
+ if(!s.met||!['life','home','clock','map'].includes(app)||view||activeCall||$('overlay').firstElementChild||document.activeElement?.matches('input,textarea,select'))return false;
+ for(const member of M){
+  const id=member.id,slot=privatePlanSlot(id);
+  if(!slot||slot.place!==s.loc||s.rel[id].stage<1||s.fatigue>85||
+     romanceState().dates.some(date=>date.member===id&&date.day===s.day)||memberDateHesitation(member,slot.choice))continue;
+  attendDate(id,slot.choice,slot.plan,true);
+  return true;
+ }
+ return false;
+}
+
+// This is the player's own map, not a public social surface.
+const privatePlanMapBase=renderMap;
+renderMap=function(){
+ const html=privatePlanMapBase();
+ if(view)return html;
+ const now=s.day*1440+s.min;
+ const plans=s.events.filter(e=>e.plan&&e.state==='booked'&&e.day*1440+e.min+20>now)
+  .sort((a,b)=>a.day-b.day||a.min-b.min).slice(0,3);
+ if(!plans.length)return html;
+ const rows=plans.map(e=>'<div class="detailstrip"><div><b>'+esc(name(e.plan)+' · '+privatePlanLabel(e.choice))+'</b><small>'+esc(planLabel(e))+'</small></div></div>').join('');
+ return html.replace(/(<(?:main|div) class="content[^"]*">)/u,'$1'+section('내 약속')+rows);
+};
+
 function showPlannedMeeting(e){
  const due=e.day*1440+e.min,now=s.day*1440+s.min,id=s.events.indexOf(e);
  openSheet(`<h2>${esc(name(e.plan))} · 약속</h2><p>${planLabel(e)}</p><div class="gap">${e.state==='booked'?(now>=due-15&&now<=due+60?btn('만나러 가기',`data-act="join-plan" data-id="${id}"`):'')+btn('카톡으로 시간 조정',`data-chat="${e.plan}"`,'secondary')+btn('약속 취소',`data-act="cancel-plan" data-id="${id}"`,'secondary'):esc(e.state)}</div>`);
@@ -5321,6 +5416,8 @@ function memberStops(id,day){
 function meetingPlace(id){
  if(!M.some(member=>member.id===id))return null;
  const now=s.min;
+ const slot=privatePlanSlot(id);
+ if(slot)return {place:slot.place,available:true,label:'개인 약속'};
  const stops=memberStops(id,s.day);
  function appendDay(day,offset){
   for(const stop of memberStops(id,day))stops.push({...stop,start:stop.start+offset,end:stop.end+offset});
@@ -5493,7 +5590,7 @@ function resolveDateMoment(date,decision){
  save();render();
  openSheet(`<h2>${name(date.member)}</h2><p>${esc(date.outcome)}</p>${date.response?'<p>“'+esc(date.response)+'”</p>':''}${chapter||decision==='route'?btn('추억 보기',`data-act="romance-person" data-id="${date.member}"`,'secondary'):''}${btn('확인','data-close')}`);
 }
-function attendDate(id,choice,plan){
+function attendDate(id,choice,plan,organic=false){
  const r=s.rel[id],member=M.find(m=>m.id===id);
  if(!s.met||!choice?.mins||!r||r.stage<(plan?1:2))return;
  if(romanceState().dates.some(d=>d.day===s.day&&d.member===id))return toast('오늘은 이미 함께 시간을 보냈어요.');
@@ -5516,7 +5613,8 @@ function attendDate(id,choice,plan){
  if(plan)finishPlan(plan,'만남 완료');
  else s.events.push({day,min,t:'개인 약속 · '+name(id),where:'개인 비밀 일정'});
  const risk=Math.max(0,choice.risk-(r.stage===4&&r.privacy==='private'&&choice.id!=='cafe'?1:0));
- if((day+Math.floor(min/30)+M.indexOf(member))%4<risk)romanceNotice(id,choice.place+' 인근',{automatic:true});
+ if(!organic&&!plan?.coordinationPrivate&&(day+Math.floor(min/30)+M.indexOf(member))%4<risk)romanceNotice(id,choice.place+' 인근',{automatic:true});
+ if(organic){startDateDialogue(date);return}
  const end=min+choice.mins;
  const workStartsAtEnd=s.events.some(e=>e.day===day&&e.min===end&&isMemberSchedule(e,id)&&places.includes(e.where));
  // Give the final moment of this scene to the date, not the next scheduled shift.
