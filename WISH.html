@@ -2293,11 +2293,11 @@ const memberMessages={
   photo:'저는 이 컷이 제일 좋았어요!',offer:p=>p+' 어때요? 같이 가 보고 싶어요!',book:p=>p+'! 달력에 표시했어요.'
  },
  sakuya:{
-  stay:'그럼 지금부터 보너스 시간이네요.',goodbye:'오늘은 여기서 끝. 뒷얘기는 다음에요.',
+  stay:'좋아요. 저 아직 가기 싫었어요.',goodbye:'오늘은 여기까지요. 아까 얘기는 다음에요.',
   example:'늦는다는 연락에는 “그럼 저한테 기다릴 시간이 생겼네요.”처럼 다른 각도에서 짧게 받아도 된다. 남의 대답에 동의하면서도 자기 눈에 들어온 한 가지를 보탠다. 빵이나 농담을 고정 소재로 쓰지 않는다.',
   next:at=>'제 메모에는 '+at+'인데 맞아요?',
-  check:['매니저님은 쉬는 시간에 잠깐 잘 때 알람 맞춰요?','매니저님, 다음에 보면 저 사진 한 장만 찍어 주세요. 저도 한 장 찍어 드릴게요.','기다릴 때 시계 안 보면 더 빨리 가나 봐요. 지금 보니까 또 그대로예요.'],
-  photo:'하나만 보내면 이거요.',offer:p=>p+' 어때요? 그 시간 찜하고 싶어요.',book:p=>p+'. 이제 거기 가면 만나는 거네요.'
+  check:['잠깐 잘 때도 알람 맞춰요? 전 안 맞추면 못 일어나요.','다음에 사진 서로 한 장씩 찍어 줄래요?','시간 꽤 지난 줄 알았는데. 시계 보니까 아니네요.'],
+  photo:'몇 장 찍었는데 이게 제일 잘 나왔어요.',offer:p=>p+' 어때요?',book:p=>p+'에서 봐요.'
  }
 };
 const everydayCheckIns={
@@ -2340,8 +2340,54 @@ const memberReactionProfiles={
  yushi:'반응 방식: 떠오른 감상을 간결하게 말하고 가끔 예상 밖의 관찰을 덧붙인다. 짧은 대답이 가능하지만 모든 질문에 단답만 하지 않는다. “늦을 것 같아”에는 “괜찮아요. 기다릴게요.”처럼 말할 수 있다. 무뚝뚝하게만 묘사하지 않는다.',
  jaehee:'반응 방식: 감정과 공감이 바로 드러나고 필요하면 자신의 느낌이나 작은 경험을 덧붙인다. “늦을 것 같아”에는 “괜찮아요! 급하게 오지 마세요.”처럼 말할 수 있다. ㅎㅎ나 -어여를 쓰더라도 매 문장에 반복하지 않는다.',
  ryo:'반응 방식: 마음에 든 점이나 궁금한 세부를 솔직하게 짚고 상대 말에 구체적으로 답한다. “늦을 것 같아”에는 “알겠어요! 도착하면 알려 주세요.”처럼 말할 수 있다. 느낌표와 유행어만으로 성격을 구분하지 않는다.',
- sakuya:'반응 방식: 존댓말로 간결하게 말하면서 눈앞의 상황을 가끔 엉뚱한 각도에서 본다. “늦을 것 같아”에는 “천천히 오세요. 기다리고 있을게요.”처럼 말할 수 있다. 우먀 같은 특정 감탄사와 음식은 맞는 상황에서만 드물게 쓴다.'
+ sakuya:'반응 방식: 먼저 한마디 하고, 할 말이 더 생겼을 때만 붙인다. 가벼운 말이라도 상대가 방금 한 얘기에 답한다. 전부 문장으로 완성하거나 농담으로 만들지 않는다.'
 };
+// Voice for the fictional game character. The reference informs cadence, not what happened.
+function sakuyaCadence(room){
+ if(room==='bubble'||room==='weverse'||room==='comment')return '사쿠야 팬 메시지: 하고 싶은 말부터 한 줄. 가끔 자기 생각만 짧은 반말이나 -는데, -해서로 남긴다. 상대에게 묻거나 약속할 때는 짧은 해요체도 자연스럽다. 실없는 부분에서만 ㅋㅋ. 유행어나 오타를 정해 놓고 넣지 않는다.';
+ const team=room==='group';
+ return '사쿠야 대화 리듬: 지금 질문에 먼저 답하고, 필요할 때 구체적인 말 한 줄만 보탠다. 보통 짧은 해요체 한두 문장. 가벼우면 혼잣말 조각을 붙일 수 있지만 상대에게 갑자기 반말하거나 너라고 부르지 않는다. '+(team?'팀 단체방에서는 필요한 말만 한다. ':'호칭 없이 말해도 되고, 필요하면 자연스럽게 이름을 부른다. 초반 업무에서만 매니저님을 가끔 쓴다. ')+'곧바로 답할 수 있으면 상대의 말을 다시 풀어 쓰지 않는다. 상담하듯 감정을 설명하거나 시적인 고백, 지문, 과한 높임말을 쓰지 않는다. ㅋㅋ는 실제로 웃긴 때만, 우먀·아츠·아츠이는 아주 드물게 해당 상황에서만 쓴다. 참고 대화의 소재나 문장은 재연하지 않는다.';
+}
+function sakuyaCadenceIssue(line,room){
+ if(typeof line!=='string'||!line)return '';
+ const manager=(line.match(/매니저님/gu)||[]).length;
+ const formal=/(?:말씀하신 부분|그렇게 느끼시는|것으로 느껴|어떻게 받아들이|마음속에 계속 맴돌|머릿속에서 계속 맴돌|어쩔 수 없네요|솔직해지기가 어렵|귀한 시간|괜찮으시다면|부담을 드리고 싶지)/u;
+ const clauses=line.split(/(?<=[.!?。？！])\s*|\n/u).filter(t=>/[가-힣]/u.test(t));
+ const glitter=(line.match(/우먀|아츠이|아츠|ㅋ{2,}/gu)||[]).length;
+ if((room!=='group'&&manager>1)||formal.test(line)||line.length>90&&clauses.length>=3||glitter>=3)
+  return '사쿠야 말로 직접 답하기. 호칭을 반복하지 않고 짧은 말 한두 개만 남기며, 감정을 풀어 설명하거나 웃음과 감탄사를 덧칠하지 않기';
+ return '';
+}
+function plainSakuyaSpeech(text){
+ if(typeof text!=='string')return text;
+ const phrases={'괜찮으시다면':'괜찮으면','확인했습니다':'봤어요','뵙겠습니다':'봐요','잠시만 기다려 주시겠어요':'잠깐 기다려 줄래요','시간 괜찮으실까요':'잠깐 돼요'};
+ return text.split(/(“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|'[^'\n]*')/u).map((part,i)=>i%2?part:
+  part.replace(/^(?:매니저님|유리님)[,，][ \t]*/u,'').replace(/괜찮으시다면|확인했습니다|뵙겠습니다|잠시만 기다려 주시겠어요|시간 괜찮으실까요/gu,m=>phrases[m])).join('');
+}
+function sakuyaKnownLine(text){
+ if(typeof text!=='string')return text;
+ const key=text.replace(/[\s.,!?？。…]+/gu,'');
+ const old={
+  '지금처럼우리둘만알고싶은이야기요매니저님도저랑같은마음인지궁금해서요':'그냥 우리 둘만 알고 있었으면 좋겠어요. 유리도 그래요?',
+  '매니저님이저를생각하시는것처럼저도매니저님을생각하고있다는마음이요생각보다더솔직해지기가어렵네요':'저도 유리 생각난다고요. 이거 말하기 좀 어렵네.',
+  '알아요그부분때문에저도조심스러워요그래도매니저님생각이머릿속에서계속맴도는건어쩔수없네요':'그건 저도 좀 걸려요. 일할 땐 지금처럼 해요.',
+  '목소리는여기저기잘라서듣는데내말은네가처음부터끝까지들었으면했어요':'영상 거기서 끊겼어요? 그 뒤에 할 말 있었는데요.',
+  '어제먼저연락한다고했잖아요그거그냥인사는아니었어요':'어제 연락한다고 한 거요. 그냥 인사한 건 아니에요.'
+ };
+ return old[key]||text;
+}
+function sakuyaContextReply(id,text,room){
+ if(id!=='sakuya'||!s.met||!privatePlanRooms.includes(room))return '';
+ const line=String(text||'').trim(),previous=previousMemberLine(id,room),r=s.rel[id];
+ if(/^(?:그게|무슨|어떤)\s*(?:마음|뜻)(?:인(?:데요|가요|데)|이에요|이었어요|이었는데요)[.!?？~\s]*$/u.test(line)&&/(?:같은\s*마음|생각나|둘만\s*알|제\s*마음)/u.test(previous))
+  return (r?.stage||0)>=2?'저도 생각나요. 일 얘기 말고도 더 하고 싶어요.':'일 얘기 말고도 좀 더 얘기하고 싶어요. 그 말이에요.';
+ if(/(?:직업\s*(?:적인|상)|업무|일할\s*때|매니저\s*(?:라|니까)|회사\s*때문)/u.test(line)&&/(?:계속\s*생각|마음|좋아|보고\s*싶|어렵|조심)/u.test(line)&&/(?:마음|좋아|생각|둘만|얘기하고\s*싶)/u.test(previous))
+  return '그건 저도 좀 걸려요. 일할 땐 지금처럼 해요.';
+ if(/^(?:저|저는|오늘은|오늘|나|난)\s*(?:진짜\s*)?(?:좀\s*)?피곤해(?:요)?[.!~…\s]*$/u.test(line))
+  return '오늘 많이 바빴어요? 지금은 좀 쉬어요.';
+ return '';
+}
+
 function memberVoiceGuide(member,allowPlayful,room='kakao'){
  if(!member)return '';
  const voice=memberMessages[member.id];
@@ -2350,6 +2396,7 @@ function memberVoiceGuide(member,allowPlayful,room='kakao'){
   :room==='x'||room==='instagram'?'이 비공개 계정의 상대는 지인이다. 공개 팬서비스나 팀 대표 인사로 말하지 않는다.'
   :'처음 만난 매니저와는 편한 해요체로 말한다. 관계가 가까워져도 상대와 주고받은 높임말을 따른다.';
  const guide=[member.rule,voice.example,relationshipStyles[member.id].outlook,register,memberReactionProfiles[member.id],'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다. 여섯 사람이 같은 문장에 웃음이나 느낌표만 다르게 붙인 것처럼 말하지 않는다.',memberAddressGuide(member)].join(' ');
+ if(member.id==='sakuya')return guide+' '+sakuyaCadence(fans?(room==='bubble'?'bubble':'comment'):room);
  if(member.id!=='sion')return guide;
  return guide+' '+(allowPlayful
   ?'가벼운 농담에 정말 어울리면 ‘-소’나 ‘-구’를 전체 메시지에서 한 번만 쓸 수 있다.'
@@ -2532,8 +2579,10 @@ async function characterGem(target,text,room,callTurns=[]){
   const raw=candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('').trim()||'';
   const result=kakao?readKakaoReply(raw):{text:raw};
   const reply=isMember&&!japanese?koreanizeFiller(result.text,text):result.text;
-  const out=normalizePrivateChatRegister(normalizeMemberSpeech(normalizeCharacterReply(reply,target,room),target,allowPlayful),target,room);
+  const normal=normalizePrivateChatRegister(normalizeMemberSpeech(normalizeCharacterReply(reply,target,room),target,allowPlayful),target,room);
+  const out=target==='sakuya'?plainSakuyaSpeech(sakuyaKnownLine(normal)):normal;
   reason=candidate?.finishReason==='MAX_TOKENS'&&!out?'응답 길이 한도':validateCharacter(out,target,room,text);
+  if(!reason&&!attempt&&target==='sakuya')reason=sakuyaCadenceIssue(out,room);
   if(!reason&&isMember&&!japanese&&hasUnexpectedJapanese(out,text))reason='현재 대화에 없던 일본어가 섞였음. 같은 내용의 자연스러운 한국어 답장을 작성';
   // Ask once for a fresh response; keep a valid second response even if the
   // provider still repeats, so the player is not left waiting indefinitely.
@@ -3129,11 +3178,11 @@ const bubbleFallbackLines={
   '이거 차갑게 먹는 게 더 맛있어요!! 아까랑 완전 달라'
  ],
  sakuya:[
-  '이어폰 꼈는데 노래 안 틀었어요. 그냥 조용했어요',
-  '간식 하나만 먹으려고 했는데 봉지째 들고 있었음',
-  '화면 밝아서 눈 감았는데 그때 딱 찍힘',
-  '모자 썼어요. 머리 정리 끝',
-  '빵 사러 갔는데 하나는 걸어오다가 없어졌어요'
+  '가방 정리했는데 이어폰 두 개 나옴. 하나는 왜 넣었지',
+  '사진 고르는 중이에요. 근데 표정이 다 똑같네',
+  '노래 틀어야지 하고 폰 켰는데 딴 거 보고 있었음',
+  '오늘 좀 추워요. 따뜻한 거 마셨어요?',
+  '아까 간식 하나 남겨뒀어요. 어디 뒀더라'
  ]
 };
 const memberActivityCopy={
@@ -4775,9 +4824,9 @@ const dateConversations={
    {text:'네, 하나 둘 셋!',signal:'play',reply:'저는 쉬면서 웃었던 때! 매니저님은요?',memory:'료와 동시에 기억나는 장면을 말하기로 했다'},
    {text:'잠깐, 저는 아직 고민 중이에요.',signal:'curiosity',reply:'기다릴게요! 대신 저는 안 바꿀 거예요.',memory:'료가 장면을 고를 때까지 기다려 주었다'}]}
  ]},
- sakuya:{open:'오늘은 뭐부터 할까요? 하나만 고르면 그거부터 할게요.',branches:[
-  {text:'얘기부터 해요. 오늘 어땠어요?',signal:'listen',reply:'오늘은 할 거 다 했어요. 그래서 좀 뿌듯해요.',question:'매니저님은 뭐 하나 끝낸 거 있어요?',next:[
-   {text:'저도 미뤄 둔 일을 끝냈어요.',signal:'detail',reply:'그럼 둘 다 끝냈네요. 잘했어요.',memory:'서로 오늘 마친 일을 이야기했다'},
+ sakuya:{open:'아, 아까 할 말 있었는데. 무슨 얘기부터 할까요?',branches:[
+  {text:'얘기부터 해요. 오늘 어땠어요?',signal:'listen',reply:'오늘 할 거 다 했어요. 이제 좀 살겠네.',question:'오늘 할 거 다 끝났어요?',next:[
+   {text:'저도 미뤄 둔 일을 끝냈어요.',signal:'detail',reply:'둘 다 끝냈네요. 이제 쉬어도 되겠다.',memory:'서로 오늘 마친 일을 이야기했다'},
    {text:'아직 남았지만 지금은 쉬고 싶어요.',signal:'space',reply:'그럼 남은 건 나중에요. 지금은 쉬어요.',memory:'남은 일을 잠시 두고 함께 쉬기로 했다'}]},
   {text:'조금 쉬면서 천천히 정해요.',signal:'space',reply:'좋아요. 아직 안 골라도 되는 거네요.',question:'그럼 제가 생각나면 말해도 돼요?',next:[
    {text:'네, 기다릴게요.',signal:'space',reply:'알겠어요. 생각나면 제일 먼저 말할게요.',memory:'사쿠야가 고를 때까지 기다리기로 했다'},
@@ -4878,6 +4927,8 @@ function scriptedDialogue(id,text,channel,currentIncluded=true){
  if(planned)return planned;
  const story=storyChoiceReply(id,text,channel);
  if(story)return story;
+ const personal=sakuyaContextReply(id,text,channel);
+ if(personal)return personal;
  const previous=previousDialogueTurn(id,channel,text,currentIncluded);
  const clarification=clarifyRestAlarm(id,text,previous);
  if(clarification)return clarification;
@@ -9340,7 +9391,7 @@ function ahDisplayedChatText(id,arr,i){
  if(id==='riku'&&x?.from==='riku'&&x.ahEpisode===0&&x.text===ahVoice.riku[2]&&prior?.from==='me'&&prior.ahEpisode===0&&prior.text===ahConversation[0][1]){
   return ahClipPerspective({v:s.afterhoursFlow?.lens===1?1:0},id);
  }
- return x.text;
+ return x.from==='sakuya'?sakuyaKnownLine(x.text):x.text;
 }
 
 function ahAfterChoice(d,i,chosen){
