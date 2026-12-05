@@ -693,6 +693,7 @@ body,button,input,textarea,select{font-family:inherit}
 #screen .relationship-location svg{flex:none}
 #screen .relationship-location span{min-width:0;overflow-wrap:anywhere}
 #screen .relationship-location[data-location-state=available]{color:#21563e;background:#eaf4ed}
+#screen .relationship-location[data-location-state=travel]{color:#395172;background:#e9f0fa}
 #screen .relationship-location[data-location-state=busy]{color:#694c28;background:#f8f0e3}
 #screen .relationship-arrow{position:absolute;top:9px;right:10px;color:#8a7688;font-size:18px;line-height:1}
 </style>
@@ -4543,9 +4544,9 @@ send=function(id,text,channel='kakao'){
 };
 // A relationship decision is made in the private route, never merely by a keyword in public chat.
 function relationshipLocationBadge(id){
- const info=meetingPlace(id);
- const state=!info?'unknown':info.available?'available':'busy';
- const label=info?info.place+' · '+(info.available?'만남 가능':'일정 중'):'장소 미확인';
+ const info=memberPresence(id);
+ const state=info.available?'available':info.kind;
+ const label=info.kind==='travel'?`이동 중 · ${info.destination}`:info.place+' · '+info.status;
  return `<span class="relationship-location" data-location-state="${state}"><svg aria-hidden="true" width="11" height="12" viewBox="0 0 16 18" fill="none"><path d="M8 16s5-4.6 5-9a5 5 0 1 0-10 0c0 4.4 5 9 5 9Z" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="7" r="1.5" fill="currentColor"/></svg><span>${esc(label)}</span></span>`;
 }
 function romancePeople(){
@@ -5626,10 +5627,9 @@ function recordSharedScene(date,index,scene){
  date.response=(signal==='listen'||signal==='thanks')?familiarReplies[date.member][signal]:'';
  dateResponse(date,signal,signal==='space'||signal==='listen'?'relief':'date');
 }
-function meetingPlace(id){
+function memberMeetingWindow(id,events=memberLocationEvents(id)){
  if(!s.met||!s.rel[id])return null;
  const date=romanceState().dates.find(d=>d.member===id&&d.day===s.day&&s.min>=d.min&&s.min<=d.min+(dateChoices.find(c=>c.id===d.choice)?.mins||0)+15);
- const events=s.events.filter(e=>e.day===s.day&&isMemberSchedule(e,id)&&places.includes(e.where)).sort((a,b)=>b.min-a.min);
  const active=events.find(e=>s.min>=e.min&&s.min<e.min+(e.duration||45));
  if(active)return {place:active.where,available:/식사|휴식|대기/.test(active.t),label:active.t};
  if(date)return {place:date.place,available:true,label:'개인 약속'};
@@ -5642,6 +5642,41 @@ function meetingPlace(id){
  }
  return null;
 }
+// Presence describes the game's itinerary, not permission to meet. Only
+// player-visible schedules and that member's own meeting window are used.
+function memberLocationEvents(id){
+ return s.events.filter(e=>e.day===s.day&&isMemberSchedule(e,id)&&places.includes(e.where)&&Number.isFinite(e.min))
+  .sort((a,b)=>b.min-a.min);
+}
+function memberPresence(id){
+ const events=memberLocationEvents(id),now=s.min;
+ const end=e=>e.min+(e.duration||45);
+ const active=events.find(e=>e.min<=now&&now<end(e));
+ const next=events.findLast(e=>e.min>now),previous=events.find(e=>end(e)<=now);
+ const window=memberMeetingWindow(id,events);
+ const travel=destination=>({kind:'travel',destination,available:false,window:null});
+ const here=(place,status,kind='rest',access=null)=>({kind,place,status,available:!!access?.available,window:access});
+ const moves=t=>/(?:귀가|복귀|(?:공항|방송국|공연장|촬영장|연습실|숙소|본사)\s*이동|^(?:차량\s*)?이동(?:$|\s*중)|탑승)/u.test(t)&&!/이동\s*전/u.test(t);
+ if(active){
+  if(moves(active.t))return travel(/귀가|숙소\s*복귀/u.test(active.t)?'숙소':active.where);
+  return here(active.where,window?.available?'만남 가능':'일정 중','busy',window);
+ }
+ if(window?.label==='개인 약속')return here(window.place,'만남 가능','available',window);
+ const origin=previous?.where||'숙소';
+ if(next&&next.min-now<=15&&next.where!==origin)return travel(next.where);
+ // At the end of the day, allow the scheduling grace window, then show a
+ // brief trip home and rest instead of dropping everyone's location.
+ const lastEnd=previous?end(previous):0;
+ const returningAt=Math.max(1080,lastEnd+25);
+ if(!next&&now>=returningAt){
+  if(now<returningAt+15&&origin!=='숙소'&&!/귀가|숙소\s*복귀/u.test(previous?.t||''))return travel('숙소');
+  return here('숙소','휴식 중');
+ }
+ if(window)return here(window.place,window.available?'만남 가능':'일정 중','busy',window);
+ if(now<540||now>=1080)return here(previous?.where||'숙소',previous?'일정 후 대기':'휴식 중');
+ return here(previous?.where||next?.where||(s.day===1?'본사':'연습실'),'대기 중');
+}
+function meetingPlace(id){return memberPresence(id).window}
 function canTalkHere(id){const info=meetingPlace(id);return !!info?.available&&info.place===s.loc}
 function chooseInPerson(){
  const nearby=M.filter(m=>canTalkHere(m.id));
