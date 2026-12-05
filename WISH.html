@@ -4951,7 +4951,7 @@ function privateOutreachTick(){
    const plan=channel==='sms'?bookedPlan(id):null;
    const confirm=plan?.day===s.day+1&&!plan.reminded&&!state.confirmedPlan
     ? (introduced?'':name(id)+'예요. ')+'내일 '+spokenPlan(plan)+' 맞죠? 시간 되면 봐요.' : '';
-   const text=[confirm,...choices.map(i=>lines[i])].find(line=>line&&!used.some(old=>similarReplyText(line,old)));
+   const text=[confirm,...choices.map(i=>lines[i])].find(line=>line&&!used.some(old=>reactionKey(line)===reactionKey(String(old||""))));
    if(!text)continue;
    if(channel==='sms')addIncomingSms(id,memberAddressText(text,id),{contact:id,notification:name(id)+' · '+memberAddressText(text,id)});
    else{
