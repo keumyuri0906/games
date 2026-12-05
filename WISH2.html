@@ -2313,6 +2313,19 @@ function asksMemberPreference(line){
  return /좋아|싫어|선호|취향/u.test(line)&&(/[?？]/u.test(line)
   ||/(?:좋아하|싫어하)(?:세요|나요|니|시나요|는지)[.!…\s]*$/u.test(line));
 }
+// Ordinary company, preferences and media discussion are not romantic signals.
+function expressesMemberAffection(id,line){
+ const clean=line.trim();
+ if(/[?？]|[“”‘’"']|라고\s*(?:했|말)|다는\s*(?:말|뜻)/u.test(clean))return false;
+ const member=M.find(m=>m.id===id)?.n;
+ if(!member)return false;
+ const target='(?:'+member+'(?:\u0020?씨|\u0020?님|\u0020?형)?|너|널|네가|니가|당신)';
+ const pronounTarget=new RegExp('^(?:(?:저는|전|제가|저|나는|난|내가|나|사실|진짜|정말|많이)\\s*)*'+target+'(?:가|를|은|는|이)?\\s*(?:(?:진짜|정말|너무|많이|많이도|요즘|계속)\\s*)*(?:좋아해(?:요)?|좋아(?:요)?|보고\\s*싶(?:어요|었어요|다|어|었어)|사랑해(?:요)?)[.!~…ㅋㅎ\\s]*$','u');
+ // With a nominative third-person subject, "사쿠야가 좋아해요" describes
+ // the member liking something; "사쿠야가 좋아요" can describe the speaker.
+ if(new RegExp('^(?:'+member+'(?:\\s*(?:씨|님|형))?(?:이|가|은|는)|네가|니가)\\s*(?:진짜\\s*|정말\\s*|너무\\s*|많이\\s*)*좋아해','u').test(clean))return false;
+ return pronounTarget.test(clean);
+}
 function relation(id,text,delta=0,channel='kakao'){
  const r=s.rel[id];if(!r||!privateRoutes[id])return;
  const before=relationshipSnapshot(id);
@@ -2325,7 +2338,7 @@ function relation(id,text,delta=0,channel='kakao'){
  const lie=/(?:내가|제가|아까|사실).{0,12}거짓말(?:을?\s*했|이었)/u.test(line);
  const boundary=/안\s*(?:좋아|괜찮|만나|갈래)|좋아하?지\s*(?:않|못)|별로|싫|불편|못\s*(?:가|만나)|부담|오늘은.{0,10}(?:힘들|어려|힘드)|다음에\s*(?:보|봐|만나)/u.test(line);
  const upset=needsSpace(prior)||prior==='mending'||prior==='awkward'||bondTrace(r,'pressure')>=8||bondTrace(r,'hurt')>=8;
- const confession=/^(?:(?:나|난|나는|저는|우리|저랑|나랑|널|너를|진짜|정말)\s*)*(?:사랑해(?:요)?|사귀자|사귈래(?:요)?|사귀어요)[.!?？~…\s]*$/u.test(line);
+ const confession=/^(?:(?:나|난|나는|저는|우리|저랑|나랑|널|너를|진짜|정말)\s*)*(?:사랑해(?:요)?|사귀자|사귈래(?:요)?|사귀어요)[.!?？~…\s]*$/u.test(line)&&(!/[?？]/u.test(line)||/사귀|사귈/u.test(line));
  const tooSoon=confession&&r.stage<2&&relationshipStyles[id].values.affection<=2;
  const negative=breakup||push||harsh||lie||tooSoon;
  let intent='',feeling='';
@@ -2342,7 +2355,7 @@ function relation(id,text,delta=0,channel='kakao'){
  else if(/고마|고맙|감사|수고|고생|덕분에.{0,12}(?:힘|도움|위로)|큰\s*힘이\s*됐/.test(line)){intent='thanks';feeling='warmth'}
  else if(/취미|요즘.{0,12}(빠져|배우)|내가.{0,12}좋아하는|추천해|취향/.test(line)){intent='curiosity'}
  else if(/(?:밥|물|간식|목도리|우산).{0,8}(?:챙겨|가져|줄게)|걱정돼|챙겨\s*(?:줄|왔)|다친 데|잘\s*잤/.test(line)){intent='care';feeling='warmth'}
- else if(confession||/좋아해|보고\s*싶|같이\s*(?:가|보|먹|놀)/.test(line)){intent='affection';feeling='warmth'}
+ else if(confession||expressesMemberAffection(id,line)){intent='affection';feeling='warmth'}
  const history=(r.recentSignals||[]).filter(x=>now-x.at<1440&&now>=x.at);
  const repeated=history.some(x=>x.key===key||x.intent===intent&&now-x.at<60);
  if(intent&&(!negative||tooSoon)&&repeated){r.last=now;delete r.lastSignal;return}
