@@ -1826,6 +1826,7 @@ function kakaoStoryChoicesHere(id,last){
 function kakaoQuickReplyChoices(id,messages){
  const last=messages.at(-1);
  if(busy.has(id))return [];
+ if(staleKakaoLocationClaim(id,messages))return ['지금 어디예요?'];
  const boundary=kakaoWorkBoundaryReplies(id,messages);
  if(boundary.length)return boundary;
  const arc=s.rel[id]?.storyArc;
@@ -2783,7 +2784,8 @@ const privateAccountBlunder=/비공개[^.!?\n]{0,12}(?:인\s*걸|인지|계정)[
 function escapePlayerName(){return String(playerName()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function playerHonorificPattern(){return new RegExp('(?:매니저님|'+escapePlayerName()+'\\s*님)')}
 function validateCharacter(out,target,room,text){if(memberIds.has(target)&&privatePlanRooms.includes(room)){
-  const here=privatePlanSlot(target),actualDate=activeDateDialogue(target);
+  const conflict=privateLocationConflict(target,out);if(conflict)return conflict;
+ const here=privatePlanSlot(target),actualDate=activeDateDialogue(target);
   if(!bookedPlan(target)&&!actualDate&&/(?:약속.{0,10}(?:캘린더에|등록했|잡았)|(?:가로등|벤치).{0,24}(?:기다리고|있어요)|(?:입구.{0,14}|서 계신 거|서 있는 거).{0,14}보여요)/u.test(out))
    return '실제 약속 없이 약속 등록이나 만남, 벤치 또는 가로등을 꾸며내지 않기';
   if(here&&here.place!==s.loc&&/(?:서 계신 거|서 있는 거).{0,10}보여요/u.test(out))return '서로 다른 위치라 상대가 보인다고 답하지 않기';
@@ -2829,6 +2831,10 @@ function normalizeCharacterReply(text,target,room){
 }
 async function characterGem(target,text,room,callTurns=[]){
  const context=characterContext(target,room,text);
+ if(memberIds.has(target)&&privatePlanRooms.includes(room)){
+  context.currentMemberLocation=privateLocationFact(target);
+  context.currentPlayerLocation=s.loc;
+ }
  const previous=previousDialogueTurn(target,room,text,true,room==='call'?callTurns:undefined);
  if(previous){
   context.previousTurn=previous;
@@ -2848,7 +2854,7 @@ async function characterGem(target,text,room,callTurns=[]){
   allowPlayful=canUseSionEnding(recent);
  }
  const isMember=memberIds.has(target),japanese=isMember&&wantsJapaneseReply(text);
- const rules=characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
+ const rules=characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 멤버 위치는 currentMemberLocation, 상대 위치는 currentPlayerLocation만 사용한다. 이전 날짜의 대화에 나온 장소는 지금 위치가 아니다. 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
 [카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
  let reason='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
@@ -5294,6 +5300,78 @@ function privatePlanSlot(id){
  const choice=dateChoices.find(d=>d.id===plan.choice);
  return choice?.mins?{plan,choice,place:choice.place,label:privatePlanLabel(plan.choice)}:null;
 }
+// Use the same itinerary that the location screen uses. Text history is not a location source.
+function privateLocationFact(id){
+ const raw=typeof memberPresence==='function'?memberPresence(id):meetingPlace(id);
+ const slot=privatePlanSlot(id);
+ if(raw?.kind==='travel'||raw?.place==='이동 중'){
+  return {kind:'travel',place:null,destination:raw.destination||raw.to||null,available:false};
+ }
+ if(!raw?.place)return null;
+ return {kind:raw.kind||(!raw.available&&raw.place==='숙소'?'rest':!raw.available?'busy':'available'),
+  place:raw.place,spot:slot?.place===raw.place?slot.label:raw.window?.spot||null,available:!!raw.available,
+  activity:raw.window?.label||raw.label||raw.status||''};
+}
+function privateLocationSentence(id,fact=privateLocationFact(id)){
+ if(!fact)return '지금은 바로 만나기 어려워요.';
+ if(fact.kind==='travel')return '지금 '+(fact.destination?fact.destination+' 쪽으로 ':'')+'이동 중이에요.';
+ const place=fact.spot||fact.place;
+ if(fact.kind==='rest'&&fact.place==='숙소')return id==='sakuya'?'저 지금 숙소에 있어요.':'지금 숙소에서 쉬고 있어요.';
+ return '지금 '+place+(fact.kind==='busy'&&!fact.available?'에서 일정 중이에요.':'에 있어요.');
+}
+const privatePlaceWords=/(?:대기실|자판기|휴게\s*공간|복도|숙소|연습실|촬영장|방송국|공원|카페|식당|로비|정문|입구|가로등|벤치|공항|본사)/u;
+const claimedFlawedLocation=/(?:대기실|복도|휴게\s*공간|자판기|가로등|벤치|정문|입구).{0,38}(?:와\s*있|기다리고\s*있|기다리고\s*있을|보여요|근처에\s*있)|(?:휴게\s*공간|대기실|자판기|복도).{0,30}(?:와\s*주실|와\s*주세요|오(?:셔|시|세))/u;
+function privateLocationHistory(id,channel){
+ if(channel==='sms')return srcSmsThread(id).map(t=>({...t,from:t.out?'me':id}));
+ if(channel==='call')return (activeCall?.turns||[]).map(t=>({from:t.role==='model'?id:'me',text:t.parts?.[0]?.text||'',day:s.day}));
+ return chatMessages(id,channel);
+}
+function privatePresenceReply(id,text,channel){
+ const line=String(text||'').normalize('NFKC').trim();
+ const clean=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
+ const ask=/^(?:(?:아니|근데|그럼|지금|아까|사쿠야|리쿠|유우시|시온|재희|료)[,?？\s]*)*(?:어디(?:에|서)?\s*(?:있(?:어|어요|나요|으세요)|예요|야|쉬고\s*있어요)|지금\s*대기실(?:에\s*있어요|이에요)|지금\s*숙소(?:에\s*있어요|예요)|숙소(?:에|예요)?\s*(?:아니에요|있어요)|대기실(?:에|이에요)?\s*(?:아니에요|있어요))$/u.test(clean);
+ if(ask)return privateLocationSentence(id);
+ const absence=/^(?:(?:어|엥|응|아니|왜|거기|여기|근데|아무도|사쿠야가?|리쿠가?|유우시가?|시온이가?|재희가?|료가?)[?!？！,.\s]*)*(?:없(?:는데(?:요)?|어요|어)|안\s*보여(?:요)?|못\s*찾겠(?:어|어요)|어디로\s*갔어요)$/u.test(clean);
+ const inquiry=/^(?:(?:지금|혹시|거기)[,?？\s]*)*(?:어느\s*쪽에\s*(?:있어요|왔어요|도착했어요)|지금\s*어디\s*가면\s*돼요)$/u.test(clean);
+ const yes=/^(?:네|넵|응|알겠어요|좋아요)$/u.test(clean);
+ if(!absence&&!inquiry&&!yes)return '';
+ const prior=privateLocationHistory(id,channel).findLast(t=>t.from===id&&t.text);
+ if(!prior||!privatePlaceWords.test(prior.text)||!/(?:기다리|와\s*있|도착|오시|오면|보여|볼까요|봐요|계세|가고|오세요|있어요)/u.test(prior.text))return '';
+ const fact=privateLocationFact(id);
+ if(!fact)return '지금은 바로 만나기 어려워요.';
+ const expired=Number.isInteger(prior.day)&&prior.day<s.day;
+ const sameHint=fact.place&&prior.text.includes(fact.place)||(fact.activity||'').includes('대기')&&/(?:대기실|복도|휴게\s*공간)/u.test(prior.text);
+ if(yes&&!expired&&sameHint&&!claimedFlawedLocation.test(prior.text))return '';
+ if(!expired&&sameHint&&privatePlanSlot(id)&&inquiry)return '';
+ if(expired){const when=prior.day===s.day-1?'어제':'지난번';return '그건 '+when+' 얘기예요. '+privateLocationSentence(id,fact);}
+ if(inquiry&&!bookedPlan(id))return privateLocationSentence(id,fact)+' 지금 잡힌 약속은 없어요.';
+ if(sameHint&&!fact.available)return privateLocationSentence(id,fact)+' 지금은 바로 보기 어려워요.';
+ return privateLocationSentence(id,fact);
+}
+function privateLocationConflict(id,out){
+ const actual=privateLocationFact(id);
+ if(!actual)return '';
+ // Only explicit current whereabouts/in-person promises, never references to past locations.
+ for(const clause of String(out||'').split(/(?<=[.!?。？！])\s*|\n/u)){
+  const line=clause.trim();
+  if(!line||/어제|지난번|그때|아까.{0,38}(?:봤|찍|있었|들렀)|내일|모레|예전/u.test(line))continue;
+  const named=line.match(/(?:숙소\s*앞|숙소|본사|연습실|촬영장|방송국|공연장|식당|카페|공원|대기실|공항)(?:에(?:서|는)?|\s*(?:복도|앞|뒤|근처))/u)?.[0]?.replace(/(?:에(?:서|는)?|\s*(?:복도|앞|뒤|근처))$/u,'').trim();
+  const nowClaim=/(?:지금|저는|저\s*|제가|방금|이미|막|여기).{0,45}(?:와\s*있|도착했|\s있어요|기다리(?:고|는|겠))/u.test(line)
+    ||/\s*(?:에|에서)\s*(?:와\s*있|기다리고|기다릴게|기다리겠|쉬고\s*있|있어요)/u.test(line);
+  if(named&&nowClaim&&named!==actual.place&&named!==actual.spot&&
+    !(named==='대기실'&&actual.kind==='busy'&&/대기/u.test(actual.activity)))return '지도와 일정에 나온 현재 위치와 다른 곳에 있다고 말하지 않기';
+  if(claimedFlawedLocation.test(line)&&!privatePlanSlot(id)&&
+     !(actual.kind==='busy'&&/대기/u.test(actual.activity)&&!/[?？]/u.test(line)))return '실제 만남에 없는 자판기, 벤치, 복도 같은 위치를 만들어 기다리거나 오라고 하지 않기';
+ }
+ return '';
+}
+function staleKakaoLocationClaim(id,messages){
+ const current=messages.at(-1);
+ if(current?.from!==id||!claimedFlawedLocation.test(current.text||''))return false;
+ const actual=privateLocationFact(id);
+ return !!actual&&(actual.kind==='rest'||actual.kind==='travel'||!!privateLocationConflict(id,current.text));
+}
+
 function privatePlanArrivalText(id,line,old){
  const t=line.replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
  const arrival=/^(?:(?:저|저는|나|난)\s*)?(?:(?:여기|거기|숙소\s*앞|공원|카페|식당|입구|벤치)\s*(?:에|으로|쪽에)?\s*)?(?:도착했(?:어|어요|습니다)|왔(?:어|어요|습니다))$/u.test(t);
@@ -5342,6 +5420,8 @@ function planDialogue(id,text,channel){
   delete r.planDraft;return bookOffer(id,offer);
  }
  if(/(?:일정|촬영|연습|회의|출근|인터뷰)(?:을|를|가|이|에|는)?\s*(?:미루|바꾸|옮기|가자|갈래)/u.test(line))return '';
+ const grounded=privatePresenceReply(id,clean,channel);
+ if(grounded)return grounded;
  const arrival=privatePlanArrivalText(id,clean,old);
  if(arrival)return arrival;
  if(old&&/(?:약속).{0,16}(?:언제|몇\s*시|어디)/u.test(clean))return spokenPlan(old)+'에서 보기로 했어요.';
@@ -9892,6 +9972,7 @@ kakaoQuickReplies=function(id,messages){
 const ahBaseSend=send;
 send=function(id,text,channel='kakao'){
  const p=channel==='kakao'&&ahPromptFor(id),draft=String(text||'').trim();
+ if(channel==='kakao'&&memberIds.has(id)&&privatePresenceReply(id,draft,channel))return ahBaseSend(id,text,channel);
  if(channel==='kakao'&&draft&&!busy.has(id)){
   const riku=ahRikuRehearsalChoices(id,chatMessages(id)).find(choice=>choice.text===draft);
   if(riku){
