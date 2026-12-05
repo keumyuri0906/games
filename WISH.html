@@ -2656,6 +2656,12 @@ function wishVoiceRetry(line,id){
  if(!hasReplyCadence(id))return '';
  const unquoted=wishActorChunks(line).filter((_,i)=>i%2===0).join(' ');
  const textbook=hasObservedCadence(id)&&/(?:충분히\s*(?:이해할\s*수|그럴\s*수)|누구나\s*그럴\s*수|현명한\s*선택|바람직하다고|여러\s*가지\s*(?:요인|측면)|종합적으로\s*보면|긍정적인\s*태도|중요한\s*것은|그럼에도\s*불구하고|당신의\s*(?:감정|입장)|감정을\s*존중)/u.test(unquoted);
+ // Only reject the *combination* of a vague opening and an evasive explanation.
+ // Plain honorifics, natural hesitation, and a direct "아니에요" are all valid.
+ const evasive=hasObservedCadence(id)
+  && /^(?:음+|흠|글쎄(?:요)?)[,，\s.!]+(?:그냥\s*)?(?:왠지|웬지|딱히|그냥)/u.test(unquoted.trim())
+  && /(?:궁금해서요|(?:한|본|있던|있는|그런|그랬던)\s*건\s*아니에요)/u.test(unquoted);
+ if(evasive)return '방금 답장은 막연히 궁금하다는 말과 해명을 한데 붙여 질문을 피해 갔다. 질문이 무엇을 가리키는지 바로 앞 메시지와 먼저 맞춘다. 아는 것만 편한 말로 바로 답한다. 모르면 이름을 지어내지 않고 알 수 있는 부분이나 짧은 되물음 한 가지만 남긴다. 같은 시작과 해명은 반복하지 않는다.';
  return wishUnnaturalActorLine.test(unquoted)||textbook
   ?'상담원·안내문 어투가 나왔다. 방금 질문에 본인 말로 바로 답한다. 확인된 사실과 의도는 유지하되 형식적인 감사/공감/안내 문구를 덜고 자연스러운 첫마디와 말끝을 쓴다.':'';
 
@@ -2710,11 +2716,14 @@ async function characterGem(target,text,room,callTurns=[]){
  const isMember=memberIds.has(target),japanese=isMember&&wantsJapaneseReply(text);
  const rules=wishChatPriority(target,room)+characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 멤버 위치는 currentMemberLocation, 상대 위치는 currentPlayerLocation만 사용한다. 이전 날짜의 대화는 인물 사이의 기억으로 사용할 수 있지만 거기에 나온 장소나 약속을 오늘 일로 가정하지 않는다. 어디 있는지 물으면 먼저 멤버 자신의 실제 위치나 이동 목적지만 답한다. 상대가 어디 도착했다고 추측하지 않는다. 같은 목적지에 상대가 벌써 도착했다고 한 뒤 자신이 먼저 도착할 수 있다고 말하지 않는다. 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
 [카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
+ const voiceLast=hasObservedCadence(target)&&!japanese
+  ?'\n[보내기 직전] 앞 대화의 내용과 높임 관계는 이어가되 이미 나온 어투를 따라 쓰지는 않는다. 이 사람은 지금 동료에게 바로 답한다. 문장을 보고서처럼 설명하고 덧붙여 해명하지 말고, 질문 속 구체적인 대상을 먼저 짚는다. 짧은 대답이 자연스러우면 그대로 보내고, 이 사람에게 떠오를 다음 말이 있을 때만 붙인다. 존댓말이어도 편한 입말이면 된다. 이 멤버의 채팅 호흡: '+observedMemberVoice[target]
+  :'';
  let reason='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
   const remaining=deadline-Date.now();
   if(remaining<2000)throw aiError('TIMEOUT','AI 응답 시간 초과');
-  const instruction=rules+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
+  const instruction=rules+voiceLast+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
   const j=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:'게임 상태와 과거 대화 (참고 데이터): '+contextText},{text:playerName()+'의 현재 발언: '+text}]}],generationConfig:{maxOutputTokens:attempt?2600:1800,temperature:.75}},remaining,{retry:!attempt});
   const candidate=j.candidates?.[0],block=j.promptFeedback?.blockReason;
   if((block&&block!=='BLOCK_REASON_UNSPECIFIED')||['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION','IMAGE_SAFETY'].includes(candidate?.finishReason)){
