@@ -1677,12 +1677,30 @@ function kakaoReplyFocus(text){
   .map(part=>part.trim()).filter(part=>part&&!/^[ㅋㅎ~.!?？…\s]+$/u.test(part));
  const last=parts.at(-1)||text;
  if(parts.length<2)return last;
+ // A short reason after asking permission is not a new topic.
+ const prior=parts.at(-2);
+ if(!/[?？]/u.test(last)&&/(?:서요|거든요|때문이에요)[.!…]*$/u.test(last)&&
+    /(?:가도|가봐도|들어가도|쉬어도)\s*(?:돼|될|되|괜찮)[^?？]*[?？]$/u.test(prior))return prior;
  // These endings give the reason for the preceding request, rather than switching topics.
  if(!/[?？]/u.test(last)&&/(?:거든요|때문이에요|(?:시간|날|우리|거)이?라서요|해서요)[.!…]*$/u.test(last))return parts.slice(-2).join(' ');
  return last;
 }
 function kakaoDirectReply(text,original){
  const ask=/[?？]\s*[ㅋㅎ~]*$/u.test(text);
+ const media=/(?:영상|사진|셀카|원본|파일|링크)/u;
+ if(media.test(text)&&!/(?:안|못)\s*보내|보내지/u.test(text)&&/(?:보내|첨부해|공유해)\s*(?:주실래|주실\s*수|주시겠|주세|줄래|줄\s*수|줘요|줘[.!?？~\s]*$)/u.test(text)){
+  const mediaName=text.match(/연습\s*영상|원본\s*영상|영상|사진|셀카|원본|파일|링크/u)?.[0];
+  return [`네, ${mediaName} 찾아서 보내 드릴게요.`,`어떤 ${mediaName} 말하는 거예요?`,'지금은 어려워요. 이따 보내도 돼요?'];
+ }
+ if(media.test(original)&&/(?:아직\s*)?(?:못\s*보냈|안\s*보냈|안\s*보내|보내지\s*못|보내기\s*전|보내려다\s*말)/u.test(text)&&!ask){
+  return ['괜찮아요. 보내고 싶을 때 보내 줘요.','지금 안 보내도 괜찮아요. 이따 봐도 돼요.'];
+ }
+ if(ask&&/(?:가도|가봐도|들어가도|쉬어도)\s*(?:돼|될|되|괜찮)/u.test(text)&&
+    /(?:제가|저|먼저|이만|집에|숙소에).{0,14}(?:가도|가봐도|들어가도|쉬어도)/u.test(text)){
+  const unwell=/(?:몸|컨디션|기분).{0,7}(?:안\s*좋|별로)|아파|아프/u.test(original);
+  if(/쉬어도/u.test(text))return ['네, 잠깐 쉬어요.','괜찮아요. 무리하지 말아요.'];
+  return unwell?['네, 먼저 들어가서 쉬어요.','많이 안 좋아요? 제가 도와줄까요?']:['네, 먼저 가요.','잠깐만요. 가기 전에 하나만 물어볼게요.'];
+ }
  if(/(?:못\s*(?:만나|걸어|가요|봐요)|이번엔\s*어려|시간이?\s*안\s*돼|같이\s*(?:걷기|걸어가기).{0,6}어려)/u.test(text)&&!ask)
   return ['알겠어요. 무리해서 맞추지 않아도 돼요.','괜찮아요. 다음에 시간 맞춰 봐요.'];
  if(ask&&/(?:읽어|봐|보내|올려|첨부해)도\s*(?:돼|될|되|괜찮)/u.test(text)&&/(?:사진|셀카|영상|원본)/u.test(original)){
@@ -1777,7 +1795,7 @@ function kakaoQuickReplyChoices(id,messages){
   return pattern===kakaoMovingMessage&&/잘\s*부탁/u.test(text)?[...replies.slice(0,2),'저도 잘 부탁드려요.']:replies;
  }
  if(last.photo)return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
- if(/(?:사진|영상).{0,15}(?:보냈|올렸|첨부했|공유했)/u.test(text))return ['보낸 거 확인해 볼게요.','언제 찍은 거예요?'];
+ if(!/(?:못|안)\s*(?:보냈|올렸|첨부했|공유했)|(?:보내|올리지|첨부하지|공유하지)\s*(?:못|않)/u.test(text)&&/(?:사진|영상).{0,15}(?:보냈|올렸|첨부했|공유했)/u.test(text))return ['보낸 거 확인해 볼게요.','언제 찍은 거예요?'];
  if(!text)return [];
  return kakaoOpenReply(text,privateChat,messages.findLast(turn=>turn.from==='me')?.text,id);
 }
