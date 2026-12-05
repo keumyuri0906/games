@@ -2726,6 +2726,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
   }
   publishMemberActivity(previous);
   if(s.min%30===0||planBeats.has(next))routeTick();
+  if(s.min%30===0)privateOutreachTick();
   romanceTick();
  }
  save();
@@ -4906,6 +4907,67 @@ function flushScheduledPlanNotices(id){
   delete event.pendingChat;
  }
 }
+// Personal outreach is fictional and uses the existing in-game conversations, not social posts.
+const privateOutreach={
+ sion:{order:['instagram','sms','x'],x:['저 시온이에요. 여기서는 일 얘기 말고 다른 얘기도 해요.','일할 땐 이런 얘기 할 틈이 없던데, 유리는 쉴 때 뭐 해요?','오늘은 같이 걷고 싶었는데. 다음에 시간 나면 걸어요.'],instagram:['시온이에요. 이건 제가 그냥 사진 올리는 계정이에요.','오늘 걸어오는데 노을이 좋더라고요. 다음엔 같이 보면 좋겠어요.','사진 정리하다 보니까 저 풍경 사진밖에 없네요. 유리는 뭐 제일 많이 찍어요?'],sms:['시온이에요. 급한 건 아니고, 오늘 잘 들어갔어요?','내일 정신없을 것 같아서 지금 보내요. 오늘 얘기 좋았어요.','오늘은 그냥 잘 자라고 보내고 싶었어요.']},
+ riku:{order:['x','instagram','sms'],x:['저 리쿠예요ㅋㅋ 여기서 보니까 좀 웃기네. 일할 땐 이 계정 얘기 금지예요.','유리한테 보내면 웃을 것 같은 거 찾았는데 혼자 웃었어요ㅋㅋ','오늘 웃참한 거 하나 있는데 내일 만나면 말해 줄게요ㅋㅋ'],instagram:['리쿠예요! 여기 사진은 못 나온 것도 그냥 올려요ㅋㅋ','사진 찍었는데 한 장도 안 흔들린 게 없어요ㅋㅋ 이 정도면 재능 아니에요?','다음에 사진 찍으면 유리가 먼저 골라줘요. 저는 맨날 이상한 거 고른대요ㅋㅋ'],sms:['리쿠예요ㅋㅋ 오늘 잘 들어갔어요?','아까 못 물어봤는데 저녁 먹었어요? 저 이제 먹으려고요.','오늘은 제가 먼저 잘 자라고 해야지. 잘 자요ㅋㅋ']},
+ yushi:{order:['instagram','x','sms'],x:['유우시예요. 그냥 혼자 보는 계정이에요.','지금 이어폰 끼고 있는데 유리 생각났어요.','요즘 반복해서 듣는 거 있어요? 하나만 알려 줘요.'],instagram:['유우시예요. 여기선 사진만 가끔 올려요.','밤에 찍으면 그냥 가로등도 예쁘게 나오네요.','오늘은 찍은 것보다 안 찍고 본 게 더 좋았어요.'],sms:['유우시예요. 들어갔어요?','오늘 조금 더 같이 있고 싶었어요. 그냥 그 말 하려고요.','잘 자요. 내일 봐요.']},
+ jaehee:{order:['sms','instagram','x'],x:['저 재희예요 ㅎㅎ 여기선 그냥 듣는 노래 얘기만 해여.','같은 노래 세 번 들었는데 마지막에야 가사가 귀에 들어왔어요.','일할 땐 안 했던 얘기 하나 있는데 다음에 들어줄래요?'],instagram:['재희예요! 여기선 연습 끝나고 제가 찍은 것만 가끔 올려여.','카메라 켜놓고 녹음하는 바람에 제 표정까지 다 찍혔어여ㅋㅋ','언젠가 연습실 말고 밖에서 노래하는 것도 들어줬으면 좋겠어요.'],sms:['저 재희예요! 저녁 먹었어여? 저는 이제 먹으려고요.','오늘 얘기 더 하고 싶었는데 시간이 너무 빨리 갔어여 ㅎㅎ','저 먼저 잘 자라고 하려고 문자했어요. 유리도 푹 자여!']},
+ ryo:{order:['instagram','x','sms'],x:['저 료예요! 여기선 그냥 웃긴 거 보고 있어요ㅋㅋ','아까 웃긴 거 봤는데 유리였으면 어디서 웃었을지 궁금했어요ㅋㅋ','유리 이 시간에 아직 안 자요? 저는 조금만 더 보다가 자려고요.'],instagram:['료예요! 여기서까지 매니저님이라고 하면 좀 이상하죠?ㅋㅋ','길에서 구름 찍었는데 확대하니까 진짜 빵처럼 보여요ㅋㅋ','다음엔 사진 하나씩 찍고 같은 거 찾기 해 보고 싶어요.'],sms:['료예요! 잘 들어갔어요? 저는 방금 씻고 나왔어요.','오늘은 제가 먼저 연락했네요! 저 잘했죠ㅋㅋ','내일 보면 할 말 있어요. 지금 하면 재미없으니까 그때요!']},
+ sakuya:{order:['instagram','sms','x'],x:['저 사쿠야예요. 여긴 그냥 제가 보는 계정이에요. 비밀이에요ㅋㅋ','아까 빵 영상 봤는데 끝까지 보니까 배고파졌어요.','유리 지금 뭐 해요. 저는 누워 있는데 안 졸려요.'],instagram:['사쿠야예요. 여기 빵 사진밖에 없는데 봐도 돼요ㅋㅋ','오늘 빵 하나 샀는데 집 가기 전에 다 먹었어요ㅋㅋ 다음엔 두 개 사야 돼요.','다음에 빵 사면 유리 거도 살게요. 뭐 좋아해요?'],sms:['저 사쿠야예요. 유리 들어갔어요?','오늘 같이 좀 더 있고 싶었는데. 그냥 말해 봤어요.','유리 자요? 저는 이제 잘 거예요. 잘 자요.']}
+};
+function privateOutreachTick(){
+ if(!s.met||s.min<1110||s.min>1290||s.flags.privateOutreachDay===s.day||
+    Number.isFinite(s.flags.privateOutreachDay)&&s.day-s.flags.privateOutreachDay<2)return;
+ const now=s.day*1440+s.min;
+ const candidates=M.filter(({id},index)=>{
+  const r=s.rel[id],sent=r?.privateOutreach;
+  if(!r||r.stage<2||r.trust<8||memberNeedsSpace(id)||currentFeeling(r)==='mending'||
+     busy.has(id)||busy.has('x:'+id)||busy.has('instagram:'+id)||srcSmsBusy.has(id)||activeCall?.id===id||
+     r.storyArc?.state==='waiting'||r.offer&&r.offer.day*1440+r.offer.min>now||
+     Number.isFinite(sent?.at)&&now-sent.at<3*1440)return false;
+  if(s.events.some(e=>e.day===s.day&&isMemberSchedule(e,id)&&e.min<=s.min&&s.min<e.min+(e.duration||45)))return false;
+  const recent=chatMessages(id).at(-1),minutes=recent?.t?.split(':').map(Number);
+  if(minutes?.length===2&&recent.day===s.day&&s.min-minutes[0]*60-minutes[1]<90)return false;
+  const window=1110+((s.day+index)%4)*30;
+  return s.min>=window;
+ }).sort((a,b)=>(s.rel[a.id].privateOutreach?.at??-1)-(s.rel[b.id].privateOutreach?.at??-1)||
+  (s.rel[b.id].stage-s.rel[a.id].stage)||(s.rel[b.id].last||0)-(s.rel[a.id].last||0));
+ for(const {id} of candidates){
+  const r=s.rel[id],state=r.privateOutreach??{at:null,counts:{}},copy=privateOutreach[id];
+  const available=copy.order.filter(channel=>channel!=='sms'||r.stage>=3);
+  // Give every eligible channel a chance before choosing a second opener on one.
+  available.sort((a,b)=>(state.counts[a]||0)-(state.counts[b]||0));
+  for(const channel of available){
+   const thread=channel==='sms'?srcSmsThread(id):chatMessages(id,channel);
+   // Let an existing DM breathe; do not stack nudges over an unread proactive message.
+   if(channel==='sms'?thread.at(-1)?.unread||thread.at(-1)?.pending:s.notifs.some(n=>n.app===channel&&n.id===id))continue;
+   if(thread.length&&thread.at(-1).from==='me')continue;
+   const count=state.counts[channel]||0;
+   const introduced=thread.length>0;
+   const lines=copy[channel];
+   const choices=count===0&&!introduced?[0]:[1,2,0].filter(i=>i!==0||!introduced);
+   const used=thread.filter(turn=>turn.from===id).map(turn=>turn.text);
+   const plan=channel==='sms'?bookedPlan(id):null;
+   const confirm=plan?.day===s.day+1&&!plan.reminded&&!state.confirmedPlan
+    ? (introduced?'':name(id)+'예요. ')+'내일 '+spokenPlan(plan)+' 맞죠? 시간 되면 봐요.' : '';
+   const text=[confirm,...choices.map(i=>lines[i])].find(line=>line&&!used.some(old=>similarReplyText(line,old)));
+   if(!text)continue;
+   if(channel==='sms')addIncomingSms(id,memberAddressText(text,id),{contact:id,notification:name(id)+' · '+memberAddressText(text,id)});
+   else{
+    addChat(id,id,text,undefined,channel);
+    // A member can start a private message without approving access to the private feed.
+    chatMessages(id,channel).at(-1).privateOpening=true;
+   }
+   r.privateOutreach={...state,...(text===confirm?{confirmedPlan:true}:{}),at:now,counts:{...state.counts,[channel]:count+1}};
+   r.memory.push('DAY '+s.day+' · '+(channel==='x'?'X DM':channel==='instagram'?'인스타 DM':'문자')+(channel==='sms'?'로':'으로')+' 먼저 보냄: '+memberAddressText(text,id));
+   r.memory=r.memory.slice(-80);
+   s.flags.privateOutreachDay=s.day;
+   return;
+  }
+ }
+}
+
 function routeTick(){
  const now=s.day*1440+s.min;
  for(const e of s.events.filter(e=>e.plan&&e.state==='booked')){
@@ -6181,7 +6243,9 @@ function socialFollowList(channel,owner,direction){
  return nav+switcher+socialContent(content)+tabs;
 }
 const directMessageLink=id=>`data-sub="dm-thread" data-id="${esc(id)}"`;
-function canSendDirectMessage(channel,id){return s.met&&memberIds.has(id)&&followsMember(channel,id)}
+function canSendDirectMessage(channel,id){
+ return s.met&&memberIds.has(id)&&(followsMember(channel,id)||chatMessages(id,channel).some(turn=>turn.from===id&&turn.privateOpening));
+}
 function renderDirectInbox(channel){
  const threads=s.met?M.map(member=>({member,last:chatMessages(member.id,channel).at(-1)}))
   .filter(({member,last})=>last||followsMember(channel,member.id))
