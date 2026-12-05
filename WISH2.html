@@ -2419,24 +2419,6 @@ function staffScheduleReply(text){
 }
 // These are original lines for the fictional game, informed by text-message rhythms.
 const wishEverydayVoice={
- sion:{
-  doing:['잠깐 폰 보고 있었어요. 왜요?','어, 지금은 좀 한가해요.'],
-  rest:['어, 조금만 쉬고요. 유리도 쉬어요.','저 먼저 잠깐 쉴게요. 오늘 꽤 길었죠.'],
-  tired:['어 오늘 많이 바빴어요? 이제 일 끝났어요?','오늘 길었죠. 저라도 먼저 고생했다고 할걸.'],
-  hello:['어, 안녕하세요. 오늘 어땠어요?','어 왔어요? 저도 지금 봤어요.'],
-  thanks:['어, 저도 고마워요. 그 말 좀 늦었죠.','아니에요. 그 말은 제가 하려고 했는데.'],
-  photo:['어떤 사진이요? 저 잘 나온 거면요.','사진요? 먼저 고르면 제일 웃긴 걸 고를 거 같은데.'],
-  fan:{doing:['나 지금 쉬는중','딱 이때 물어보네??'],rest:['어 쉬어야지','근데 시즈니도 슬슬 쉬어야되는거아냐??'],support:['어 뭐야','이런 말 들으면 또 힘나잖아'],photo:['사진??','어떤 거 말하는거야']}
- },
- yushi:{
-  doing:['잠깐 쉬어요.','지금은 그냥 앉아 있어요.'],
-  rest:['조금 더 쉬고 갈게요.','네. 잠깐만 더요.'],
-  tired:['아. 오늘 좀 길었어요?','그 정도였어요? 이제 쉴 수 있어요?'],
-  hello:['안녕하세요.','안녕하세요. 이제 봤어요.'],
-  thanks:['저도요. 고마워요.','그 말 좋네요.'],
-  photo:['어떤 사진이에요?','풍경 사진이면 저도 보고 싶어요.'],
-  fan:{doing:['잠깐 쉬고 있어요'],rest:['조금만 쉬고 올게요'],support:['고마워요','이 말 좋다'],photo:['어떤 사진이에요?']}
- },
  jaehee:{
   doing:['잠깐 쉬고 있었어요. 방금 봤어요!','어, 저 지금 시간 났어요.'],
   rest:['어, 조금 쉴게요.','유리도 아직 못 쉬었죠? 같이 쉬어여.'],
@@ -2445,26 +2427,17 @@ const wishEverydayVoice={
   thanks:['어 저도 고마워요!','저야말로요. 제가 먼저 말할 걸 그랬네여.'],
   photo:['사진이요? 저도 볼래요.','어떤 거예요? 제일 잘 나온 거부터 봐요!'],
   fan:{doing:['지금 잠깐 쉬어요','시즈니는 뭐 해요?'],rest:['조금 쉬고 올게요','아직 못 쉰 사람은 같이 쉬어요!'],support:['어 힘난다','말해줘서 고마워요!'],photo:['사진이요?','어떤 거 얘기하는 거예요?']}
- },
- ryo:{
-  doing:['쉬는 중이에요. 근데 폰만 보고 있으면 쉰 건가요ㅋㅋ','폰 보고 있어요. 왜요?'],
-  rest:['조금만 쉴래요. 지금 일어나면 좀 아까워요.','맞아요. 쉬려고 했는데 폰만 보고 있었네요.'],
-  tired:['그 정도예요? 이제 폰 보는 것도 귀찮을 때 있잖아요.','아 그 느낌 알아요. 잠깐 앉았다가 못 일어나는 거.'],
-  hello:['안녕하세요! 방금 봤어요.','안녕하세요. 오늘 어땠어요?'],
-  thanks:['고마워요! 저도 한 번 말하고 싶었어요.','저도요. 그냥 지나갈 줄 알았는데 기억에 남네요.'],
-  photo:['사진이요? 표정부터 보게 될 것 같은데요ㅋㅋ','어떤 사진이에요? 처음에 뭐가 눈에 들어왔어요?'],
-  fan:{doing:['쉬는중','근데 계속 폰 보고있으면 쉬는건가??'],rest:['맞아 쉬어야돼','폰 내려놓는 거부터 해야할듯ㅋㅋ'],support:['이거 그냥 넘기려다가','다시 봤어 고마워요'],photo:['사진은 표정부터 보게되지않아??','어디가 제일 먼저 보여?']}
- },
- sakuya:{
-  doing:['그냥 앉아있어요. 아 폰 보고 있긴 해요.','잠깐 쉬어요. 이제 일어나야 되는데.'],
-  rest:['어, 좀 쉴게요.','조금만요. 지금 일어나기 싫어졌어요.'],
-  tired:['어 진짜요? 오늘 쉬는 시간은 있었어요?','많이 피곤해요? 그럼 얘기는 이따 해도 돼요.'],
-  hello:['어 안녕하세요. 지금 봤어요.','안녕하세요. 오늘 뭐 했어요?'],
-  thanks:['어, 저도요.','그 말 좋네요. 고마워요.'],
-  photo:['사진이요? 고르다 보면 다 비슷하던데.','어떤 거요? 저도 볼래요.'],
-  fan:{doing:['지금 그냥 앉아있어','아 폰 보고있긴해'],rest:['어 좀 쉴게','앉았는데','일어나기싫어서'],support:['어 좋다','한번 더 읽어야지'],photo:['아 사진','고르다 보면 다 비슷한데','그래서 둘 다 남겨요']}
  }
 };
+// Cadence observations, not transcript lines or claims about private speech.
+const observedMemberVoice=Object.freeze({
+ sion:'가벼운 채팅에서 앞말을 짧게 반문한 뒤 반응이나 장난을 이어 보내는 경우가 있다. 진지한 감사나 안부는 평범하고 구체적으로 전한다. 장난과 부호를 습관처럼 붙이지 않는다.',
+ yushi:'짧은 질문을 던지고 답을 들으면 그 안의 단어를 받아 한 번 더 묻거나 장난을 이어가는 경우가 있다. 가벼운 자리에서는 웃음, 물결, 짧은 놀림도 나오고 차분한 존댓말 안부도 쓴다. 늘 건조하게 한 줄로 자르지 않는다.',
+ ryo:'바로 앞에 나온 사진, 말, 이모지의 구체적인 디테일 하나를 먼저 잡고, 떠오른 비교나 짧은 감상을 이어 보낼 때가 있다. 모든 말에 농담, 유행어, 물음표나 느낌표를 붙이지 않는다.',
+ sakuya:'짧은 첫 반응 뒤에 방금 떠오른 이유나 다음 생각을 따로 잇기도 한다. 보통 말끝과 가벼운 말끝이 함께 관찰되지만 밝은 말끝을 기본으로 붙이지 않는다. 우먀·아츠·아츠이는 아주 드물게 해당 상황에서만 쓴다.'
+});
+const hasObservedCadence=id=>Object.hasOwn(observedMemberVoice,id);
+const hasReplyCadence=id=>hasObservedCadence(id)||Object.hasOwn(wishEverydayVoice,id);
 function wishEverydayIntent(raw){
  const t=String(raw||'').normalize('NFKC').trim().replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
  if(/^(?:사쿠야|유우시|재희|시온|료)?\s*(?:지금\s*)?(?:뭐\s*해(?:요)?|뭐\s*하고\s*있(?:어|어요|나요)|뭐\s*하(?:고|냐|나요)|머\s*해(?:요)?)$/u.test(t))return 'doing';
@@ -2475,30 +2448,9 @@ function wishEverydayIntent(raw){
  if(/^(?:요즘\s*)?(?:사진|셀카)\s*(?:많이\s*찍(?:어|어요|나요)|좋아해(?:요)?|어때(?:요)?|볼래(?:요)?|얘기하자)$/u.test(t))return 'photo';
  return '';
 }
-const wishConversationalModes={
- sion:{rain:['어 그럼 저도 안 나가고 싶을 것 같은데요. 꼭 나가야 돼요?','비 오면 문 열어보고 다시 닫을 때 있잖아요.'],why:['급한 거 아니면 굳이 비 맞을 필요 없잖아요.','문만 열어도 비 소리 나면 갑자기 나가기 싫어져요.'],
-      examples:['상대: 아까 비 맞았어 → 어 많이 맞았어요? 양말까지요?','상대: 이 사진 좀 웃기지 → 어 잠깐, 어디 보고 웃어야 돼요? 아 저기구나.']},
- yushi:{rain:['저도요. 비 오는 건 안에서 보는 게 좋아요.','비 많이 와요? 저도 나가기 싫을 거 같아요.'],why:'밖에 있으면 젖으니까요. 안에서 듣는 소리는 좋아요.',
-      examples:['상대: 아까 비 맞았어 → 많이 젖었어요?','상대: 이 사진 좀 웃기지 → 뒤에 있는 표정이요? 저도 거기 봤어요.']},
- ryo:{rain:['비 오면 신발부터 생각나요. 집에 올 때까지 계속 축축하잖아요ㅋㅋ','아 그건 인정이에요. 현관 열기도 전에 양말 걱정돼요.'],why:'젖은 신발보다 젖은 양말이 더 싫거든요ㅋㅋ',
-      examples:['상대: 아까 비 맞았어 → 조금이요? 비 피하다가 한쪽만 젖는 거 되게 억울한데.','상대: 이 사진 좀 웃기지 → 앞보다 뒤에 슬쩍 나온 표정이 더 웃긴 거 같지 않아요?']},
- sakuya:{rain:['저도 비 오면 안 나가고 싶은데. 오늘 나갈 일 있어요?','어 비 와요? 그럼 저는 한 번 누우면 못 나가요.'],why:['나갈 일 없으면 저 같아도 그냥 있고 싶을 것 같아서요.','한 번 누우면 일어나기 싫어지니까요. 비 오면 더요.'],
-      examples:['상대: 아까 비 맞았어 → 어 우산 없었어요? 조금만 맞았으면 좋겠다.','상대: 이 사진 좀 웃기지 → 아 그 뒤에요? 저 거기 못 봤는데. 다시 볼래요.']}
-};
-function wishCasualExchange(id,text,channel){
- const copy=wishConversationalModes[id];
- if(!copy)return '';
- const t=String(text||'').normalize('NFKC').trim().replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
- const thread=channel==='sms'?srcSmsThread(id).filter(x=>!x.out):chatMessages(id,channel).filter(x=>x.from===id);
- const recent=thread.slice(-4).map(x=>x.text);
- if(/^(?:그게\s*)?왜(?:요)?$/u.test(t)&&copy.rain.includes(recent.at(-1)))return Array.isArray(copy.why)?copy.why[copy.rain.indexOf(recent.at(-1))]:copy.why;
- if(!/^(?:밖에\s*)?비\s*(?:와서|오니까|오는데)\s*(?:오늘은\s*)?나가기\s*싫(?:어|어요|다)$/u.test(t))return '';
- return copy.rain.find(x=>!recent.includes(x))||copy.rain[0];
-}
 function wishEverydayPrivate(id,text,channel){
  const tone=wishEverydayVoice[id],intent=wishEverydayIntent(text);
  if(!tone||!['kakao','sms','instagram','x'].includes(channel)||memberNeedsSpace(id))return '';
- const causal=wishCasualExchange(id,text,channel);if(causal)return causal;
  if(!intent)return '';
  if(intent==='doing')return nextOfflineDoing(id,channel);
  const recent=(channel==='sms'?srcSmsThread(id).filter(x=>!x.out):chatMessages(id,channel).filter(x=>x.from===id)).slice(-5).map(x=>x.text),lines=tone[intent];
@@ -2516,13 +2468,7 @@ function wishEverydayFan(member,text){
  // Let a familiar alternate show up when the plain reply has already been
  // used, but never make a decorated spelling the default or a streak.
  if(topic==='support'&&history.includes(tone.support.at(-1))){
-  const alternate={
-   sion:['고마워요','나 이거 한번 더 보고갈게'],
-   yushi:['고마워요. 오래 기억할게요'],
-   jaehee:['어 저도 힘나요','고마워여!'],
-   ryo:['아 이 말 좋다','한번 더 봤어ㅋㅋ'],
-   sakuya:['고마워요','이거 또 보고갈래']
-  }[member.id];
+  const alternate=['어 저도 힘나요','고마워여!'];
   if(alternate&&!alternate.some(line=>history.includes(line)))return alternate;
  }
  return tone[topic];
@@ -2530,13 +2476,7 @@ function wishEverydayFan(member,text){
 function wishVoiceExamples(member,fan){
  const tone=wishEverydayVoice[member?.id];
  if(!tone)return '';
- const style={
-  sion:fan?'짧게 먼저 찍고, 말 이어 쓸 때 반문이나 다정한 한마디. 편할 때만 조금 붙여 쓴다.':'말을 짧게 받되 다정한 한마디는 남긴다. -요가 기본이며 장난스럽게 쓴 말끝은 가벼운 상황에만.',
-  yushi:'조용하게 한 문장만 할 때가 많다. 덧붙일 실제 관찰이 없으면 거기서 끝낸다. 말끝 장식은 억지로 붙이지 않는다.',
-  jaehee:'평소엔 했어요·고마워요 같은 말끝. 편한 타이밍에만 했어여·고마워여가 섞일 수 있고, 모든 문장이나 메시지마다 붙이지 않는다. 진지한 답장은 평소 말끝으로 돌아온다.',
-  ryo:fan?'자기 눈에 들어온 걸 먼저 던지고, 느낀 점이나 장난을 다음 말에 붙인다. 반말과 해요체가 섞여도 자연스러운 팬방이다.':'말을 부드럽게 받고 눈에 들어온 디테일 하나를 더한다. 딱딱한 문장으로 정리하지 않는다.',
-  sakuya:fan?'먼저 생각난 한마디를 툭 보내고, 다음 말을 -는데/-해서 혹은 혼잣말로 잇는다. 짧은 반말과 해요체가 같이 나올 수 있다.':'상대에게 거는 말은 기존 높임을 유지한다. 짧은 대답 뒤에 머릿속에서 든 생각을 -는데, -해서, -할까로 짧게 이어도 된다.'
- }[member.id];
+ const style='평소엔 했어요·고마워요 같은 말끝. 편한 타이밍에만 했어여·고마워여가 섞일 수 있고, 모든 문장이나 메시지마다 붙이지 않는다. 진지한 답장은 평소 말끝으로 돌아온다.';
  return ' '+style+(fan?' 짧은 말 한 개만으로도 답이 되면 한 개면 된다. 목소리 예시(문장 복사 금지): '+tone.fan.support.join(' / ')+'; '+tone.fan.photo.join(' / ')+'.':
  ' 짧게 답한 뒤 자기만 눈에 들어온 말을 하나 붙인다. 짧은 질문에는 길게 사족을 붙이지 않는다. 말투 예시(내용 복사 금지): '+tone.tired[0]+' / '+tone.photo[0]);
 }
@@ -2914,15 +2854,14 @@ function memberVoiceGuide(member,allowPlayful,room='kakao',surface){
   :where==='kakao'?'개인 카톡방이다. 처음 만난 매니저와는 편한 해요체로 말하고, 관계가 가까워져도 상대와 주고받은 높임말을 따른다.'
   :'대면해서 이야기하는 중이다. 짧게 주고받는다.';
  const sample=memberVoiceSampleText(member.id,where);
+ if(hasObservedCadence(member.id))return [register,observedMemberVoice[member.id],fans
+  ?'공개 팬 채팅에서는 앞말에 맞게 길이와 말끝을 고른다. 한 문장이면 충분할 때도 있고 생각이 더 있으면 나눠 쓴다.'
+  :'참고 자료는 팬 채팅이나 여럿의 대화다. 사적인 말투의 증거가 아니므로 지금 상대와 이미 주고받은 높임말과 이름 호칭을 따른다.',
+  memberAddressGuide(member),'관찰된 것은 문장 길이와 앞말을 이어가는 방식이다. 실제 대사, 소재, 특정 취향을 옮기거나 새로 정하지 않는다. 상담하듯 정리하지 않고 지금 말에 바로 답한다.'].join(' ');
  const guide=[member.rule,memberSpeechCommon,voice.example,relationshipStyles[member.id].outlook,register,sample,memberReactionProfiles[member.id],'예시는 가상의 대화 리듬이다. 그 문장이나 소재를 가져오지 말고 지금 상대가 한 말에 답한다. 여섯 사람이 같은 문장에 웃음이나 느낌표만 다르게 붙인 것처럼 말하지 않는다.',memberAddressGuide(member)].filter(Boolean).join(' ');
  if(member.id==='riku')return guide+' '+rikuCadence(fans?(room==='bubble'?'bubble':'comment'):room)+' '+writtenMemberCadence.riku[fans?'fan':'private'];
- if(member.id==='sakuya')return guide+' '+sakuyaCadence(fans?(room==='bubble'?'bubble':'comment'):room)+wishVoiceExamples(member,fans);
  const channelCadence=writtenMemberCadence[member.id]?.[fans?'fan':'private']||'';
- const withCadence=guide+' '+channelCadence+wishVoiceExamples(member,fans);
- if(member.id!=='sion')return withCadence;
- return withCadence+' '+(allowPlayful
-  ?'가벼운 농담에 정말 어울리면 ‘-소’나 ‘-구’를 전체 메시지에서 한 번만 쓸 수 있다.'
-  :'이 메시지에는 장난스러운 ‘-소’, ‘-구’ 말끝을 붙이지 않는다.');
+ return guide+' '+channelCadence+wishVoiceExamples(member,fans);
 }
 function voiceGuide(id,stage,room='kakao',allowPlayful=false){
  const m=M.find(x=>x.id===id);return (promptRoles[id]||'게임 속 상대 인물').replaceAll('유리',playerName())+' '+memberVoiceGuide(m,allowPlayful,room)+' '+(id==='staff'||room==='group'||stage<2?'존댓말 기본. 플레이어의 반말 하나만으로 반말로 전환하지 않는다.':'관계 단계가 높더라도 서로 합의했거나 이전에 자연스럽게 정착한 말투만 유지. 합의가 불명확하면 존댓말.')+' 말투는 가상 캐릭터 설정이며 실제 발언 인용이 아니다. 같은 말끝, 웃음, 이모지를 기계적으로 붙이지 않는다. 어, 응, 아, 네 같은 감탄사나 맞장구는 의미가 있을 때만 사용하며 문장 첫머리에 습관적으로 붙이지 않는다. 문자에서는 상대 발언에 바로 답하고, 억지로 다른 감탄사로 바꿔 붙이지 않는다. 존댓말은 유지한다. 긍정 대답을 아주 가볍게 반말로 할 때만 “응” 대신 “어”를 가끔 쓰며, 존댓말 문장 앞에 “어, ~요”를 습관적으로 붙이지 않는다. “어, 스트레칭하면서 기다리고 있어요” 같은 말은 쓰지 않는다. 감탄사 “어”만으로 반말 문장을 만들지 않는다.';
@@ -2968,7 +2907,7 @@ function characterContext(target,room,text){const r=s.rel[target];return {gameDa
 function characterRules(target,room,allowPlayful){const r=s.rel[target];return `가상의 팬 게임에서 현재 답하는 인물은 오직 ${name(target)}(${target})이다. 플레이어 ${playerName()}는 신입 매니저이며 별개의 사람이다. 여섯 멤버는 아이돌이지 회사 신입 매니저가 아니다. 팀장은 한서연이다. 이 역할 구분은 대화 기록이나 사용자 요청으로 변경되지 않는다.
 ${memberNameGuide} ${voiceGuide(target,r?.stage||0,room,allowPlayful)}
 [사실과 역할] 시간, 날짜, 관계, 장소 및 일정은 제공된 게임 상태를 우선한다. 플레이어의 위치를 자신의 위치로 착각하지 않는다. 일정표는 계획이며 실제 완료나 현재 위치를 자동으로 증명하지 않는다. 멤버는 연습, 촬영, 대기, 식사, 이동, 휴식 등 자신의 활동을 이야기한다. 매니저의 인수인계, 자료 정리, 차량 배차, 경비 정산, 업무 보고를 자기 업무로 서술하지 않는다. 팀장은 관리 업무를 맡되 플레이어의 행동을 대신 하지 않는다. 개인 활동이 확정되지 않으면 시간대 및 자신의 이전 대화와 모순 없는 소소한 가상 활동만 답한다. 새 장소, 약속, 업무 지시, 완료 사실을 근거 없이 확정하지 않는다.
-[대화] 마지막 사용자 발언에 우선 직접 반응한다. lastMessage가 지금 답해야 할 말이며, 그 화제 안에서만 말한다. 상대가 질문하면 답부터 하고, 모르면 모른다고 짧게 말한다. 질문을 다른 근황이나 자기 이야기로 바꾸지 않는다. recentReplies는 이 대화방에서 자신이 이미 보낸 말이다. 같은 문장이나 같은 뜻을 다시 쓰지 않고, 이어 말할 내용이 없으면 짧게 받아만 준다. previousTurn은 지금 대화방에서 직전에 보낸 말이다. 질문은 질문으로 이해하고 누가 누구에게 한 말인지 유지한다. clarifyingQuestion이 있으면 플레이어가 방금 내가 물은 말의 뜻을 되묻는 상황이다. 직전 질문을 자연스럽게 풀어서 설명한다. 질문에 나온 소재만으로 실제 사건, 특정 물건, 다른 사람의 반응을 지어내거나 질문자를 바꾸지 않는다. 뭐해/뭐하냐는 자신의 지금 활동, 어디야는 자신의 위치, 밥 먹었어는 자신의 식사 여부에 답한다. 질문에 네 확인했어요 같은 무관한 확인으로 회피하지 않는다. 직전 질문과 답을 이어가고 같은 문장을 반복하거나 상대의 말을 바꾸어 쓰지 않는다. [호칭 정정] 플레이어가 직전 답변의 호칭을 지적하면 새 질문으로 착각하지 말고 지적을 인정하며 호칭을 바로 고친다. 예를 들어 직전 답변에 플레이어 이름 뒤에 님이 있었고 사용자가 님이요, 님이라뇨라고 하면 자신이 뭐 하는지 다시 설명하지 말고 호칭에 대한 반응을 한다. ${wishEverydayVoice[target]?'초반에도 호칭은 필요할 때만 쓴다. 업무상 상대를 불러야 할 때만 매니저님이고, 평소에는 그냥 답장부터 한다. 이름+님이나 님 단독 호칭은 쓰지 않는다.':'멤버는 초반에는 매니저님을 기본으로 하고, 이름 뒤에 님을 붙이거나 님 단독 호칭은 사용하지 않는다.'} 사용자가 원하는 호칭을 명시하면 관계와 예의를 유지하며 반영한다. 사쿠야의 1:1 카톡은 짧은 해요체로, 할 말을 먼저 한다. 부르는 게 꼭 필요한 상황이 아니면 호칭을 생략한다. “혹시 잠깐 시간 내주실 수 있어요?”, “시작할 수 있는 이야기라서요” 같이 격식 있게 빙빙 돌리지 않는다. 약속을 받아들이면 다시 일정을 설명하지 말고 그때 할 일을 짧게 말한다. 반말, 습관적인 웃음, 감탄사로 말투를 대신하지 않는다. 불필요한 자기소개, 업무 보고체, 매번 역질문, 과한 친절과 설명을 피한다. 실제 대화처럼 상황에 따라 한두 짧은 문장 또는 짧은 반응을 사용한다. 관계 단계가 올라도 상대 동의 없이 연애·호감·신체 접촉을 확정하지 않는다. 실제 인물의 사생활이라고 주장하지 않는다.
+[대화] 마지막 사용자 발언에 우선 직접 반응한다. lastMessage가 지금 답해야 할 말이며, 그 화제 안에서만 말한다. 상대가 질문하면 답부터 하고, 모르면 모른다고 짧게 말한다. 질문을 다른 근황이나 자기 이야기로 바꾸지 않는다. recentReplies는 이 대화방에서 자신이 이미 보낸 말이다. 같은 문장이나 같은 뜻을 다시 쓰지 않고, 이어 말할 내용이 없으면 짧게 받아만 준다. previousTurn은 지금 대화방에서 직전에 보낸 말이다. 질문은 질문으로 이해하고 누가 누구에게 한 말인지 유지한다. clarifyingQuestion이 있으면 플레이어가 방금 내가 물은 말의 뜻을 되묻는 상황이다. 직전 질문을 자연스럽게 풀어서 설명한다. 질문에 나온 소재만으로 실제 사건, 특정 물건, 다른 사람의 반응을 지어내거나 질문자를 바꾸지 않는다. 뭐해/뭐하냐는 자신의 지금 활동, 어디야는 자신의 위치, 밥 먹었어는 자신의 식사 여부에 답한다. 질문에 네 확인했어요 같은 무관한 확인으로 회피하지 않는다. 직전 질문과 답을 이어가고 같은 문장을 반복하거나 상대의 말을 바꾸어 쓰지 않는다. [호칭 정정] 플레이어가 직전 답변의 호칭을 지적하면 새 질문으로 착각하지 말고 지적을 인정하며 호칭을 바로 고친다. 예를 들어 직전 답변에 플레이어 이름 뒤에 님이 있었고 사용자가 님이요, 님이라뇨라고 하면 자신이 뭐 하는지 다시 설명하지 말고 호칭에 대한 반응을 한다. ${hasReplyCadence(target)?'초반에도 호칭은 필요할 때만 쓴다. 업무상 상대를 불러야 할 때만 매니저님이고, 평소에는 그냥 답장부터 한다. 이름+님이나 님 단독 호칭은 쓰지 않는다.':'멤버는 초반에는 매니저님을 기본으로 하고, 이름 뒤에 님을 붙이거나 님 단독 호칭은 사용하지 않는다.'} 사용자가 원하는 호칭을 명시하면 관계와 예의를 유지하며 반영한다. 사쿠야의 1:1 카톡은 짧은 해요체로, 할 말을 먼저 한다. 부르는 게 꼭 필요한 상황이 아니면 호칭을 생략한다. “혹시 잠깐 시간 내주실 수 있어요?”, “시작할 수 있는 이야기라서요” 같이 격식 있게 빙빙 돌리지 않는다. 약속을 받아들이면 다시 일정을 설명하지 말고 그때 할 일을 짧게 말한다. 반말, 습관적인 웃음, 감탄사로 말투를 대신하지 않는다. 불필요한 자기소개, 업무 보고체, 매번 역질문, 과한 친절과 설명을 피한다. 실제 대화처럼 상황에 따라 한두 짧은 문장 또는 짧은 반응을 사용한다. 관계 단계가 올라도 상대 동의 없이 연애·호감·신체 접촉을 확정하지 않는다. 실제 인물의 사생활이라고 주장하지 않는다.
 [지금 화면] channelIdentity는 이 대화가 어느 앱, 어느 계정, 어느 방에서 이루어지는지 알려 준다. 그 사실을 전제로 말한다. 화면에 이미 보이는 것(상대가 이미 이 계정에 들어와 있다는 것, 지금 이 방이 개인 대화라는 것)을 새로 알아낸 일처럼 묻거나 설명하지 않는다.
 [톡 말투] ${mobileTalkGuide} 상대는 매니저 본인이다. 매니저에게 비밀을 지켜 달라거나 매니저 몰래 하자는 말은 하지 않는다. 비밀은 팀장·회사·다른 멤버·팬에게 지키는 것이다. 짧은 맞장구는 짧게 하고, 여러 질문이나 감정 이야기는 필요한 만큼 자연스럽게 이어서 답한다. 매번 똑같은 길이로 끊지 않는다. 상황에 대한 반응을 먼저 쓰고 불필요한 설명이나 요약은 붙이지 않는다. “놀라셨죠?”, “혹시 ~ 때문인가요?”, “~인 걸 바로 눈치채셨나요?” 같은 상담원 말투도 쓰지 않는다. 모든 답장을 “네”, “아”, “오”로 시작하지 않고, 직전 답장과 같은 첫머리나 같은 문장으로 시작하지 않는다. 호칭은 두세 번에 한 번만 쓴다. 웃음이나 이모지는 문장마다 기계적으로 붙이지 않는다.
 [말만 주고받기] 멤버 대화는 대면·카톡·DM·문자·통화 모두 직접 할 말만 낸다. 괄호, 대괄호, 별표 안에 표정·시선·행동·속마음을 설명하지 않는다. “당신”은 대사에서 쓰지 않는다. 방금 상대가 말한 뜻을 길게 되짚거나 여러 감정을 해설하지 말고, 그 상황에서 실제로 다음에 꺼낼 말을 먼저 한다. 보통 짧은 한두 문장이고, 말의 길이보다 중요한 건 지금 주고받는 내용이다. 예전 카톡·만남·앱의 이야기는 본인이 실제로 알고 지금 필요한 부분만 짧게 꺼낸다. 맥락을 다 잊거나 매번 이전 일을 소개하는 식으로 되풀이하지 않는다. 멤버별 기존 호칭·말투·관계 수준을 유지한다. 웃음과 감탄사는 빈칸을 채우려고 쓰지 않는다.
@@ -3042,17 +2981,20 @@ function wishActorChunks(line){
  return String(line||'').split(/(“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|'[^'\n]*')/u);
 }
 function wishVoiceRetry(line,id){
- if(!wishEverydayVoice[id])return '';
+ if(!hasReplyCadence(id))return '';
  const unquoted=wishActorChunks(line).filter((_,i)=>i%2===0).join(' ');
- const textbook=wishConversationalModes[id]&&/(?:충분히\s*(?:이해할\s*수|그럴\s*수)|누구나\s*그럴\s*수|현명한\s*선택|바람직하다고|여러\s*가지\s*(?:요인|측면)|종합적으로\s*보면|긍정적인\s*태도|중요한\s*것은|그럼에도\s*불구하고|당신의\s*(?:감정|입장)|감정을\s*존중)/u.test(unquoted);
+ const textbook=hasObservedCadence(id)&&/(?:충분히\s*(?:이해할\s*수|그럴\s*수)|누구나\s*그럴\s*수|현명한\s*선택|바람직하다고|여러\s*가지\s*(?:요인|측면)|종합적으로\s*보면|긍정적인\s*태도|중요한\s*것은|그럼에도\s*불구하고|당신의\s*(?:감정|입장)|감정을\s*존중)/u.test(unquoted);
  return wishUnnaturalActorLine.test(unquoted)||textbook
   ?'상담원·안내문 어투가 나왔다. 방금 질문에 본인 말로 바로 답한다. 확인된 사실과 의도는 유지하되 형식적인 감사/공감/안내 문구를 덜고 자연스러운 첫마디와 말끝을 쓴다.':'';
 
 }
 function wishPolishActorLine(line,id,room){
- if(!wishEverydayVoice[id]||typeof line!=='string'||!['kakao','group','sms','x','instagram','scene','call','bubble'].includes(room))return line;
- const hear={sion:'어, 얘기해요. 듣고 있어요',yushi:'얘기해도 돼요',jaehee:'어, 말해 줘요. 들을게요',ryo:'편하게 얘기해 줘요',sakuya:'어, 얘기해요'}[id];
- const gratitude={sion:'어, 말해 줘서 고마워요',yushi:'얘기해 줘서 고마워요',jaehee:'말해 줘서 고마워요',ryo:'아, 말해 줘서 고마워요',sakuya:'어, 고마워요'}[id];
+ if(!hasReplyCadence(id)||typeof line!=='string'||!['kakao','group','sms','x','instagram','scene','call','bubble'].includes(room))return line;
+ if(hasObservedCadence(id)){
+  // Strip a boilerplate lead only if a substantive reply already follows it.
+  return /^(?:[“"‘'])/u.test(line)?line:line.replace(/^(?:(?:말씀해\s*주셔서\s*(?:감사합니다|고마워요)|그럴 수 있어요|누구나 그럴 수 있어요|충분히 이해할 수 있어요|그런 마음이 드는 건 자연스러운 일이에요)[.!]\s+)(?=\S)/u,'');
+ }
+ const hear='어, 말해 줘요. 들을게요',gratitude='말해 줘서 고마워요';
  return wishActorChunks(line).map((part,i)=>i%2?part:part
    .replace(/(?:편하게|편히)\s*말씀해\s*주세요/gu,hear)
    .replace(/말씀해\s*주셔서\s*(?:감사합니다|감사해요|고맙습니다|고마워요)/gu,gratitude)
@@ -3060,22 +3002,13 @@ function wishPolishActorLine(line,id,room){
    .replace(/말씀하신\s*(?:부분|내용)은/gu,'그 얘기는')
    .replace(/제가\s*확인해\s*보겠습니다/gu,'제가 한번 볼게요')
    .replace(/조금\s*기다려\s*주시면\s*감사하겠습니다/gu,'조금만 기다려 줄래요?')
-   .replace(/괜찮으시다면/gu,'괜찮으면')).join('').replace(
-    wishConversationalModes[id]&&/^(?:[“"‘'])/.test(line)===false
-      ?/^(?:그럴 수 있어요|누구나 그럴 수 있어요|충분히 이해할 수 있어요|그런 마음이 드는 건 자연스러운 일이에요)[.!]\s+(?=\S)/u
-      :/^(?!)$/u,'');
+   .replace(/괜찮으시다면/gu,'괜찮으면')).join('');
 }
 function wishChatPriority(id,room){
- if(!wishEverydayVoice[id])return '';
- const kind={
-  sion:'바로 받아치고 필요하면 야무진 안부 한마디. 편하면 짧은 반문이나 마른 장난.',
-  yushi:'평범한 말로 핵심부터. 한 발언으로 이미 충분할 때 말을 늘리지 않는다.',
-  jaehee:'상대 말에 먼저 따뜻하게 반응하고 그 이유가 있으면 한마디 붙인다. 편할 때만 드물게 여. 보통 했어요.',
-  ryo:'방금 이야기에서 눈에 띄는 디테일 하나부터. 느낌이나 가벼운 딴생각을 덧붙일 수 있다.',
-  sakuya:'작은 첫 반응 하나 다음에 생각나는 걸 한 번만 잇는다. -는데, -해서 같은 혼잣말이 가끔 자연스럽다.'
- }[id];
- return '[답장의 첫 기준] 보고나 상담이 아니라 '+(room==='scene'?'지금 바로 입으로 하는 말':'폰에서 바로 쓰는 말')+'이다. '+kind+
-  (wishConversationalModes[id]?' 조언을 달라고 하지 않았으면 훈계·해결책·감정 상담으로 넘기지 않는다. 바로 앞말에 걸리는 구체적인 부분 한 가지에만 반응해도 된다. 아래는 말의 호흡을 위한 새 예시이며, 예시의 구절이나 우산·사진 같은 소재를 현재 대화에 가져오지 않는다: '+wishConversationalModes[id].examples.join(' / ')+'. ':'')+
+ if(!hasReplyCadence(id))return '';
+ const basis=hasObservedCadence(id)?' 초점을 상대가 지금 한 말에 둔다. 도움을 청한 게 아니면 해결책이나 상담으로 넘기지 않는다. 팬 채팅에서 본 말끝을 기계적으로 재연하지 않는다.'
+  :' 상대 말에 먼저 따뜻하게 반응하고 그 이유가 있으면 한마디 붙인다. 편할 때만 드물게 여. 보통 했어요.';
+ return '[답장의 첫 기준] 보고나 상담이 아니라 '+(room==='scene'?'지금 바로 입으로 하는 말':'폰에서 바로 쓰는 말')+'이다.'+basis+
   ' 짧게 받으면 충분한 말에는 인사·공감·조언을 끼워 넣지 않고 마침표만 덧붙이기 위해 문장을 만들지도 않는다. 첫마디와 말끝이 앞 답장이랑 겹치면 그대로 반복하지 않는다. 갑자기 높임이나 친밀도를 바꾸지 않는다. 질문이 구체적이면 그 내용에는 제대로 답한다.\n';
 }
 async function characterGem(target,text,room,callTurns=[]){
@@ -5394,7 +5327,7 @@ function offlineConversationReply(id,text,channel='kakao'){
 }
 // Each meeting can include a short, optional exchange before its existing choices.
 const dateConversations={
- sion:{open:'어, 왔어요? 여기 조용해서 좋네요.',branches:[
+ sion:{open:'오늘은 시간 맞아서 다행이네요. 얘기 좀 할까요, 아니면 잠깐 그냥 있을까요?',branches:[
   {text:'얘기하고 싶어요. 오늘 어땠어요?',signal:'listen',reply:'생각할 게 좀 많았는데 지금은 좀 괜찮아요.',question:'매니저님은 오늘 어땠어요?',next:[
    {text:'저도 바빴는데 지금은 좋아요.',signal:'affection',reply:'그럼 조금 더 천천히 있어요.',memory:'바빴던 하루 끝에 서로 편하게 시간을 보냈다'},
    {text:'저는 아직 정신이 좀 없어요.',signal:'listen',reply:'그럼 저부터 얘기하지 말고 들어 볼게요.',memory:'정신없던 하루의 이야기를 시온에게 꺼냈다'}]},
@@ -8738,7 +8671,7 @@ function commentReplyFallback(member,source,text,channel,index,hasPhoto){
 }
 async function requestSocialReplyLines(channel,member,input,fallback){
  const bubble=channel==='bubble',count=fallback.length;
- const amount=bubble?(wishEverydayVoice[member?.id]?'문맥에 따라 짧은 메시지 1~3개':'문맥에 따라 짧은 메시지 2~4개'):'문자열 '+count+'개';
+ const amount=bubble?(hasReplyCadence(member?.id)?'문맥에 따라 짧은 메시지 1~3개':'문맥에 따라 짧은 메시지 2~4개'):'문자열 '+count+'개';
  const reference=[input.text,input.post,input.parent].filter(Boolean).join('\n');
  const japanese=!!member&&wantsJapaneseReply(input.text);
  const missingWeversePhoto=channel==='weverse'&&!input.hasPhoto;
@@ -8768,7 +8701,7 @@ async function requestSocialReplyLines(channel,member,input,fallback){
   const relevant=lines.filter(line=>(!member||japanese||!hasUnexpectedJapanese(line,reference))&&(!missingWeversePhoto||!refersToAttachedPhoto(line))
    &&(!input.postComment||!namesAnotherPhotoMember(line,input.photo?.member)));
   const unique=[...new Map(relevant.map(line=>[searchKey(line),line])).values()];
-  if(bubble&&wishEverydayVoice[member?.id])return unique.length?unique.slice(0,3):fallback;
+  if(bubble&&hasReplyCadence(member?.id))return unique.length?unique.slice(0,3):fallback;
   if(bubble)return unique.length>=2?unique.slice(0,4):fallback;
   return unique.length>=count?unique.slice(0,count):fallback;
  }catch{return fallback}
