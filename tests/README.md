@@ -13,6 +13,7 @@ node tests/kakao-conversation-context.test.cjs
 node tests/wish-mobile-smoke.test.cjs
 node tests/wish-reliability.test.cjs
 node tests/wish-social-activity.test.cjs
+node tests/wish-conversation-continuity.test.cjs
 node tests/instagram-dm-tone.test.cjs
 node tests/kakao-canned-dialogue.test.cjs
 node tests/kakao-voice-filler.test.cjs
@@ -26,4 +27,4 @@ AI reply from opening a polite sentence with the filler "어, "; only a light af
 
 Set `CHROMIUM_PATH` to use a specific Chromium binary. The checks run at mobile widths with a locally served game and a simulated AI provider; they do not send player data or call a live AI service.
 
-`wish-mobile-smoke`, `wish-reliability` and `wish-social-activity` target only `WISH.html`. They exercise mobile navigation and connected app flows, check two separate browser saves, verify automatic social activity, and simulate AI service errors without using player data.
+`wish-mobile-smoke`, `wish-reliability`, `wish-social-activity` and `wish-conversation-continuity` target only `WISH.html`. They exercise mobile navigation and connected app flows, check two separate browser saves, verify automatic social activity, and simulate AI service errors without using player data. The conversation check also covers saved Kakao choices, schedule meaning, cross-app private memory and the public Bubble/Weverse boundary.
