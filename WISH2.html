@@ -2854,7 +2854,7 @@ function memberVoiceGuide(member,allowPlayful,room='kakao',surface){
   :where==='kakao'?'개인 카톡방이다. 처음 만난 매니저와는 편한 해요체로 말하고, 관계가 가까워져도 상대와 주고받은 높임말을 따른다.'
   :'대면해서 이야기하는 중이다. 짧게 주고받는다.';
  const sample=memberVoiceSampleText(member.id,where);
- if(hasObservedCadence(member.id))return [register,observedMemberVoice[member.id],fans
+ if(hasObservedCadence(member.id))return [register,observedMemberVoice[member.id],wishPrivateTexture[member.id],fans
   ?'공개 팬 채팅에서는 앞말에 맞게 길이와 말끝을 고른다. 한 문장이면 충분할 때도 있고 생각이 더 있으면 나눠 쓴다.'
   :'참고 자료는 팬 채팅이나 여럿의 대화다. 사적인 말투의 증거가 아니므로 지금 상대와 이미 주고받은 높임말과 이름 호칭을 따른다.',
   memberAddressGuide(member),'관찰된 것은 문장 길이와 앞말을 이어가는 방식이다. 실제 대사, 소재, 특정 취향을 옮기거나 새로 정하지 않는다. 상담하듯 정리하지 않고 지금 말에 바로 답한다.'].join(' ');
@@ -2980,6 +2980,14 @@ const wishUnnaturalActorLine=/(?:말씀해\s*주셔서\s*(?:감사|고맙|고마
 function wishActorChunks(line){
  return String(line||'').split(/(“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|'[^'\n]*')/u);
 }
+// Apply only to the member's own opening, never to a quote or a reported fact.
+const wishOfficeLead=/^(?:아까|앞서|이전에|방금|앞에서)\s*(?:말씀(?:드린|드렸던)(?:\s*대로)?|말한\s*대로|알려\s*드린(?:\s*대로)?)\s*[,，]?\s*(?=\S)/u;
+const wishPrivateTexture=Object.freeze({
+ sion:'첫마디를 짧게 받는다. 가벼우면 반문이나 장난을 뒤에 따로 붙일 때가 있고, 진지하면 길게 설명하지 않고 필요한 말만 평범하게 한다.',
+ yushi:'부드러운 짧은 질문도 하고, 들은 말에서 단어 하나를 받아 반응을 이어갈 때도 있다. 단답이나 차분한 설명 한 가지로 고정하지 않는다.',
+ ryo:'한꺼번에 정리해 주지 않고, 방금 눈에 들어온 말이나 디테일부터 짚는다. 덧붙일 실제 감상이 있으면 짧고 편하게 이어간다. 밝은 문장부호를 대신 붙여 말투를 만들지 않는다.',
+ sakuya:'처음 떠오른 말을 짧게 하고, 이유나 다음 생각이 있으면 말하듯 이어간다. 연결되는 말끝을 완결된 설명 여러 문장으로 펼치지 않는다. 이미 쓰던 높임은 유지한다.'
+});
 function wishVoiceRetry(line,id){
  if(!hasReplyCadence(id))return '';
  const unquoted=wishActorChunks(line).filter((_,i)=>i%2===0).join(' ');
@@ -2989,6 +2997,7 @@ function wishVoiceRetry(line,id){
  const evasive=hasObservedCadence(id)
   && /^(?:음+|흠|글쎄(?:요)?)[,，\s.!]+(?:그냥\s*)?(?:왠지|웬지|딱히|그냥)/u.test(unquoted.trim())
   && /(?:궁금해서요|(?:한|본|있던|있는|그런|그랬던)\s*건\s*아니에요)/u.test(unquoted);
+ if(hasObservedCadence(id)&&wishOfficeLead.test(unquoted.trim()))return '사무적으로 앞말을 인용하는 첫머리만 바꾼다. 같은 장소, 같은 행동, 같은 높임으로 폰에서 바로 보낼 말처럼 쓴다.';
  if(evasive)return '방금 답장은 막연히 궁금하다는 말과 해명을 한데 붙여 질문을 피해 갔다. 질문이 무엇을 가리키는지 바로 앞 메시지와 먼저 맞춘다. 아는 것만 편한 말로 바로 답한다. 모르면 이름을 지어내지 않고 알 수 있는 부분이나 짧은 되물음 한 가지만 남긴다. 같은 시작과 해명은 반복하지 않는다.';
  return wishUnnaturalActorLine.test(unquoted)||textbook
   ?'상담원·안내문 어투가 나왔다. 방금 질문에 본인 말로 바로 답한다. 확인된 사실과 의도는 유지하되 형식적인 감사/공감/안내 문구를 덜고 자연스러운 첫마디와 말끝을 쓴다.':'';
@@ -2998,7 +3007,7 @@ function wishPolishActorLine(line,id,room){
  if(!hasReplyCadence(id)||typeof line!=='string'||!['kakao','group','sms','x','instagram','scene','call','bubble'].includes(room))return line;
  if(hasObservedCadence(id)){
   // Strip a boilerplate lead only if a substantive reply already follows it.
-  return /^(?:[“"‘'])/u.test(line)?line:line.replace(/^(?:(?:말씀해\s*주셔서\s*(?:감사합니다|고마워요)|그럴 수 있어요|누구나 그럴 수 있어요|충분히 이해할 수 있어요|그런 마음이 드는 건 자연스러운 일이에요)[.!]\s+)(?=\S)/u,'');
+  return /^(?:[“"‘'])/u.test(line)?line:line.replace(wishOfficeLead,'').replace(/^(?:(?:말씀해\s*주셔서\s*(?:감사합니다|고마워요)|그럴 수 있어요|누구나 그럴 수 있어요|충분히 이해할 수 있어요|그런 마음이 드는 건 자연스러운 일이에요)[.!]\s+)(?=\S)/u,'');
  }
  const hear='어, 말해 줘요. 들을게요',gratitude='말해 줘서 고마워요';
  return wishActorChunks(line).map((part,i)=>i%2?part:part
@@ -3045,9 +3054,9 @@ async function characterGem(target,text,room,callTurns=[]){
  const rules=wishChatPriority(target,room)+characterRules(target,room,allowPlayful)+(memberIds.has(target)&&privatePlanRooms.includes(room)?'\n[게임의 실제 약속] 현재 멤버 위치는 currentMemberLocation, 상대 위치는 currentPlayerLocation만 사용한다. 이전 날짜의 대화는 인물 사이의 기억으로 사용할 수 있지만 거기에 나온 장소나 약속을 오늘 일로 가정하지 않는다. 어디 있는지 물으면 먼저 멤버 자신의 실제 위치나 이동 목적지만 답한다. 상대가 어디 도착했다고 추측하지 않는다. 같은 목적지에 상대가 벌써 도착했다고 한 뒤 자신이 먼저 도착할 수 있다고 말하지 않는다. 현재 발언이 약속 조율이라면 캘린더 확정이나 도착을 꾸며내지 않는다. privateRelationship에 등록된 약속이 없으면 시간과 장소를 물어본다. 보이는 사람, 벤치, 가로등처럼 위치나 만남을 지어내지 않는다.': '')+(isMember?'\n[언어] '+memberLanguageGuide(japanese):'')+(kakao?`
 [카톡 출력 형식] {"reply":"지금 말하는 캐릭터가 보내는 답장 한 개"} 형식의 JSON 객체만 출력한다. 플레이어인 신입 매니저가 보낼 말이나 선택지는 생성하지 않는다.`:'');
  const voiceLast=hasObservedCadence(target)&&!japanese
-  ?'\n[보내기 직전] 앞 대화의 내용과 높임 관계는 이어가되 이미 나온 어투를 따라 쓰지는 않는다. 이 사람은 지금 동료에게 바로 답한다. 문장을 보고서처럼 설명하고 덧붙여 해명하지 말고, 질문 속 구체적인 대상을 먼저 짚는다. 짧은 대답이 자연스러우면 그대로 보내고, 이 사람에게 떠오를 다음 말이 있을 때만 붙인다. 존댓말이어도 편한 입말이면 된다. 이 멤버의 채팅 호흡: '+observedMemberVoice[target]
+  ?'\n[보내기 직전] 앞 대화의 내용과 높임 관계는 이어가되 앞 기록의 사무적인 표현은 따라 쓰지 않는다. 말투를 고친다고 새로운 행동, 감정, 장소나 사실을 덧붙이지 않는다. 말끝만 장식하지 말고 단어와 말의 길이도 자연스럽게 쓴다. 이 사람은 지금 동료에게 바로 답한다. 문장을 보고서처럼 설명하고 덧붙여 해명하지 말고, 질문 속 구체적인 대상을 먼저 짚는다. 짧은 대답이 자연스러우면 그대로 보내고, 이 사람에게 떠오를 다음 말이 있을 때만 붙인다. 존댓말이어도 편한 입말이면 된다. 이 멤버의 채팅 호흡: '+wishPrivateTexture[target]
   :'';
- let reason='';const deadline=Date.now()+60000;
+ let reason='',usableBeforeToneRetry='';const deadline=Date.now()+60000;
  for(let attempt=0;attempt<2;attempt++){
   const remaining=deadline-Date.now();
   if(remaining<2000)throw aiError('TIMEOUT','AI 응답 시간 초과');
@@ -3065,7 +3074,13 @@ async function characterGem(target,text,room,callTurns=[]){
   const voiced=target==='sakuya'?plainSakuyaSpeech(sakuyaKnownLine(room==='kakao'?sakuyaKakaoLine(spoken):spoken)):spoken;
   const out=attempt&&!japanese?wishPolishActorLine(voiced,target,room):voiced;
   reason=candidate?.finishReason==='MAX_TOKENS'&&!out?'응답 길이 한도':validateCharacter(out,target,room,text);
-  if(!reason&&!attempt&&!japanese)reason=wishVoiceRetry(out,target);
+  if(!reason&&!attempt&&!japanese){
+   reason=wishVoiceRetry(out,target);
+   if(reason&&hasObservedCadence(target)&&!hasUnexpectedJapanese(out,text)){
+    const safe=wishPolishActorLine(out,target,room);
+    if(safe&&!validateCharacter(safe,target,room,text))usableBeforeToneRetry=safe;
+   }
+  }
   if(!reason&&!attempt&&target==='sakuya')reason=sakuyaCadenceIssue(out,room);
   if(!reason&&isMember&&!attempt)reason=memberSpeechRetry(out);
   if(!reason&&isMember&&!japanese&&hasUnexpectedJapanese(out,text))reason='현재 대화에 없던 일본어가 섞였음. 같은 내용의 자연스러운 한국어 답장을 작성';
@@ -3078,6 +3093,7 @@ async function characterGem(target,text,room,callTurns=[]){
    return {text:out};
   }
  }
+ if(usableBeforeToneRetry)return kakao?{text:usableBeforeToneRetry}:usableBeforeToneRetry;
  throw aiError('AI_REPLY_FORMAT','AI 답장을 정리하지 못했어요.');
 }
 let aiForeground=0,aiBackground=null,aiBackgroundAfter=0;
@@ -8705,7 +8721,7 @@ async function requestSocialReplyLines(channel,member,input,fallback){
   const lines=parsed.filter(line=>typeof line==='string').map(line=>{
    const raw=line.trim().replace(/\s*\r?\n\s*/g,' ');
    const text=member&&!japanese?koreanizeFiller(raw,reference):raw;
-   return channel==='bubble'?normalizeBubbleSpeech(japanese?text:wishPolishActorLine(text,member?.id,channel),member?.id):normalizeMemberSpeech(normalizeFanName(text),member?.id);
+   return channel==='bubble'?normalizeBubbleSpeech(japanese?text:wishPolishActorLine(text,member?.id,channel),member?.id):normalizeMemberSpeech(normalizeFanName(!japanese&&hasObservedCadence(member?.id)?text.replace(wishOfficeLead,''):text),member?.id);
   }).filter(line=>line&&line.length<=220&&searchKey(line)!==original&&!/(?:https?:\/\/|실제 주소|열애 중|비밀 계정)/u.test(line));
   const relevant=lines.filter(line=>(!member||japanese||!hasUnexpectedJapanese(line,reference))&&(!missingWeversePhoto||!refersToAttachedPhoto(line))
    &&(!input.postComment||!namesAnotherPhotoMember(line,input.photo?.member)));
