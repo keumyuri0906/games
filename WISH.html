@@ -1399,7 +1399,7 @@ function kakaoArrivalReplies(text){
 function shortPlanConfirmation(text,id){
  const answer=String(text||'').trim().replace(/[.!?~^ㅋㅎ\s]+$/gu,'')
   .replace(new RegExp('\\s*'+name(id)+'(?:님|씨)?$','u'),'').replace(/[,，\s]+$/u,'').trim();
- return /^(?:네|넵|응|맞아요|맞습니다)$/u.test(answer);
+ return /^(?:(?:네|넵|응)(?:[,，\s]*(?:맞아요|맞습니다|맞아|그래요))?|맞아요|맞습니다|맞아)$/u.test(answer);
 }
 function kakaoConfirmedPlanReplies(id,messages){
  const last=messages.at(-1),text=String(last?.text||'').trim();
@@ -1413,6 +1413,12 @@ function kakaoConfirmedPlanReplies(id,messages){
 function kakaoPlaceDirection(place){
  const last=place.at(-1),jong=last&&/^[가-힣]$/u.test(last)?(last.charCodeAt(0)-0xac00)%28:0;
  return jong&&jong!==8?'으로':'로';
+}
+function kakaoScheduleConfirmationReplies(text){
+ const question=String(text||'').split(/(?<=[.!?？。…])\s*|\n/u).findLast(part=>/[?？]/u.test(part))||'';
+ if(!/(?:맞아요|맞나요|맞죠|맞습니까|맞을까요|맞아)[?？]/u.test(question))return [];
+ if(!/(?:일정|스케줄|연습|촬영|공연|방송|리허설|귀가|퇴근|약속|\d{1,2}\s*시|\d{1,2}:\d{2})/u.test(text))return [];
+ return ['네, 맞아요.','아니요, 일정이 바뀌었어요.','잠깐만요. 다시 확인할게요.'];
 }
 function kakaoOpenReply(text,privateChat){
  const question=/[?？]\s*(?:[ㅋㅎ~]+\s*)?$/u.test(text);
@@ -1458,6 +1464,8 @@ function kakaoFreeReplyCandidates(id,messages,arc){
  if(arrival.length)return arrival;
  const confirmedPlan=kakaoConfirmedPlanReplies(id,messages);
  if(confirmedPlan.length)return confirmedPlan;
+ const confirmation=kakaoScheduleConfirmationReplies(text);
+ if(confirmation.length)return confirmation;
  const followup=kakaoContextualFollowup(text,privateChat);
  if(followup.length)return followup;
  if(/(?:궁금한|물어보고\s*싶은|물어볼)\s*(?:게|거|것)(?:\s*하나)?\s*있(?:었|었거든|어|어요|는데|고|습니다)|(?:할\s*말|하고\s*싶은\s*말)(?:이|은)?\s*있(?:었|어|어요|는데|습니다)/u.test(text)){

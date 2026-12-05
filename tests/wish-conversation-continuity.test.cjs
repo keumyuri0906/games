@@ -50,12 +50,19 @@ async function scheduleAndVoice(browser){
   s.chats.yushi=[];
   const auto=memberCheckIn(M.find(member=>member.id==='yushi'));
   const ask=text=>kakaoQuickReplies('yushi',[{from:'yushi',text,t:'14:00',day:1}]);
+  const scheduleChoices=Object.fromEntries(M.map(member=>{
+   const text=memberScheduleCheckIn(member,{time:'18:00',task:'귀가 예정'});
+   return [member.id,kakaoQuickReplies(member.id,[{from:member.id,text,t:'14:00',day:1}])];
+  }));
   const place=ask('18:00 촬영장. 여기로 가면 돼요?');
   const changed=ask('촬영장 말고 연습실로 가면 돼요?');
   const questionFirst=ask('촬영장에서 봬요. 근데 지금 어디예요?');
   const changedAfterYes=kakaoConfirmedPlanReplies('yushi',[
    {from:'yushi',text:'촬영장으로 가면 돼요?'},{from:'me',text:'네, 그런데 장소 바뀌었어요.'},
    {from:'yushi',text:'그럼 촬영장에서 봬요.'}]);
+  const chosenYes=kakaoConfirmedPlanReplies('yushi',[
+   {from:'yushi',text:'18:00 귀가 예정 맞아요?'},{from:'me',text:'네, 맞아요.'},
+   {from:'yushi',text:'네, 알려줘서 고마워요.'}]);
   s.chats.yushi=[{from:'yushi',text:'18:00 촬영장. 여기로 가면 돼요?',t:'14:00',day:1},
    {from:'me',text:'네 유우시님^^',t:'14:05',day:1}];
   const offline=offlineConversationReply('yushi','네 유우시님^^','kakao');
@@ -70,15 +77,20 @@ async function scheduleAndVoice(browser){
   let repeatedCalls=0;
   gemRequest=async()=>{repeatedCalls++;return {candidates:[{content:{parts:[{text:JSON.stringify({reply:'네, 그럼 촬영장에서 뵙겠습니다.'})}]}}]}};
   const repeated=(await characterGem('yushi','네 유우시님^^','kakao')).text;
-  return {auto,place,changed,questionFirst,changedAfterYes,offline,answer,requests,repeated,repeatedCalls};
+  return {auto,scheduleChoices,place,changed,questionFirst,changedAfterYes,chosenYes,offline,answer,requests,repeated,repeatedCalls};
  });
  assert.match(result.auto,/귀가/u,'a homegoing event is described as homegoing');
  assert.doesNotMatch(result.auto,/여기로\s*가면|촬영장.*(?:가면|가야|갈게)/u,'the event location is not treated as a destination');
+ for(const [member,choices] of Object.entries(result.scheduleChoices)){
+  assert.match(choices[0],/맞아요/u,`${member} can confirm the actual schedule`);
+  assert.ok(choices.some(line=>/바뀌|확인/u.test(line)),`${member} can correct or check the schedule`);
+ }
  assert.match(result.place[0],/촬영장/u,'the named place is used in the response to the question');
  assert.match(result.changed[0],/연습실/u,'the explicitly corrected destination wins');
  assert.doesNotMatch(result.changed[0],/촬영장/u);
  assert.ok(result.questionFirst.every(line=>!/바뀌면 알려드릴게요|준비하면서 필요한/u.test(line)),'a new question takes priority over a prior plan');
  assert.deepEqual(result.changedAfterYes,[],'a yes followed by a correction is not treated as a confirmed plan');
+ assert.ok(result.chosenYes.some(line=>/준비|시간|연락/u.test(line)),'a selected yes remains linked to the schedule after acknowledgement');
  assert.equal(result.requests.length,2,'an echo of the confirmed location is regenerated once');
  assert.equal(result.answer,'아, 알려줘서 고마워요.');
  assert.match(result.offline,/고마워요/u,'the confirmed location also gets a natural offline reply');
