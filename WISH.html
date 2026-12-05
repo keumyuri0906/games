@@ -1449,16 +1449,16 @@ function kakaoScheduleConfirmationReplies(text){
  if(!/(?:일정|스케줄|연습|촬영|공연|방송|리허설|귀가|퇴근|약속|\d{1,2}\s*시|\d{1,2}:\d{2})/u.test(text))return [];
  return ['네, 맞아요.','아니요, 일정이 바뀌었어요.','잠깐만요. 다시 확인할게요.'];
 }
-function kakaoOpenReply(text,privateChat){
- const question=/[?？]\s*(?:[ㅋㅎ~]+\s*)?$/u.test(text);
- const topicQuestion=/(?:무슨|어떤|어디|누구|뭐|왜|어떻게|얼마|몇|언제)/u.test(text);
- const shortAck=/^(?:아[, ]*)?(?:네|넹|응|알겠어요|알겠어|그래요|좋아요|오케이)[.!~…ㅋㅎ\s]*$/u.test(text);
- let choices;
- if(shortAck)choices=privateChat?['응, 이따 얘기해요.','저도 하나 물어봐도 돼요?']:['네, 확인했어요.','추가로 확인할 게 있으면 알려 주세요.'];
- else if(question&&topicQuestion)choices=privateChat?['잠깐만요, 뭐부터 얘기할지 생각 좀 해 볼게요.','왜 궁금했어요?']:['그 부분 확인해서 말씀드릴게요.','어떤 부분부터 확인하면 될까요?'];
- else if(question)choices=privateChat?['잠깐만요, 생각해 보고 말할게요.','어떤 뜻으로 물어본 거예요?']:['제대로 확인하고 답드릴게요.','그 부분은 한 번 더 확인해도 될까요?'];
- else choices=privateChat?['아, 그랬구나. 그래서 어떻게 됐어요?','그 얘기 조금 더 듣고 싶어요.']:['네, 내용 확인했어요.','제가 확인할 게 있으면 알려 주세요.'];
- return choices;
+// Only offer these directions when the current turn is about mutual feelings
+// and the player has just raised the manager/artist work boundary.
+function kakaoWorkBoundaryReplies(id,messages){
+ const last=messages.at(-1),mine=messages.at(-2);
+ if(!memberIds.has(id)||last?.from!==id||mine?.from!=='me')return [];
+ const player=String(mine.text||''),member=String(last.text||'');
+ if(!/(?:직업\s*(?:적인|상)|업무|일할\s*때|매니저\s*(?:라|니까)|일\s*때문|회사\s*(?:때문|입장))/u.test(player))return [];
+ if(!/(?:마음|좋아|보고\s*싶|그리[워웠]|생각이?.{0,16}(?:맴돌|맴도|계속\s*나)|계속.{0,8}생각|둘만)/u.test(member))return [];
+ if(!/(?:조심|부담|걱정|일할|직업|업무|회사|선\s*을)/u.test(member))return [];
+ return ['저도 그래요. 일할 땐 지금처럼 지내고 싶어요.','마음은 같은데, 조금 천천히 가고 싶어요.','일이랑 우리 사이를 어떻게 나누면 좋을까요?'];
 }
 const kakaoReplyKey=text=>String(text||'').toLowerCase().replace(/[\s\p{P}]+/gu,'');
 function unusedKakaoSuggestions(replies,messages){
@@ -1467,10 +1467,11 @@ function unusedKakaoSuggestions(replies,messages){
  return cleanKakaoReplies(replies).filter(text=>!sent.has(kakaoReplyKey(text)));
 }
 function kakaoQuickReplies(id,messages){
- const arc=s.rel[id]?.storyArc;
+ const arc=s.rel[id]?.storyArc,last=messages.at(-1);
+ const boundary=busy.has(id)?[]:kakaoWorkBoundaryReplies(id,messages);
+ if(boundary.length)return unusedKakaoSuggestions(boundary,messages);
  const story=activeKakaoStory(id);
- if(story&&!busy.has(id))return cleanKakaoReplies(story.choices.map(choice=>choice.text));
- const last=messages.at(-1);
+ if(story&&last?.from===id&&last.text===arc?.prompt&&!busy.has(id))return cleanKakaoReplies(story.choices.map(choice=>choice.text));
  if(last?.from===id&&id!=='group'&&s.rel[id]?.offer?.prompt===last.text&&cleanKakaoReplies(last.quickReplies).length&&!busy.has(id))return ['좋아요','다음에 봐요'];
  return unusedKakaoSuggestions(kakaoFreeReplyCandidates(id,messages,arc),messages);
 }
@@ -1526,11 +1527,12 @@ function kakaoFreeReplyCandidates(id,messages,arc){
  if(last.photo)return ['잘 받았어요.','언제 찍은 거예요?','조금 이따 제대로 볼게요.'];
  if(/(?:사진|영상).{0,15}(?:보냈|올렸|첨부했|공유했)/u.test(text))return ['보낸 거 확인해 볼게요.','언제 찍은 거예요?'];
  if(!text)return [];
- return kakaoOpenReply(text,privateChat);
+ return [];
 }
 function renderKakao(){if(view==='chat'){const id=selected,arr=chatMessages(id),choices=kakaoQuickReplies(id,arr),arc=s.rel[id]?.storyArc;
- const resume=!ahPromptFor(id)&&choices.length&&activeKakaoStory(id)&&arr.at(-1)?.text!==arc.prompt;
- return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(ahDisplayedChatText(id,arr,i))}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<div class="small" style="padding:6px 12px;background:#f7f7f9"><b>이야기 이어가기</b> · ${esc(arc.prompt)}</div>`:''}${choices.length?`<div class="choices" role="group" aria-label="${resume?'이야기 답장':'추천 답장'}">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
+ const pending=activeKakaoStory(id);
+ const resume=!ahPromptFor(id)&&pending&&!busy.has(id)&&arr.at(-1)?.text!==arc.prompt;
+ return `<div class="nav" style="background:#b5c9d8;border:0"><button class="back" data-back style="color:#222">‹</button><b>${esc(name(id))}</b><button data-act="chatcall" data-id="${id}">${svg('phone')}</button></div><div id="chatScroll" class="chat">${arr.length?'':`<div class="datechip">DAY ${s.day}</div>`}${arr.map((x,i)=>`${kakaoDayMarker(x,arr[i-1])}${x===kakaoFirstUnread?unreadDivider('kakao'):''}<div class="msg ${x.from==='me'?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${x.from==='me'?'':av(x.from)}<div>${x.from!=='me'&&id==='group'?`<div class="small">${esc(name(x.from))}</div>`:''}<div class="bubble">${x.photo?`<img src="${esc(ASSETS[x.photo]||x.photo)}" data-act="viewphoto" data-id="${esc(x.photo)}">`:''}${esc(ahDisplayedChatText(id,arr,i))}</div></div><span class="msgtime">${esc(x.t)}</span></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'kakao')}</div>${resume?`<details class="small" style="padding:6px 12px;background:#f7f7f9"><summary>이전 이야기 답장</summary><div>${esc(arc.prompt)}</div><div class="choices">${pending.choices.map(item=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(item.text)}">${esc(item.text)}</button>`).join('')}</div></details>`:''}${choices.length?`<div class="choices" role="group" aria-label="추천 답장">${choices.map(t=>`<button type="button" class="choice" data-act="suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}<form class="bar" id="chatForm"><button type="button" data-act="attachchat">＋</button><input id="chatInput" placeholder="메시지 입력" autocomplete="off" maxlength="1200"><button type="submit">전송</button></form>`}
 if(view==='profile')return profilePage('kakao');if(view==='friends')return head('친구','<button data-view="profile">편집</button>')+content(panel(row(playerName(),'내 프로필','data-view="profile"',av('me','kakao')))+section('친구')+panel(row('한서연 팀장','매니지먼트팀','data-chat="staff"',av('staff'))+(s.met?M.map(m=>row(m.n,'','data-chat="'+m.id+'"',av(m.id))).join(''):'')),'white')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']]);return `<div class="listhead kakao-chat-listhead"><h1>채팅</h1><button data-act="chatsearch">${svg('search')}</button><button data-view="friends">${svg('contact')}</button></div>`+content(`<input class="searchbox" id="kakaoSearchInput" type="search" enterkeyhint="search" placeholder="채팅방 검색" aria-label="채팅방 검색" value="${esc(kakaoSearchQuery)}"><div id="kakaoChatResults">${kakaoChatRows()}</div>`,'white kakao')+tabs([['friends','친구','contact'],['','채팅','chat'],['profile','더보기','more']])}
 function renderContactDetail(id){
  const label=esc(s.contacts[id]?.name||name(id));
