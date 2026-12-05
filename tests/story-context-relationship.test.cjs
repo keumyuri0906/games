@@ -57,7 +57,7 @@ async function check(browser,file){
  });
  assert.equal(result.normal.arc.state,'followup');assert.equal(result.normal.arc.choice,1);assert.equal(result.normal.reply,result.normal.expected);assert.deepEqual(result.normal.flow,[],'a different active story is not intercepted');
  assert.deepEqual(result.once.steps,[0]);assert.ok(result.once.trust>result.before.trust||result.once.interest>result.before.interest);assert.equal(result.once.other,result.before.other);
- assert.equal(result.once.changes.length,1);assert.equal(result.once.changes[0].source,'카카오톡');assert.match(result.once.memories.at(-1).note,/남겨진 3초/);assert.ok(!result.once.publicData.includes(result.once.privateMemory));
+ assert.equal(result.once.changes.length,1);assert.equal(result.once.changes[0].source,'카카오톡');assert.match(result.once.memories.at(-1).note,/리허설 영상/);assert.ok(!result.once.publicData.includes(result.once.privateMemory));
  assert.ok(result.once.ownContext.memory.includes(result.once.privateMemory));assert.equal(result.once.ownContext.relationshipScores.신뢰,result.once.trust);
  assert.ok(!JSON.stringify(result.once.otherContext).includes(result.once.privateMemory));assert.ok(!JSON.stringify(result.once.groupContext).includes(result.once.privateMemory));
  assert.deepEqual(result.tangent.steps,[]);assert.equal(result.tangent.player,true);assert.deepEqual(result.exactResume.steps,[0]);assert.equal(result.exactResume.changes,1);
@@ -101,7 +101,7 @@ async function actualTouchFlow(browser,file){
  assert.ok(note&&await page.locator('.sheet').getByText(note,{exact:false}).count());
  await page.reload();await page.waitForFunction(()=>typeof ahPromptFor==='function');
  const saved=await page.evaluate(()=>({steps:s.afterhoursFlow.steps,changes:s.rel.sakuya.relationshipChanges,memories:s.rel.sakuya.storyMemories}));
- assert.deepEqual(saved.steps,[0]);assert.equal(saved.changes.length,1);assert.match(saved.memories.at(-1).note,/남겨진 3초/);
+ assert.deepEqual(saved.steps,[0]);assert.equal(saved.changes.length,1);assert.equal(saved.memories.at(-1).note,note);
  assert.deepEqual(errors,[]);await page.close();console.log(`${file}: touch choice, member status, accessible memory and reload passed.`);
 }
 (async()=>{const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};const browser=await chromium.launch(options);try{for(const file of ['WISH.html','WISH2.html']){await check(browser,file);await actualTouchFlow(browser,file)}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});
