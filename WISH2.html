@@ -1479,7 +1479,6 @@ const kakaoReactionReplies=[
  [/(?:끝까지|처음부터)\s*들(?:어\s*주|었으면|어\s*줘|을게)|들어\s*주셨으면/u,['네, 끝까지 들을게요.','천천히 말해 주세요. 다 들을게요.','말해 주셔서 고마워요.']],
  [/(?:노래|음악|멜로디|앨범|플레이리스트|스밍|신곡|수록곡|타이틀곡)|(?:^|[^가-힣])곡(?=$|[^가-힣])/u,['좋아하는 곡이에요? 제목 알려 줘요.','저도 한번 들어 볼게요.','다음에 같이 들어요.']],
  [/(?:웃긴|웃겨|재밌|재미있)/u,['나중에 저한테도 보여 줘요.','그 얘기 더 들려줘요.','설명 안 해도 웃긴 건 알겠어요.']],
- [/(?:사진|셀카|찍었|찍어|컷|한\s*장|픽|고른\s*걸|보내면\s*이거|하나만\s*보내)/u,['사진 잘 받았어요.','한 장 더 보내 줘요.','잘 나왔네요.']],
  [/(?:피곤|졸려|졸았|지쳐|힘들|아프|아파|버거)/u,['많이 피곤해 보여요. 잠깐 쉬어요.','물 한 잔 마시고 다시 해요.','오늘은 일찍 마무리해도 돼요.']],
  [/(?:조명|어두웠|어두워|밝았)/u,['조명 확인해 볼게요.','불편하면 바꿔 달라고 할게요.','다음엔 밝은 곳으로 잡을게요.']],
  [/(?:하늘|바람|날씨|햇빛|빛|구름|밖에|창밖)/u,['밖에 나가면 기분이 좀 달라지더라고요.','사진으로 남겨 둘 만했네요.','저도 잠깐 같이 나가 볼까요?']],
@@ -1758,6 +1757,33 @@ function kakaoDirectReply(text,original){
   return ['처음엔 무슨 뜻인지 잘 몰랐어요.','조금 놀라긴 했어요.','저는 나쁘게 받아들이지 않았어요.'];
  return [];
 }
+// A proposed shot, a photo already taken, and an attachment are different turns.
+function kakaoPhotoConversation(text,original,last,messages){
+ if(last.photo)return [];
+ const source=original.split(/(?<=[.!?？。…])\s*|\n/u).map(x=>x.trim()).filter(Boolean);
+ const current=source.at(-1)||text,earlier=source.at(-2)||'';
+ const confirmsShot=/(?:찍어\s*(?:드릴|줄)\s*테니|잘\s*찍어\s*(?:드릴|줄)[게께]|찍어\s*(?:드릴|줄)\s*거)/u;
+ const plan=confirmsShot.test(current)?(earlier+' '+current):text;
+ if(/(?:안|못)\s*찍|찍지\s*말/u.test(plan)&&/(?:사진|셀카|한\s*장|같이)/u.test(plan))
+  return ['알겠어요. 지금은 안 찍을게요.','그럼 사진은 다음에 찍어요.'];
+ if(/(?:다\s*같이|같이|함께|둘이).{0,42}찍(?:을|어|자|고|어요)|(?:단체\s*사진|사진에).{0,24}(?:나와|찍)/u.test(plan)&&!/(?:보냈|올렸|찍었|찍은\s*사진)/u.test(current))
+  {
+   const group=/다\s*같이|단체\s*사진|멤버들.{0,10}같이/u.test(plan)||messages.slice(-5,-1).some(turn=>turn.from===last.from&&/(?:다\s*같이|단체).{0,18}(?:사진|찍)/u.test(turn.text||''));
+   return group?['그럼 타이머 켜고 다 같이 찍어요!','찍을 때 저도 불러줘요.','우리 다 나오게 다른 사람한테 부탁할까요?']
+    :['좋아요. 같이 찍어요!','둘 다 나오게 타이머 켤까요?','다음에 같이 찍으면 어때요?'];
+  }
+ if(/(?:사진|셀카|한\s*장).{0,24}찍어도\s*(?:돼|되|될|괜찮)/u.test(text))
+  return ['네, 찍어도 돼요.','찍기 전에 저한테도 알려 줘요.','지금은 말고 이따 찍어요.'];
+ if(/(?:사진|셀카|한\s*장).{0,23}찍어\s*(?:줄래|주세요|줘요|주실|줄\s*수)/u.test(text))
+  return ['좋아요. 제가 찍어 줄게요.','어디서 찍을까요?','조금 이따 찍어도 돼요?'];
+ if(confirmsShot.test(current))
+  return ['좋아요. 어디서 찍을까요?','찍을 때 말해 줘요.','같이 나오게 타이머 켤까요?'];
+ if(/(?:사진|셀카).{0,18}(?:어때|어떤\s*게\s*낫|괜찮아)/u.test(text))
+  return ['어떤 사진이에요? 한번 보여 줘요.','보면 어떤 느낌인지 말해 줄게요.'];
+ if(/(?:사진|셀카|한\s*장).{0,18}찍었/u.test(text)&&!/(?:보냈|올렸|첨부했|공유했)/u.test(text))
+  return ['어떤 사진 찍었어요?','나중에 사진 보여 줘요.'];
+ return [];
+}
 function kakaoStoryChoicesHere(id,last){
  const arc=s.rel[id]?.storyArc;
  return last?.from===id&&last?.text===arc?.prompt?activeKakaoStory(id):null;
@@ -1798,6 +1824,8 @@ function kakaoQuickReplyChoices(id,messages){
  }
  const direct=kakaoDirectReply(text,original);
  if(direct.length)return direct;
+ const photoContext=kakaoPhotoConversation(text,original,last,messages);
+ if(photoContext.length)return photoContext;
  const arrival=kakaoArrivalReplies(text);
  if(arrival.length)return arrival;
  const managerAnswer=kakaoManagerQuestion(text);
