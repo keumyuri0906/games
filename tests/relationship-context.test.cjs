@@ -70,8 +70,7 @@ async function ui(browser,file,width,height){
  await page.evaluate(()=>go('settings','member-status','riku'));
  await page.getByText('최근 관계 변화',{exact:true}).waitFor();assert.equal(await page.locator('.bond-history-entry').count(),1);
  assert.match(await page.locator('.bond-history-entry').innerText(),/서두르지 않고 여유를 줌/u);
- assert.ok(await page.locator('[data-act="romance-person"]').count(),'the conversation and date entry is still in the same place');
- assert.ok(await page.evaluate(()=>!!(document.querySelector('[data-act="romance-person"]').compareDocumentPosition(document.querySelector('.bond-history'))&Node.DOCUMENT_POSITION_FOLLOWING)),'the existing conversation and date entry stays above the new history');
+ assert.equal(await page.locator('[data-act="romance-person"]').count(),0,'member stats have no duplicate action');
  const extra=page.locator('.bond-history-more summary');if(await extra.count()){await extra.first().tap();assert.notEqual(await page.locator('.bond-history-more').first().getAttribute('open'),null)}
  const boxes=await page.locator('.bond-history').evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth}));assert.ok(boxes.scroll<=boxes.client+1,'the history fits the mobile viewport');
  await page.reload();await page.waitForFunction(()=>typeof memberScores==='function');
