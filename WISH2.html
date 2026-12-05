@@ -1654,13 +1654,6 @@ function kakaoManagerQuestion(text){
  return [];
 }
 // Last resort after every topic rule: still an everyday line, never a memo note.
-function kakaoEverydayFallback(text){
- const q=/[?？]\s*(?:[ㅋㅎ~]+)?\s*$/u.test(text);
- if(q)return ['음, 조금 더 자세히 말해 줄래요?','제가 잘 이해했는지 모르겠어요.','그 부분은 다시 확인해 볼게요.'];
- if(/(?:좋|예쁘|기쁘|행복|신기|재밌|재미있|맛있|다행|설레|잘\s*풀|최고|뿌듯|신나)/u.test(text))return ['좋네요, 저도 기분이 좋아져요.','그런 게 하루의 힘이 되죠.','저도 그렇게 느껴요.'];
- if(/(?:힘들|슬프|아쉽|피곤|지쳐|걱정|속상)/u.test(text))return ['그랬군요, 많이 힘들었겠어요.','잠깐 쉬어요.','괜찮아질 거예요.'];
- return ['그렇군요, 이야기해 줘서 고마워요.','그런 날도 있죠.','오늘은 어떻게 보냈어요?'];
-}
 function kakaoNaturalReplies(text){
  const q=/[?？]\s*(?:[ㅋㅎ~]+\s*)?$/u.test(text);
  if(/저만\s*(?:그래|그런|이래)|나만\s*(?:그래|그런)|이러는\s*거\s*저만/u.test(text))return ['저도 그래요. 자주 있어요.','그러다가 생각날 때도 있어요.','저는 메모해 두려고 해요.'];
@@ -1719,9 +1712,8 @@ function kakaoNaturalReplies(text){
  if(/(?:어때요|어때)/u.test(text))return ['네, 좋아요.','그 시간 괜찮아요.','잠깐 확인해 볼게요.'];
  if(q&&/(?:괜찮아요|괜찮을까요|가능해요|시간\s*돼요|여유\s*있어요)/u.test(text)||/(?:괜찮아요|괜찮을까요|괜찮으(?:세요|신|실)|가능해요|시간\s*돼요|여유\s*있어요)[?？]/u.test(text))return ['네, 좋아요.','그 시간 괜찮아요.','잠깐 확인해 볼게요.'];
  if(/(?:제일\s*기억|기억에\s*남)/u.test(text))return ['저는 이동할 때가 제일 기억나요.','오늘은 다 좋았어요. 그쪽은요?','하나 고르기 어렵죠.'];
- if(q&&/(?:무슨|어떤|어디|누구|뭐|왜|어떻게|얼마|몇|언제|있어요|있나요|인가요)/u.test(text))return ['확인해서 알려드릴게요.','잠깐만요, 제가 확인해 볼게요.','어떤 부분이 제일 궁금해요?'];
  for(const [pattern,replies] of kakaoReactionReplies)if(pattern.test(text))return replies;
- return kakaoEverydayFallback(text);
+ return [];
 }
 // "오세요" means the player is on the way to the speaker, not going home.
 // A later question takes priority over an earlier arrival instruction.
@@ -1732,15 +1724,24 @@ function kakaoArrivalReplies(text){
  if(!/(?:조심(?:히|해서)|안전하게|천천히|급하게\s*(?:안|오지\s*말))\s*(?:들어\s*)?(?:오(?:세요|셔요|셔도|시면)|와(?:요|주세요|도\s*돼요))/u.test(last))return [];
  return ['네, 이따 뵐게요.','도착하면 연락드릴게요.','네, 고마워요.'];
 }
+// Only offer these directions when the current turn is about mutual feelings
+// and the player has just raised the manager/artist work boundary.
+function kakaoWorkBoundaryReplies(id,messages){
+ const last=messages.at(-1),mine=messages.at(-2);
+ if(!memberIds.has(id)||last?.from!==id||mine?.from!=='me')return [];
+ const player=String(mine.text||''),member=String(last.text||'');
+ if(!/(?:직업\s*(?:적인|상)|업무|일할\s*때|매니저\s*(?:라|니까)|일\s*때문|회사\s*(?:때문|입장))/u.test(player))return [];
+ if(!/(?:마음|좋아|보고\s*싶|그리[워웠]|생각이?.{0,16}(?:맴돌|맴도|계속\s*나)|계속.{0,8}생각|둘만)/u.test(member))return [];
+ if(!/(?:조심|부담|걱정|일할|직업|업무|회사|선\s*을)/u.test(member))return [];
+ return ['저도 그래요. 일할 땐 지금처럼 지내고 싶어요.','마음은 같은데, 조금 천천히 가고 싶어요.','일이랑 우리 사이를 어떻게 나누면 좋을까요?'];
+}
 function kakaoOpenReply(text,privateChat,previous,id){
  const staff=id==='staff';
  const shortAck=/^(?:아[, ]*)?(?:네|넹|응|알겠어요|알겠어|그래요|좋아요|오케이)[.!~…ㅋㅎ\s]*$/u.test(text);
- const choices=shortAck?(privateChat?['네, 이따 얘기해요.','저도 하나 물어봐도 돼요?']:['네, 확인했습니다.','추가로 확인할 게 있으면 알려 주세요.']):kakaoNaturalReplies(text);
+ const choices=shortAck?[]:kakaoNaturalReplies(text);
  const staffAck=staff&&/(?:고마|감사|수고|고생)/u.test(text)?['네, 감사합니다.','오늘도 고생 많으셨습니다.','내일 봐서 인사드리겠습니다.']:null;
  const formal=staff?(staffAck||choices).map(line=>line==='네, 좋아요.'?'네, 알겠습니다.':line==='제가 준비해 둘게요.'?'확인해서 준비하겠습니다.':line==='잊지 않게 적어 둘게요.'?'잊지 않고 챙기겠습니다.':line==='저는 괜찮아요.'?'제 생각에는 괜찮습니다.':line):choices;
- const kept=[...new Set(formal)].filter(choice=>choice!==previous);
- if(kept.length>=2)return kept.slice(0,3);
- return [...kept,(privateChat?'잠깐만요, 저도 할 말 있어요.':'확인되는 대로 다시 말씀드릴게요.')].slice(0,3);
+ return [...new Set(formal)].filter(choice=>choice!==previous).slice(0,3);
 }
 // Use the last independent speech act, not keywords in an earlier sentence.
 function kakaoReplyFocus(text){
@@ -1825,6 +1826,8 @@ function kakaoStoryChoicesHere(id,last){
 function kakaoQuickReplyChoices(id,messages){
  const last=messages.at(-1);
  if(busy.has(id))return [];
+ const boundary=kakaoWorkBoundaryReplies(id,messages);
+ if(boundary.length)return boundary;
  const arc=s.rel[id]?.storyArc;
  const story=kakaoStoryChoicesHere(id,last);
  if(story)return cleanKakaoReplies(story.choices.map(choice=>choice.text));
