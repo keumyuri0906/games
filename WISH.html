@@ -2035,7 +2035,7 @@ const wishEverydayVoice={
  sion:{
   doing:['잠깐 폰 보고 있었어요. 왜요?','어, 지금은 좀 한가해요.'],
   rest:['어, 조금만 쉬고요. 유리도 쉬어요.','저 먼저 잠깐 쉴게요. 오늘 꽤 길었죠.'],
-  tired:['어, 오늘 많이 바빴어요? 일단 좀 앉아요.','그럼 오늘은 더 하지 말아요. 여기까지면 됐죠.'],
+  tired:['어 오늘 많이 바빴어요? 이제 일 끝났어요?','오늘 길었죠. 저라도 먼저 고생했다고 할걸.'],
   hello:['어, 안녕하세요. 오늘 어땠어요?','어 왔어요? 저도 지금 봤어요.'],
   thanks:['어, 저도 고마워요. 그 말 좀 늦었죠.','아니에요. 그 말은 제가 하려고 했는데.'],
   photo:['어떤 사진이요? 저 잘 나온 거면요.','사진요? 먼저 고르면 제일 웃긴 걸 고를 거 같은데.'],
@@ -2044,7 +2044,7 @@ const wishEverydayVoice={
  yushi:{
   doing:['잠깐 쉬어요.','지금은 그냥 앉아 있어요.'],
   rest:['조금 더 쉬고 갈게요.','네. 잠깐만 더요.'],
-  tired:['오늘 길었어요? 좀 쉬어요.','지금은 그냥 쉬어도 돼요.'],
+  tired:['아. 오늘 좀 길었어요?','그 정도였어요? 이제 쉴 수 있어요?'],
   hello:['안녕하세요.','안녕하세요. 이제 봤어요.'],
   thanks:['저도요. 고마워요.','그 말 좋네요.'],
   photo:['어떤 사진이에요?','풍경 사진이면 저도 보고 싶어요.'],
@@ -2060,18 +2060,18 @@ const wishEverydayVoice={
   fan:{doing:['지금 잠깐 쉬어요','시즈니는 뭐 해요?'],rest:['조금 쉬고 올게요','아직 못 쉰 사람은 같이 쉬어요!'],support:['어 힘난다','말해줘서 고마워요!'],photo:['사진이요?','어떤 거 얘기하는 거예요?']}
  },
  ryo:{
-  doing:['잠깐 쉬어요. 시간 보니까 생각보다 많이 안 지났네요.','지금 폰 보고 있어요! 왜요?'],
+  doing:['쉬는 중이에요. 근데 폰만 보고 있으면 쉰 건가요ㅋㅋ','폰 보고 있어요. 왜요?'],
   rest:['조금만 쉴래요. 지금 일어나면 좀 아까워요.','맞아요. 쉬려고 했는데 폰만 보고 있었네요.'],
-  tired:['많이 피곤해요? 오늘은 쉬는 게 맞는 것 같아요.','그러면 잠깐 쉬어요. 멍하니 있는 것도 괜찮잖아요.'],
+  tired:['그 정도예요? 이제 폰 보는 것도 귀찮을 때 있잖아요.','아 그 느낌 알아요. 잠깐 앉았다가 못 일어나는 거.'],
   hello:['안녕하세요! 방금 봤어요.','안녕하세요. 오늘 어땠어요?'],
   thanks:['고마워요! 저도 한 번 말하고 싶었어요.','저도요. 그냥 지나갈 줄 알았는데 기억에 남네요.'],
   photo:['사진이요? 표정부터 보게 될 것 같은데요ㅋㅋ','어떤 사진이에요? 처음에 뭐가 눈에 들어왔어요?'],
   fan:{doing:['쉬는중','근데 계속 폰 보고있으면 쉬는건가??'],rest:['맞아 쉬어야돼','폰 내려놓는 거부터 해야할듯ㅋㅋ'],support:['이거 그냥 넘기려다가','다시 봤어 고마워요'],photo:['사진은 표정부터 보게되지않아??','어디가 제일 먼저 보여?']}
  },
  sakuya:{
-  doing:['지금 폰 봐요. 그냥 앉아 있었는데.','잠깐 쉬어요. 일어나야 되는데.'],
+  doing:['그냥 앉아있어요. 아 폰 보고 있긴 해요.','잠깐 쉬어요. 이제 일어나야 되는데.'],
   rest:['어, 좀 쉴게요.','조금만요. 지금 일어나기 싫어졌어요.'],
-  tired:['오늘 많이 바빴어요? 좀 누워요.','어, 그럼 오늘은 조금 쉬어요.'],
+  tired:['어 진짜요? 오늘 쉬는 시간은 있었어요?','많이 피곤해요? 그럼 얘기는 이따 해도 돼요.'],
   hello:['어 안녕하세요. 지금 봤어요.','안녕하세요. 오늘 뭐 했어요?'],
   thanks:['어, 저도요.','그 말 좋네요. 고마워요.'],
   photo:['사진이요? 고르다 보면 다 비슷하던데.','어떤 거요? 저도 볼래요.'],
@@ -2088,9 +2088,31 @@ function wishEverydayIntent(raw){
  if(/^(?:요즘\s*)?(?:사진|셀카)\s*(?:많이\s*찍(?:어|어요|나요)|좋아해(?:요)?|어때(?:요)?|볼래(?:요)?|얘기하자)$/u.test(t))return 'photo';
  return '';
 }
+const wishConversationalModes={
+ sion:{rain:['어 그럼 저도 안 나가고 싶을 것 같은데요. 꼭 나가야 돼요?','비 오면 문 열어보고 다시 닫을 때 있잖아요.'],why:['급한 거 아니면 굳이 비 맞을 필요 없잖아요.','문만 열어도 비 소리 나면 갑자기 나가기 싫어져요.'],
+      examples:['상대: 아까 비 맞았어 → 어 많이 맞았어요? 양말까지요?','상대: 이 사진 좀 웃기지 → 어 잠깐, 어디 보고 웃어야 돼요? 아 저기구나.']},
+ yushi:{rain:['저도요. 비 오는 건 안에서 보는 게 좋아요.','비 많이 와요? 저도 나가기 싫을 거 같아요.'],why:'밖에 있으면 젖으니까요. 안에서 듣는 소리는 좋아요.',
+      examples:['상대: 아까 비 맞았어 → 많이 젖었어요?','상대: 이 사진 좀 웃기지 → 뒤에 있는 표정이요? 저도 거기 봤어요.']},
+ ryo:{rain:['비 오면 신발부터 생각나요. 집에 올 때까지 계속 축축하잖아요ㅋㅋ','아 그건 인정이에요. 현관 열기도 전에 양말 걱정돼요.'],why:'젖은 신발보다 젖은 양말이 더 싫거든요ㅋㅋ',
+      examples:['상대: 아까 비 맞았어 → 조금이요? 비 피하다가 한쪽만 젖는 거 되게 억울한데.','상대: 이 사진 좀 웃기지 → 앞보다 뒤에 슬쩍 나온 표정이 더 웃긴 거 같지 않아요?']},
+ sakuya:{rain:['저도 비 오면 안 나가고 싶은데. 오늘 나갈 일 있어요?','어 비 와요? 그럼 저는 한 번 누우면 못 나가요.'],why:['나갈 일 없으면 저 같아도 그냥 있고 싶을 것 같아서요.','한 번 누우면 일어나기 싫어지니까요. 비 오면 더요.'],
+      examples:['상대: 아까 비 맞았어 → 어 우산 없었어요? 조금만 맞았으면 좋겠다.','상대: 이 사진 좀 웃기지 → 아 그 뒤에요? 저 거기 못 봤는데. 다시 볼래요.']}
+};
+function wishCasualExchange(id,text,channel){
+ const copy=wishConversationalModes[id];
+ if(!copy)return '';
+ const t=String(text||'').normalize('NFKC').trim().replace(/[.!?？！~…ㅋㅎ\s]+$/gu,'').trim();
+ const thread=channel==='sms'?srcSmsThread(id).filter(x=>!x.out):chatMessages(id,channel).filter(x=>x.from===id);
+ const recent=thread.slice(-4).map(x=>x.text);
+ if(/^(?:그게\s*)?왜(?:요)?$/u.test(t)&&copy.rain.includes(recent.at(-1)))return Array.isArray(copy.why)?copy.why[copy.rain.indexOf(recent.at(-1))]:copy.why;
+ if(!/^(?:밖에\s*)?비\s*(?:와서|오니까|오는데)\s*(?:오늘은\s*)?나가기\s*싫(?:어|어요|다)$/u.test(t))return '';
+ return copy.rain.find(x=>!recent.includes(x))||copy.rain[0];
+}
 function wishEverydayPrivate(id,text,channel){
  const tone=wishEverydayVoice[id],intent=wishEverydayIntent(text);
- if(!tone||!intent||!['kakao','sms','instagram','x'].includes(channel)||memberNeedsSpace(id))return '';
+ if(!tone||!['kakao','sms','instagram','x'].includes(channel)||memberNeedsSpace(id))return '';
+ const causal=wishCasualExchange(id,text,channel);if(causal)return causal;
+ if(!intent)return '';
  if(intent==='doing')return nextOfflineDoing(id,channel);
  const recent=recentCharacterReplies(id,channel,5),lines=tone[intent];
  const hasSoft=line=>/[가-힣](?:어여|아여|네여|해여|워여|세여|어용|아용|해용)(?=$|[.!?\s])/u.test(line);
@@ -2694,8 +2716,10 @@ function wishActorChunks(line){
 function wishVoiceRetry(line,id){
  if(!wishEverydayVoice[id])return '';
  const unquoted=wishActorChunks(line).filter((_,i)=>i%2===0).join(' ');
- return wishUnnaturalActorLine.test(unquoted)
+ const textbook=wishConversationalModes[id]&&/(?:충분히\s*(?:이해할\s*수|그럴\s*수)|누구나\s*그럴\s*수|현명한\s*선택|바람직하다고|여러\s*가지\s*(?:요인|측면)|종합적으로\s*보면|긍정적인\s*태도|중요한\s*것은|그럼에도\s*불구하고|당신의\s*(?:감정|입장)|감정을\s*존중)/u.test(unquoted);
+ return wishUnnaturalActorLine.test(unquoted)||textbook
   ?'상담원·안내문 어투가 나왔다. 방금 질문에 본인 말로 바로 답한다. 확인된 사실과 의도는 유지하되 형식적인 감사/공감/안내 문구를 덜고 자연스러운 첫마디와 말끝을 쓴다.':'';
+
 }
 function wishPolishActorLine(line,id,room){
  if(!wishEverydayVoice[id]||typeof line!=='string'||!['kakao','group','sms','x','instagram','scene','call','bubble'].includes(room))return line;
@@ -2708,7 +2732,10 @@ function wishPolishActorLine(line,id,room){
    .replace(/말씀하신\s*(?:부분|내용)은/gu,'그 얘기는')
    .replace(/제가\s*확인해\s*보겠습니다/gu,'제가 한번 볼게요')
    .replace(/조금\s*기다려\s*주시면\s*감사하겠습니다/gu,'조금만 기다려 줄래요?')
-   .replace(/괜찮으시다면/gu,'괜찮으면')).join('');
+   .replace(/괜찮으시다면/gu,'괜찮으면')).join('').replace(
+    wishConversationalModes[id]&&/^(?:[“"‘'])/.test(line)===false
+      ?/^(?:그럴 수 있어요|누구나 그럴 수 있어요|충분히 이해할 수 있어요|그런 마음이 드는 건 자연스러운 일이에요)[.!]\s+(?=\S)/u
+      :/^(?!)$/u,'');
 }
 function wishChatPriority(id,room){
  if(!wishEverydayVoice[id])return '';
@@ -2720,6 +2747,7 @@ function wishChatPriority(id,room){
   sakuya:'작은 첫 반응 하나 다음에 생각나는 걸 한 번만 잇는다. -는데, -해서 같은 혼잣말이 가끔 자연스럽다.'
  }[id];
  return '[답장의 첫 기준] 보고나 상담이 아니라 '+(room==='scene'?'지금 바로 입으로 하는 말':'폰에서 바로 쓰는 말')+'이다. '+kind+
+  (wishConversationalModes[id]?' 조언을 달라고 하지 않았으면 훈계·해결책·감정 상담으로 넘기지 않는다. 바로 앞말에 걸리는 구체적인 부분 한 가지에만 반응해도 된다. 아래는 말의 호흡을 위한 새 예시이며, 예시의 구절이나 우산·사진 같은 소재를 현재 대화에 가져오지 않는다: '+wishConversationalModes[id].examples.join(' / ')+'. ':'')+
   ' 짧게 받으면 충분한 말에는 인사·공감·조언을 끼워 넣지 않고 마침표만 덧붙이기 위해 문장을 만들지도 않는다. 첫마디와 말끝이 앞 답장이랑 겹치면 그대로 반복하지 않는다. 갑자기 높임이나 친밀도를 바꾸지 않는다. 질문이 구체적이면 그 내용에는 제대로 답한다.\n';
 }
 async function characterGem(target,text,room,callTurns=[]){
@@ -4984,7 +5012,7 @@ function offlineConversationReply(id,text,channel='kakao'){
 }
 // Each meeting can include a short, optional exchange before its existing choices.
 const dateConversations={
- sion:{open:'오늘은 시간 맞아서 다행이네요. 얘기 좀 할까요, 아니면 잠깐 그냥 있을까요?',branches:[
+ sion:{open:'어, 왔어요? 여기 조용해서 좋네요.',branches:[
   {text:'얘기하고 싶어요. 오늘 어땠어요?',signal:'listen',reply:'생각할 게 좀 많았는데 지금은 좀 괜찮아요.',question:'매니저님은 오늘 어땠어요?',next:[
    {text:'저도 바빴는데 지금은 좋아요.',signal:'affection',reply:'그럼 조금 더 천천히 있어요.',memory:'바빴던 하루 끝에 서로 편하게 시간을 보냈다'},
    {text:'저는 아직 정신이 좀 없어요.',signal:'listen',reply:'그럼 저부터 얘기하지 말고 들어 볼게요.',memory:'정신없던 하루의 이야기를 시온에게 꺼냈다'}]},
