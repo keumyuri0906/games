@@ -1552,6 +1552,12 @@ function renderContactDetail(id){
 function renderPhone(){if(view==='detail')return renderContactDetail(selected);if(view==='keypad')return head('키패드')+content(`<div class="pad center"><input id="dial" placeholder="전화번호" inputmode="numeric" readonly style="text-align:center;font-size:25px;width:100%"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px">${'123456789*0#'.split('').map(x=>`<button style="width:60px;height:60px;border-radius:50%;background:#e8e8ed;font-size:27px" data-act="digit" data-id="${x}">${x}</button>`).join('')}</div>${btn('연락처로 전화','data-view="contacts"')}</div>`,'white')+phoneTabs();let isRecent=app==='phone'&&view!=='contacts'&&view!=='favorites';return head(isRecent?'최근 통화':'연락처')+content(isRecent?(s.calls.length?s.calls.map(c=>row(name(c.id),(c.kind==='missed'?'부재중':c.kind==='incoming'?'수신':'발신')+' · '+c.t,`data-act="call" data-id="${c.id}"`,av(c.id,'contacts'))).join(''):empty('최근 통화 없음')):panel(['staff',...(s.met?M.map(m=>m.id):[])].filter(id=>view!=='favorites'||s.contacts[id]?.favorite).map(id=>row(s.contacts[id]?.name||name(id),'',`data-sub="detail" data-id="${id}"`,av(id,'contacts'))).join('')),isRecent?'white':'white contacts-list')+phoneTabs()}
 function phoneTabs(){return tabs([['favorites','즐겨찾기','heart'],['','최근 통화','clock'],['contacts','연락처','contact'],['keypad','키패드','more']])}
 function renderCall(){const previousScroll=$('callLog')?.scrollTop;let id=activeCall.id;$('screen').innerHTML=`<div class="call">${av(id,'contacts',true)}<h1>${esc(s.contacts[id]?.name||name(id))}</h1><p id="callstate">${activeCall.connected?'통화 중 · 텍스트 대화':activeCall.incoming?'수신 전화':'연결 중…'}</p>${activeCall.connected?`<div class="call-conversation"><div id="callLog">${esc(activeCall.log||'')}</div><form id="callForm" class="bar"><input id="callInput" placeholder="${activeCall.pending?'상대방 답변 대기 중…':'통화 중 말하기'}" ${activeCall.pending?'disabled':''}><button type="submit" ${activeCall.pending?'disabled':''}>전송</button></form></div>`:''}<div class="callopts">${activeCall.incoming&&!activeCall.connected?'<div><button class="roundbtn" style="background:#32c759" data-act="acceptcall">☎</button><small>받기</small></div>':''}<div><button class="roundbtn" style="background:#ff443c" data-act="endcall">☎</button><small>종료</small></div></div></div>`;if(previousScroll!==undefined&&$('callLog'))$('callLog').scrollTop=previousScroll}
+function planThreadBanner(id){
+ const plan=bookedPlan(id);
+ if(!plan)return '';
+ const d=cal27Date(plan.day),stamp=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+time(plan.min)+' · '+privatePlanLabel(plan.choice);
+ return '<button class="wd-x-card" type="button" data-act="eventdetail" data-id="'+s.events.indexOf(plan)+'"><small>확정된 약속</small><b>'+esc(stamp)+'</b></button>';
+}
 function renderLife(){let scene=s.met?`<div class="scene"><span class="tag">DAY ${s.day} · ${time()}</span><h2>${esc(s.loc)}</h2><p>${s.loc==='집'?'일정을 확인하거나 휴식을 취할 수 있다.':s.loc==='본사'?'스태프들이 오가고 있다. 오늘 업무를 확인하자.':'현재 장소에서 업무나 멤버와의 대화를 진행할 수 있다.'}</p></div>`:`<div class="scene"><span class="tag">DAY ${s.day} · 첫 출근</span><h2>새로운 시작</h2><p>오늘은 새 매니저로 출근하는 날이다. 팀장에게 첫 업무 안내가 도착했다. 아직 멤버들과 개인적으로 만난 적은 없다.</p></div>`;if(view==='meet')return head('첫 만남')+content(`<div class="scene"><span class="tag">본사 · 회의실</span><h2>첫 인사</h2><p>팀장이 회의실 문을 열고 멤버들을 소개한다. 여섯 명은 각자 인사를 건넨다.</p><p>시온: 오셨어요? 여기 앉으세요. 저는 시온이에요.<br>리쿠: 저 리쿠예요. 이름 한꺼번에 여섯 개면 좀 어렵죠? ㅋㅋ<br>유우시: 유우시예요. 반가워요.<br>재희: 안녕하세요! 재희예요. 아까부터 어떤 분 오실까 궁금했어요.<br>료: 저는 료예요! 오늘부터 같이 다니는 거예요?<br>사쿠야: 사쿠야예요. 제가 마지막이니까 제 이름은 기억나겠죠?</p></div><div class="pad gap"><p class="small">어떻게 인사할까?</p>${['안녕하세요. 오늘부터 함께 일하게 된 '+playerName()+'입니다. 잘 부탁드려요.','안녕하세요! 모르는 게 많지만 열심히 할게요.','편하게 말씀해 주세요. 잘 부탁드립니다.'].map(t=>btn(t,`data-act="meet" data-text="${esc(t)}"`,'secondary')).join('')}</div>`);if(view==='talk'&&!canTalkHere(selected))return head('대면 대화')+content('<p class="pad">지금 이곳에서 만날 수 없어요.</p>'+btn('카카오톡','data-go="kakao"'));if(view==='talk'){let id=selected,arr=s.chats['scene-'+id]||[];return head(name(id)+' · 대면')+content(`<div class="scene"><span class="tag">${esc(s.loc)}</span><h2>${esc(name(id))}</h2><p>서로 마주 보고 이야기를 나눈다.</p></div>${arr.map(x=>`<div class="pad"><b>${esc(name(x.from))}</b><p>${esc(x.text)}</p></div>`).join('')}${busy.has(id)?'<div class="small">답장을 기다리는 중…</div>':''}${replyStatus(id,'scene')}`)+`<form class="bar" id="sceneForm"><input id="sceneInput" placeholder="대화 입력"><button>전송</button></form>`}return head('일상')+content(scene+`<div class="pad gap">${!s.met?btn('본사로 출근하기','data-act="startwork"'):''}${s.met?btn('멤버와 대화하기','data-act="chooseperson"'):''}${btn('장소 이동','data-go="map"','secondary')}${btn('업무 확인','data-go="company"','secondary')}${btn('식사하기','data-go="delivery"','secondary')}${btn('휴식 (1시간)','data-act="rest"','secondary')}${btn('수면 · 다음 날','data-act="sleep"','secondary')}</div>`+section('오늘 컨디션')+panel(row('피로도',s.fatigue+'/100')))}
 function renderCompany(){return head('매니지먼트')+content(`<div class="hero"><span class="tag">신입 매니저</span><h2>오늘의 업무</h2><p>${s.tasks.filter(x=>x.done).length} / ${s.tasks.length} 완료 · 업무 평가 ${s.work}</p></div>`+section('업무 목록')+panel(s.tasks.map(t=>row((t.done?'✓ ':'')+t.t,t.done?'완료':'미완료',`data-act="task" data-id="${t.id}"`)).join(''))+section('운영')+panel(row('차량 배차','차량 및 이동 일정','data-act="vehicle"')+row('연차 신청','희망 일자 선택','data-act="leave"')+row('경비 정산','업무 결제 내역','data-act="expense"')+row('일일 업무 보고','팀장에게 제출','data-act="report"')+row('해외 출장','일정과 예약','data-act="travel"')+row('스태프 연락','팀장과 대화','data-chat="staff"')))}
 function renderCalendar(){return head('캘린더','<button data-act="addevent">＋</button>')+content(`<div class="hero"><h2>게임 일정 · DAY ${s.day}</h2><div class="calendar">${['일','월','화','수','목','금','토'].map(x=>`<b>${x}</b>`).join('')}${Array.from({length:31},(_,i)=>`<span class="${i+1===s.day?'today':''}">${i+1}</span>`).join('')}</div></div>`+section('예정 일정')+panel(s.events.filter(e=>e.day>=s.day).sort((a,b)=>a.day-b.day||a.min-b.min).map((e,i)=>row(e.t,`DAY ${e.day} · ${time(e.min)} · ${e.where||''}`,`data-act="eventdetail" data-id="${s.events.indexOf(e)}"`)).join('')||empty('예정 일정 없음')))}
@@ -4367,6 +4373,27 @@ function planClash(day,min,choice,except){
  return s.events.some(e=>e!==except&&e.day===day&&(!e.plan||e.state==='booked')&&(e.plan||e.where!=='개인 비밀 일정')&&
   min<e.min+(e.duration||dateChoices.find(d=>d.id===e.choice)?.mins||45)&&min+length>e.min);
 }
+// Interpret typed dates on the simulated calendar. Invalid or ambiguous dates
+// must never silently inherit an older booking or today's date.
+const planDateToken=/(?<![\d./-])(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일(?!\s*(?:요일|동안|간))|(?<![\d./-])(?:(\d{4})\s*([-./])\s*(\d{1,2})\s*\5\s*(\d{1,2})|(\d{1,2})\s*[-./]\s*(\d{1,2}))(?![\d./-])/gu;
+function explicitPlanDay(line){
+ const matches=[...line.matchAll(planDateToken)];
+ if(!matches.length)return /(?:다음\s*달|다다음\s*주|주말)|\d{1,4}\s*(?:년|월)|(?<!\d)\d{1,2}\s*일(?!\s*(?:정|요일|동안|간|째))|\d{4}\s*[-./]\s*\d/u.test(line)?NaN:null;
+ if(matches.length!==1||/\d{1,2}\s*(?:일|월)\s*(?:이나|또는|혹은|\/)|(?:또는|혹은|이나)\s*\d/u.test(line))return NaN;
+ const [,y,m,d,iy,,im,id,sm,sd]=matches[0];
+ const year=Number(y||iy||cal27Date(s.day).getUTCFullYear()),month=Number(m||im||sm),day=Number(d||id||sd);
+ if(year<1000||month<1||month>12||day<1||day>31)return NaN;
+ const date=new Date(Date.UTC(year,month-1,day));
+ if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return NaN;
+ const requested=cal27ToDay(date);
+ const tail=line.replace(matches[0][0],'');
+ const relative=tail.match(/(?:오늘|내일|모레)/u)?.[0];
+ if(relative&&requested!==s.day+({오늘:0,내일:1,모레:2}[relative]))return NaN;
+ const weekday=tail.match(/([일월화수목금토])요일/u)?.[1];
+ if(weekday&&'일월화수목금토'[date.getUTCDay()]!==weekday)return NaN;
+ return requested;
+}
+const planDateClarification='몇 월 며칠인지 날짜 하나만 다시 알려 주세요.';
 function planDay(line,baseline=s.day){
  if(line.includes('오늘'))return s.day;
  if(line.includes('모레'))return s.day+2;
@@ -5139,6 +5166,28 @@ function privatePlanArrivalText(id,line,old){
  if(meeting?.status!=='here')return meeting?privateMeetingProblem(meeting):'약속 시간과 장소를 다시 정해요.';
  return id==='sakuya'?label+'에서 봐요. 저도 왔어요.':label+'에 왔어요. 여기서 봐요.';
 }
+function latestPlanMessage(id,channel){
+ if(channel==='sms')return srcSmsThread(id).findLast(turn=>!turn.out);
+ if(channel==='call')return null; // a call uses its already stored offer, not stale transcript fragments
+ return chatMessages(id,channel).findLast(turn=>turn.from===id);
+}
+function planOfferFromMessage(id,channel){
+ const message=latestPlanMessage(id,channel),text=String(message?.text||'').normalize('NFKC').trim();
+ const t=message?.t?.split(':').map(Number)||[];
+ if(message?.day!==s.day||t.length!==2||s.min-(t[0]*60+t[1])>120||s.min<t[0]*60+t[1])return null;
+ // Allow a direct invitation only. A recollection, location update, reminder,
+ // or a message from another app does not become an offer.
+ if(!/(?:만나자|만나요|만날래요|만날까요|볼래요|볼까요|봐요|보자|갈래요|갈까요|걸을래요|오실래요|올래요)[?!？！.\sㅋㅎ]*$/u.test(text)
+    ||/(?:지난번|어제|만약|친구|못\s*(?:봐|가|만나)|안\s*(?:봐|가|만나)|맞죠|하기로\s*했)/u.test(text))return null;
+ const exact=explicitPlanDay(text);
+ if(Number.isNaN(exact))return null;
+ const day=exact??planDay(text,s.day),choice=privatePlanPlace(text),time=privatePlanTime.test(text);
+ if(!choice&&!time&&exact===null&&!privatePlanDay.test(text)&&!/이따|있다가|끝나고|퇴근하고/u.test(text))return null;
+ const min=time?planMinute(text):null;
+ const period=/오후|저녁|밤/u.test(text)?'pm':/오전|아침|새벽/u.test(text)?'am':'';
+ const clear=/\d{1,2}:\d{2}|(?:오전|오후|아침|새벽|저녁|밤)|(?:1[3-9]|2[0-3])\s*시/u.test(text);
+ return {day,choice,min:Number.isInteger(min)&&min>=0&&(clear||min>=720)?min:null,clockGuess:min,period,at:s.day*1440+s.min,channel,prompt:text};
+}
 function planDialogue(id,text,channel){
  const r=s.rel[id];
  if(!r||!s.met||!privateRoutes[id]||!privatePlanRooms.includes(channel))return '';
@@ -5147,49 +5196,70 @@ function planDialogue(id,text,channel){
  const now=s.day*1440+s.min,old=bookedPlan(id),last=previousMemberLine(id,channel);
  if(r.offer&&r.offer.day*1440+r.offer.min<=now)delete r.offer;
  if(r.planDraft&&(now-r.planDraft.at>720||s.day>r.planDraft.day))delete r.planDraft;
- const offer=r.offer,draft=r.planDraft;
+ const offer=r.offer;
+ let draft=r.planDraft;
+ const exactDay=explicitPlanDay(line);
  const ref=/(?:우리|그|아까|방금|내일|오늘)?\s*(?:약속|그때|그\s*시간|그\s*장소)/u.test(clean);
  const seesOffer=offer&&(last===offer.prompt||offer.channel===channel&&!offer.prompt&&/괜찮으면 그때 봐|내일 19시 괜찮아요/u.test(last));
  const cancel=/^(?:(?:우리|오늘|내일|모레|이번|그|저녁|카페|산책)\s*)*약속(?:은|을|이|만)?\s*(?:취소(?:해|해요|할게요?|하자|해줘|할래요?|해주세요|할까요)?|못\s*(?:가요?|가겠어요|지켜요))$/u.test(clean);
  const decline=/^(?:(?:미안(?:해요?)?|네|저|오늘|내일|그때)(?:은|는)?[,\s]*)*(?:못\s*(?:가요?|가겠어요|갈 것 같아요|만나요)|다음에\s*(?:봐요|보자|만나요)|어려워요)$/u.test(clean);
  const bookedAnswer=old&&(last===old.confirmation||last.includes(spokenPlan(old))&&/에서 봐요|보기로/u.test(last))
-  &&(!privatePlanDay.test(clean)||planDay(clean)===old.day);
+  &&(exactDay!==null?exactDay===old.day:!privatePlanDay.test(clean)||planDay(clean)===old.day);
  if((old||offer||draft)&&(cancel||((seesOffer||bookedAnswer)&&decline))){
   if(old&&(cancel||!offer))finishPlan(old,'취소');
   delete r.offer;delete r.planDraft;rememberFeeling(r,'lingering');
   return old&&old.state==='booked'?'그럼 원래대로 '+spokenPlan(old)+'에서 봐요.':'알겠어요. 이번엔 안 만나는 걸로 해요.';
  }
- const yes=/^(?:(?:그\s*(?:시간|약속)(?:으로)?\s*)?(?:네|넵|응|그래|좋아요?|알겠어요|괜찮아요?|그러자|좋습니다)|(?:그때|거기서)\s*(?:봐요?|보자)|약속\s*(?:좋아요?|잡아요|잡자))$/u.test(clean);
+ const yes=/^(?:(?:네|넵|응|어|그래요?|좋아요?|알겠어요|괜찮아요?|그러자|좋습니다)[,!\s]*)?(?:그렇게\s*(?:해요|하자|할게요)|(?:그때|거기서|이따)\s*(?:봐요?|보자|볼게요|만나요|만나자)|약속\s*(?:좋아요?|잡아요|잡자)|네|넵|응|어|그래요?|좋아요?|알겠어요|괜찮아요?|그러자|좋습니다)?[!\s]*$/u.test(clean);
  const cannotBook=r.stage<1||memberNeedsSpace(id)||currentFeeling(r)==='mending';
- if(offer&&(seesOffer||ref)&&yes){
+ if(offer&&(seesOffer||ref)&&yes&&exactDay===null){
   if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
   delete r.planDraft;return bookOffer(id,offer);
  }
+ const suggested=!offer&&!draft&&!old&&planOfferFromMessage(id,channel);
+ if(suggested&&yes){
+  if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
+  if(suggested.day<s.day)return '그날은 이미 지났어요. 다른 날짜로 정할까요?';
+  if(suggested.choice&&suggested.min!=null)return bookOffer(id,suggested);
+  const prompt=!suggested.choice?'어디서 볼까요?':suggested.clockGuess!=null?'오전이에요, 오후예요?':'몇 시에 볼까요?';
+  r.planDraft={...suggested,prompt};return prompt;
+ }
+ if(suggested&&!yes)draft=suggested;
  if(/(?:일정|촬영|연습|회의|출근|인터뷰)(?:을|를|가|이|에|는)?\s*(?:미루|바꾸|옮기|가자|갈래)/u.test(line))return '';
  const grounded=privatePresenceReply(id,clean,channel);
  if(grounded)return grounded;
  const arrival=privatePlanArrivalText(id,clean,old);
  if(arrival)return arrival;
- if(old&&/(?:약속).{0,16}(?:언제|몇\s*시|어디)/u.test(clean))return spokenPlan(old)+'에서 보기로 했어요.';
+ if(/(?:약속).{0,14}(?:언제|몇\s*시|어디|잡혔|등록|확정)/u.test(clean)){
+  if(old)return spokenPlan(old)+'에서 보기로 했어요.';
+  if(!draft||suggested===draft)return '아직 잡힌 약속은 없어요. 언제 어디서 볼까요?';
+  if(draft?.prompt&&draft!==suggested)return draft.prompt;
+ }
  const venue=privatePlanPlace(line),hasTime=privatePlanTime.test(line);
  const invite=/(?:만나(?:자|요|실래요|볼까요|도\s*돼요|기로\s*해요)|만날\s*(?:래(?:요)?|까요|수\s*있어요)|보자|봐요|봐도\s*돼요|보면\s*돼요|(?:볼|뵐)\s*(?:래(?:요)?|까요|게요?|수\s*있어요)|뵙겠습니다|뵈어요|갈\s*(?:래(?:요)?|까요|게요?)|가자|산책(?:할래(?:요)?|할까요|해요|하자)|먹을래(?:요)?|먹자|먹어요|걸을래(?:요)?)[?？.!~ㅎㅋ\s]*$/u.test(line);
- const change=(old||offer||draft)&&((ref||hasTime||venue)&&/(?:미루|미뤄|바꾸|바꿔|옮기|옮겨|조정)/u.test(line));
- const anchor=venue||hasTime||privatePlanDay.test(line)||/이따|지금|우리\s*둘이|같이/u.test(line);
+ const change=(old||offer||draft)&&((ref||hasTime||venue||exactDay!==null)&&/(?:미루|미뤄|바꾸|바꿔|옮기|옮겨|조정)/u.test(line));
+ const anchor=venue||hasTime||exactDay!==null||privatePlanDay.test(line)||/이따|지금|우리\s*둘이|같이|시간\s*되면|잠깐/u.test(line);
  if(invite&&!change&&!draft&&/(?:어제|아까\s*전에|지난\s*번|예를\s*들|만약|못\s*만나|[^가-힣]안\s*만나|(?:회사|친구|멤버)\s*(?:도|랑|하고))/u.test(line))return '';
  const shortSlot=/^(?:(?:오늘|내일|모레|그럼|그러면|저녁|오후|오전|밤|아침|새벽)[,\s]*)*\d{1,2}(?:\s*시(?:\s*(?:반|\d{1,2}\s*분))?|:\d{2})(?:\s*(?:에|로|가|은|는|쯤))?\s*(?:어때요?|괜찮아요?|좋아요?|봐요|보자|해요|하자|요)?[?？]?$/u.test(clean);
  const draftAnswer=draft&&(draft.channel===channel&&last===draft.prompt||ref||venue||shortSlot||draft.clockGuess!=null&&/^(?:아침|오전|오후|저녁|밤|새벽)/u.test(line));
  const periodAnswer=draft?.clockGuess!=null&&/^(?:아침|오전|오후|저녁|밤|새벽)(?:에|으로|로|이요|요)?[?？]?$/u.test(clean);
- const namedVenue=venue&&/^(?:(?:숙소\s*(?:앞|입구|로비|근처)?|공원|카페|식당)(?:에서|으로|로|에)?\s*)(?:요|어때요|괜찮아요)?[?？]?$/u.test(clean);
+ const namedVenue=venue&&/^(?:(?:숙소\s*(?:앞|입구|로비|근처)?|공원|카페|식당)(?:에서|으로|로|에)?\s*)(?:이요|요|어때요|괜찮아요)?[?？]?$/u.test(clean);
+ const justDate=exactDay!==null&&!!(draft||offer)&&
+  /^(?:(?:그럼|그러면)[,\s]*)?(?:\d{1,4}\s*(?:[-/.년월일]\s*)?){1,3}(?:일)?\s*(?:에|로|이요|요|어때요|괜찮아요)?[?？]?$/u.test(clean);
  const moveTime=old&&ref&&hasTime;
- if(!(invite&&anchor||change||moveTime||draftAnswer&&(shortSlot||namedVenue||periodAnswer||hasTime&&venue)||(seesOffer||ref&&offer)&&shortSlot))return '';
+ if(!(invite&&anchor||change||moveTime||justDate||draftAnswer&&(shortSlot||namedVenue||periodAnswer||hasTime&&venue)||(seesOffer||ref&&offer)&&shortSlot))return '';
  if(/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고\s*(?:만나지|보지)|만약|어디서\s*(?:먹|만나)/u.test(line))return '';
  if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
  const prior=draft||offer||old;
- const day=planDay(line,prior?.day??s.day);
+ if(Number.isNaN(exactDay))return planDateClarification;
+ const day=exactDay??planDay(line,prior?.day??s.day);
+ if(day<s.day)return '그날은 이미 지났어요. 다른 날짜로 정할까요?';
  const choice=venue||prior?.choice||'';
  let min=hasTime?planMinute(line,offer?.min??old?.min??(draft?.period==='pm'?1140:undefined)):draft?.min;
- if(!hasTime&&min==null&&change&&old&&venue)min=old.min;
- if(!hasTime&&min==null&&/지금/u.test(line))min=s.min+1;
+ if(!hasTime&&min==null&&old&&change&&(venue||exactDay!==null))min=old.min;
+ if(!hasTime&&min==null&&justDate&&offer)min=offer.min;
+ const immediate=!hasTime&&(draft?.immediate||!draft&&/지금/u.test(line));
+ if(immediate&&choice&&min==null&&day===s.day)min=s.min;
  const clockGuess=hasTime?min:draft?.clockGuess;
  if(periodAnswer)min=draft.clockGuess%720+(/오후|저녁|밤/u.test(clean)?720:0);
  const hasPeriod=/아침|오전|오후|저녁|밤|새벽/u.test(line)||/(?:\d{1,2}:\d{2})/u.test(line);
@@ -5200,7 +5270,7 @@ function planDialogue(id,text,channel){
  }
  if(!choice||min==null){
   const prompt=!choice?'어디서 볼까요?':hasTime?'오전이에요, 오후예요?':'몇 시쯤 볼까요?';
-  r.planDraft={day,choice,min:min??null,at:now,channel,prompt,clockGuess,period:/오후|녁|밤/u.test(line)?'pm':/오전|아침|새벽/u.test(line)?'am':draft?.period};
+  r.planDraft={day,choice,min:min??null,at:now,channel,prompt,clockGuess,immediate,period:/오후|녁|밤/u.test(line)?'pm':/오전|아침|새벽/u.test(line)?'am':draft?.period};
   return prompt;
  }
  const proposal={choice,day,min,channel};
@@ -6202,7 +6272,7 @@ const srcSmsName=id=>srcSmsContact(id)?name(id):id;
 const srcSmsAvatar=id=>srcSmsContact(id)?av(id,'messages'):`<span class="avatar" style="background:#a7a9b8;color:white">${uiSystemIcon('person')||esc(id.slice(0,1))}</span>`;
 const srcSmsThread=id=>srcSmsRows().filter(x=>srcSmsKey(x)===id).slice().reverse();
 const srcTail=()=>`<span class="src-msg-tail"><svg viewBox="0 0 1 1" preserveAspectRatio="none"><path fill="currentColor" d="${sourceAppAssets.tail}"/></svg></span>`;
-function srcMessages(){if(view==='thread'){const id=selected,arr=srcSmsThread(id),contact=srcSmsContact(id);return `<div class="source-messages"><div class="src-msg-thread-head"><button class="src-round" data-back aria-label="목록">${uiSystemIcon('chevronleft')}</button><div class="src-msg-person">${srcSmsAvatar(id)}<b>${esc(srcSmsName(id))} ›</b></div>${contact?`<button class="src-round" data-act="call" data-id="${esc(id)}" aria-label="전화">${uiSystemIcon('phone')}</button>`:'<span style="width:44px"></span>'}</div><div class="src-msg-bubbles" id="srcSmsScroll">${arr.length?arr.map((x,i)=>`${i===0||x.day!==arr[i-1].day?`<div class="src-msg-date">${x.day?'DAY '+esc(x.day)+' · ':''}${esc(x.t||'')}</div>`:''}${x===smsFirstUnread?unreadDivider('sms'):''}<div class="src-msg-bubble ${x.out?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${esc(x.text||'')}${srcTail()}</div>`).join(''):empty('대화를 시작하세요.')}${srcSmsBusy.has(id)?'<div class="src-msg-date">답장 대기 중…</div>':''}${srcSmsError.has(id)||(!srcSmsBusy.has(id)&&arr.at(-1)?.out&&arr.at(-1)?.pending)?`<div class="src-msg-notice">${esc(srcSmsError.get(id)||'아직 답장이 없습니다.')} ${arr.at(-1)?.out&&arr.at(-1)?.pending?`<button style="color:#0879ff" data-act="src-sms-retry" data-id="${esc(id)}">답장 재시도</button>`:''} ${!aiReady()?'<button style="color:#0879ff" data-act="connect-ai">AI 연결</button>':''}</div>`:''}</div>${contact?`<form id="srcSmsForm" class="src-msg-compose"><button type="button" class="src-round" data-act="src-sms-contact" aria-label="연락처">${uiSystemIcon('plus')}</button><div class="src-msg-input"><input id="srcSmsInput" placeholder="iMessage" value="${esc(srcSmsDraft.get(id)||'')}" autocomplete="off" maxlength="1200" ${srcSmsBusy.has(id)?'disabled':''}><button type="submit" aria-label="전송" ${srcSmsBusy.has(id)?'disabled':''}>↑</button></div></form>`:'<div class="src-msg-notice">발신 전용 알림 · 답장할 수 없음</div>'}</div>`}
+function srcMessages(){if(view==='thread'){const id=selected,arr=srcSmsThread(id),contact=srcSmsContact(id);return `<div class="source-messages"><div class="src-msg-thread-head"><button class="src-round" data-back aria-label="목록">${uiSystemIcon('chevronleft')}</button><div class="src-msg-person">${srcSmsAvatar(id)}<b>${esc(srcSmsName(id))} ›</b></div>${contact?`<button class="src-round" data-act="call" data-id="${esc(id)}" aria-label="전화">${uiSystemIcon('phone')}</button>`:'<span style="width:44px"></span>'}</div><div class="src-msg-bubbles" id="srcSmsScroll">${arr.length?arr.map((x,i)=>`${i===0||x.day!==arr[i-1].day?`<div class="src-msg-date">${x.day?'DAY '+esc(x.day)+' · ':''}${esc(x.t||'')}</div>`:''}${x===smsFirstUnread?unreadDivider('sms'):''}<div class="src-msg-bubble ${x.out?'me':''}" data-scroll-anchor="${scrollAnchorId(x)}">${esc(x.text||'')}${srcTail()}</div>`).join(''):empty('대화를 시작하세요.')}${srcSmsBusy.has(id)?'<div class="src-msg-date">답장 대기 중…</div>':''}${srcSmsError.has(id)||(!srcSmsBusy.has(id)&&arr.at(-1)?.out&&arr.at(-1)?.pending)?`<div class="src-msg-notice">${esc(srcSmsError.get(id)||'아직 답장이 없습니다.')} ${arr.at(-1)?.out&&arr.at(-1)?.pending?`<button style="color:#0879ff" data-act="src-sms-retry" data-id="${esc(id)}">답장 재시도</button>`:''} ${!aiReady()?'<button style="color:#0879ff" data-act="connect-ai">AI 연결</button>':''}</div>`:''}</div>${contact?`${planThreadBanner(id)}<form id="srcSmsForm" class="src-msg-compose"><button type="button" class="src-round" data-act="src-sms-contact" aria-label="연락처">${uiSystemIcon('plus')}</button><div class="src-msg-input"><input id="srcSmsInput" placeholder="iMessage" value="${esc(srcSmsDraft.get(id)||'')}" autocomplete="off" maxlength="1200" ${srcSmsBusy.has(id)?'disabled':''}><button type="submit" aria-label="전송" ${srcSmsBusy.has(id)?'disabled':''}>↑</button></div></form>`:'<div class="src-msg-notice">발신 전용 알림 · 답장할 수 없음</div>'}</div>`}
 const grouped=new Map();for(const x of srcSmsRows()){const k=srcSmsKey(x);if(!grouped.has(k))grouped.set(k,x)}return `<div class="source-messages"><div class="src-msg-top"><h1>메시지</h1><button class="src-round" data-act="src-sms-contact" aria-label="새 메시지">${uiSystemIcon('edit')}</button></div><input class="src-msg-search" id="srcSmsSearch" placeholder="검색" aria-label="문자 검색"><div class="src-msg-list">${[...grouped].map(([id,x])=>`<button class="src-msg-row" data-sub="thread" data-id="${esc(id)}" data-find="${esc(srcSmsName(id)+' '+x.text)}">${srcSmsAvatar(id)}<div class="src-msg-info"><div style="display:flex;justify-content:space-between;gap:4px"><b>${esc(srcSmsName(id))}</b><small style="color:#888">${esc(x.t||'')} ›</small></div><p>${esc(x.text)}</p></div></button>`).join('')||empty('문자 메시지가 없습니다.')}</div></div>`}
 const srcOriginalPromptHistory=promptHistory;promptHistory=function(target,room,text=''){const h=srcOriginalPromptHistory(target,room,text);if(room==='sms'){let arr=srcSmsThread(target);if(arr.at(-1)?.out&&arr.at(-1)?.text===text)arr=arr.slice(0,-1);h.sms=arr.slice(-24).map(x=>({speakerId:x.out?'me':target,speaker:x.out?playerName():name(target),day:x.day,time:x.t,text:String(x.text).slice(0,1200)}));}return h};
 function rememberSmsExchange(id,text,out){
@@ -10017,7 +10087,10 @@ function ahCoordinateMeeting(id,i,index,text){
   sakuya:['어디서 볼까요? 몇 시에 볼지도요.','몇 시에 볼까요?']
  };
  const prompt=choices[id][venue?1:0];
- r.planDraft={day:planDay(text,s.day),choice:venue||'',min:null,at:now,channel:'kakao',prompt};
+ const exactDay=explicitPlanDay(text);
+ if(Number.isNaN(exactDay))return planDateClarification;
+ if(exactDay!==null&&exactDay<s.day)return '그날은 이미 지났어요. 다른 날짜로 정할까요?';
+ r.planDraft={day:exactDay??planDay(text,s.day),choice:venue||'',min:null,at:now,channel:'kakao',prompt};
  return prompt;
 }
 function ahWriteAfter(p,index,text,contextAnswer){
@@ -10104,6 +10177,8 @@ const ahBaseKakao=renderKakao;
 renderKakao=function(){
  let h=ahBaseKakao();
  if(view!=='chat')return h;
+ const planBanner=planThreadBanner(selected);
+ if(planBanner)h=h.replace('<form class="bar" id="chatForm">',planBanner+'<form class="bar" id="chatForm">');
  const f=s.afterhoursFlow,p=ahPromptFor(selected),last=chatMessages(selected).at(-1);
  const i=(last?.from===selected&&last.ahEpisode===p?.i?p?.i:null)??(selected==='staff'&&f?.posted===0&&!s.met?0:null);
  if(i===null)return h;
