@@ -1144,7 +1144,9 @@ function addChat(id,from,text,photo,channel='kakao',quickReplies){
  text=memberAddressText(text,from);
  const open=isOpenChat(id,channel),unread=channel==='kakao'&&from!=='me'&&!open;
  if(unread)restoreKakaoUnread();
- chatMessages(id,channel,true).push({from,text,t:time(),day:s.day,...(photo?{photo}:{}),...(quickReplies?.length?{quickReplies}:{}),...(unread?{unread:true}:{})});
+ const seq=channel==='kakao'?(s.flags.kakaoDeliverySeq=(Number(s.flags.kakaoDeliverySeq)||0)+1):0;
+ chatMessages(id,channel,true).push({from,text,t:time(),day:s.day,...(seq?{kakaoSeq:seq}:{}),...(photo?{photo}:{}),...(quickReplies?.length?{quickReplies}:{}),...(unread?{unread:true}:{})});
+ if(channel==='kakao'&&app==='kakao'&&!view)queueKakaoInboxRefresh();
  if(from==='me'&&channel!=='scene'&&open){
   if(channel==='kakao')kakaoFirstUnread=null;
   pendingScroll=true;
@@ -1303,7 +1305,18 @@ function kakaoChatRows(){
  const query=searchKey(kakaoSearchQuery);
  const chats=Object.entries(s.chats).filter(([id,messages])=>!id.startsWith('scene-')&&
   [name(id),messages.at(-1)?.text].some(text=>searchKey(text).includes(query)));
- chats.sort(([a,m],[b,n])=>ahRoomPriority(b,n)-ahRoomPriority(a,m));
+ const ranks=new Map(chats.map(([id,messages],i)=>{
+  const last=messages.at(-1),stamp=/^(\d{1,2}):(\d{2})$/u.exec(last?.t||'');
+  const minute=stamp?Number(stamp[1])*60+Number(stamp[2]):0;
+  const at=last?(Number.isInteger(last.day)?last.day*1440:0)+minute:-1;
+  const seq=Number(last?.kakaoSeq)||0;
+  const note=last&&!seq?s.notifs.findIndex(n=>n.app==='kakao'&&n.id===id&&n.at===last.t&&n.t===name(last.from)+' · '+(last.text||'사진')):-1;
+  return [id,[at,seq,note<0?Infinity:note,i]];
+ }));
+ chats.sort(([a],[b])=>{
+  const x=ranks.get(a),y=ranks.get(b);
+  return y[0]-x[0]||y[1]-x[1]||(x[2]===y[2]?0:x[2]-y[2])||x[3]-y[3];
+ });
  return chats.map(([id,messages])=>{
   const unread=unreadMessageCount(messages);
   return `<button class="row${unread?' kakao-unread-row':''}" data-chat="${esc(id)}">${av(id)}<span class="grow"><strong>${esc(name(id))}</strong><div class="small">${esc(messages.at(-1)?.text||'대화를 시작하세요')}</div></span>${unreadBadge(unread,'kakao')||'<span class="chev">›</span>'}</button>`;
@@ -1311,6 +1324,15 @@ function kakaoChatRows(){
   empty(query?'검색 결과 없음':'채팅방 없음');
 }
 function refreshKakaoChats(){const results=$('kakaoChatResults');if(results)results.innerHTML=kakaoChatRows()}
+let kakaoInboxRefreshQueued=false;
+function queueKakaoInboxRefresh(){
+ if(kakaoInboxRefreshQueued)return;
+ kakaoInboxRefreshQueued=true;
+ queueMicrotask(()=>{
+  kakaoInboxRefreshQueued=false;
+  if(app==='kakao'&&!view)refreshKakaoChats();
+ });
+}
 const kakaoMovingMessage=/(?:출발|이동).{0,8}(?:할게|할께|했|하겠|중)|(?:바로|이제|곧)\s*(?:갈게|나갈게|올게)|(?:오고|가고)\s*있/u;
 const kakaoReplyOptions=[
  [/늦(?:을|어|겠)|지각|길이\s*막혀/u,['몇 분 정도 늦을 것 같아요?','괜찮아요. 천천히 오세요.','일정 조정이 필요한지 볼게요.']],
