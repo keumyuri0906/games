@@ -1157,6 +1157,7 @@ function nextChatSeq(){s.flags??={};return s.flags.chatSeq=Number(s.flags.chatSe
 function sakuyaKakaoLine(text){
  const key=typeof text==='string'?text.trim().replace(/[\s.,!?？。…]+/gu,''):'';
  switch(key){
+  case '오그럼저랑비슷하네요저는알람안맞추면아예못일어나서꼭맞춰야하거든요오늘다들너무피곤해보여서요':return '저도 알람 맞춰요. 안 맞추면 못 일어나요.';
   case '아직안됐어요매니저님오셔야시작할수있는이야기라서요':return '아직요. 오시면 말하려고 했어요.';
   case '그럼이따연습실가기전이나이동할때잠깐시간내주실수있어요지금은다들모일시간이라서요':return '이따 이동할 때 잠깐 돼요? 지금은 다 같이 모여야 해서요.';
   case '네매니저님그럼이동할때같이걸으면서들을게요':return '그럼 이따 같이 걸어요. 그때 들을게요.';
@@ -1277,6 +1278,33 @@ function alarmQuickReplies(id){
  const member=name(id),last=member.at(-1);
  const finalConsonant=last&&/^[가-힣]$/u.test(last)&&(last.charCodeAt(0)-0xac00)%28!==0;
  return ['네, 가끔 맞춰 둬요.','아니요, 따로 안 맞춰요.',member+(finalConsonant?'은':'는')+' 알람 맞춰요?'];
+}
+const memberNapReplies={
+ sion:'그럼 잠깐만 잘게요. 알람은 맞춰 둘게요.',
+ riku:'그럼 알람 맞추고 잠깐만 잘게요ㅋㅋ',
+ yushi:'알람 맞추고 조금만 잘게요.',
+ jaehee:'그럼 알람 맞춰 놓고 잠깐 잘게여 ㅎㅎ',
+ ryo:'좋아요! 알람 맞춰 놓고 조금만 잘게요.',
+ sakuya:'그럼 알람 맞추고 잠깐 잘게요.'
+};
+// The short suggestion belongs to the member only if the previous turn
+// was about that member's own nap. Explicit first-person statements are different.
+function memberNapAfterOffer(id,text,previous){
+ if(!memberNapReplies[id]||previous?.speakerId!==id)return '';
+ const line=String(text||'').trim().replace(/[.!?？~…ㅋㅎ\s]+$/gu,'');
+ if(!/^(?:(?:그럼|그냥|얼른|먼저|잠깐|잠시|조금|좀|같이)\s*)*(?:자요|자도\s*돼요|자도\s*괜찮아요|눈\s*(?:좀\s*)?붙여요)$/u.test(line))return '';
+ const prior=String(previous.text||'');
+ if(!/알람|타이머/u.test(prior)||!/(?:저는|저도|제가|전|저야).{0,14}(?:알람|타이머|잠깐|늦잠)|(?:안|못)\s*(?:일어나|깨)/u.test(prior))return '';
+ if(/(?:매니저님|유리)는.{0,16}(?:맞춰요|자요)\?/u.test(prior)&&!/저(?:는|도|야)|제가/u.test(prior))return '';
+ return memberNapReplies[id];
+}
+function kakaoNapPlanChoices(text){
+ const t=String(text||'').trim();
+ const last=kakaoReplyFocus(t);
+ if(/[?？]\s*[ㅋㅎ~]*$/u.test(last))return [];
+ if(!/알람|타이머/u.test(t)||!/(?:잠깐|잠시|조금).{0,8}(?:잘게|자려|자고\s*올)|(?:눈\s*(?:좀|잠깐)?\s*붙일게)/u.test(t))return [];
+ if(/못\s*(?:잘|자)|안\s*(?:잘|자)|잘\s*수\s*없/u.test(last))return [];
+ return ['잠깐 자고 이따 얘기해요.','몇 분만 잘 거예요?','일어나면 톡해요.'];
 }
 function clarifyRestAlarm(target,text,previous){
  if(!alarmClarification[target]||previous?.speakerId!==target||!clarificationRequest(text))return '';
@@ -1828,6 +1856,8 @@ function kakaoQuickReplyChoices(id,messages){
    return ['좋아요. 이따 걸으면서 얘기해요.','이동할 땐 어려워요. 연습 끝나고 볼까요?'];
   }
  }
+ const nap=kakaoNapPlanChoices(displayMemberTurn(ahDisplayedChatText(id,messages,messages.length-1),last.from,'kakao'));
+ if(privateChat&&nap.length)return nap;
  const direct=kakaoDirectReply(text,original);
  if(direct.length)return direct;
  const photoContext=kakaoPhotoConversation(text,original,last,messages);
@@ -5241,6 +5271,8 @@ function scriptedDialogue(id,text,channel,currentIncluded=true){
  const previous=previousDialogueTurn(id,channel,text,currentIncluded);
  const clarification=clarifyRestAlarm(id,text,previous);
  if(clarification)return clarification;
+ const takingNap=channel==='kakao'?memberNapAfterOffer(id,text,previous):'';
+ if(takingNap)return takingNap;
  if(aiReady()||!s.met||!familiarReplies[id])return '';
  const line=text.trim().replace(/[.!?？~…ㅋㅎㅜㅠ\s]+$/gu,'');
  const kind=familiarStatements.find(([,pattern])=>pattern.test(line))?.[0];
@@ -9427,6 +9459,11 @@ function ahDisplayedChatText(id,arr,i){
   return ahClipPerspective({v:s.afterhoursFlow?.lens===1?1:0},id);
  }
  if(x&&x.from!=='me'){
+  const before=arr[i-2];
+  if(x.from===id&&prior?.from==='me'&&before?.from===id&&x.text==='네, 피곤하실 텐데 얼른 눈 붙이세요. 저도 조금 쉬어야겠어요.'){
+   const nap=memberNapAfterOffer(id,prior.text,{speakerId:before.from,text:before.text});
+   if(nap)return nap;
+  }
   if(id==='sakuya'&&x.from===id){const displayed=sakuyaKakaoLine(x.text);if(displayed!==x.text)return displayed;}
   if(Object.hasOwn(legacyFixedLines,x.text))return legacyFixedLines[x.text];
   // Old saves keep the lines they received; only the "어, " filler in front of a sentence drops on display.
