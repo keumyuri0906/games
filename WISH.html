@@ -2524,22 +2524,7 @@ function selectGroupSpeaker(text){
   const person=people.find(p=>p.label===tag[1]||p.alias===tag[1]);
   if(person)return person.id;
  }
- for(const person of people){
-  const forms=[person.label,person.alias].filter(Boolean).join('|');
-  const direct=new RegExp('^(?:'+forms+')(?:아|야|님|씨|은|는|도|이|가)?(?=$|[\\s,，.!?？~])','u');
-  if(direct.test(line))return person.id;
- }
- const previous=previousDialogueTurn('group','group',line),last=previous?.speakerId;
- // A plain acknowledgment closes the current turn without summoning another member.
- if((last==='staff'||memberIds.has(last))&&/^(?:(?:네|예|넵|넹|응|어)\s*[,，]?\s*)?(?:알겠(?:습니다|어요|어)|확인했(?:습니다|어요|어)|감사합니다|고마워(?:요)?)\s*[.!…~]*$|^(?:네|예|넵|넹|응|어)\s*[.!…~]*$/u.test(line))return null;
- if((last==='staff'||memberIds.has(last))&&/^(?:네|예|넵|알겠(?:습니다|어요|어))\s*[,，.!…]\s*\S/u.test(line))return last;
- const addressedFollowup=/^(?:(?:어|응|아니|아)\s*[,，]\s*)?(?:너도|너는|너한테|너 말이야|그럼 너|그러면 너|왜 존댓말|왜 반말)(?=$|[^\p{L}]|요)/u;
- if((addressedFollowup.test(line)||clarificationRequest(line))&&(last==='staff'||memberIds.has(last)))return last;
- if(/한서연|팀장님|팀장에게|배차|정산|인수인계|연차|업무\s*보고|출근\s*장소/u.test(line))return 'staff';
- // An open question is not tied to the order of the roster.
- const lastMember=(s.chats.group||[]).findLast(x=>memberIds.has(x.from))?.from;
- const pool=M.filter(m=>m.id!==lastMember);
- return pool[Math.floor(Math.random()*pool.length)].id;
+ return people[Math.floor(Math.random()*people.length)].id;
 }
 function groupMentionDraft(input){
  if(app!=='kakao'||view!=='chat'||selected!=='group'||!input||input.id!=='chatInput')return null;
@@ -2815,7 +2800,6 @@ async function reply(id,text,channel='kakao'){
  const dm=isDirectMessageApp(channel),key=replyBusyKey(id,channel),errorKey=channel+':'+id;
  if(busy.has(key)||(dm&&!canSendDirectMessage(channel,id)))return;
  const state=s,target=id==='group'?selectGroupSpeaker(text):id;
- if(id==='group'&&target===null)return;
  replyErrors.delete(errorKey);
  busy.add(key);
  let out,quickReplies,scripted='';
