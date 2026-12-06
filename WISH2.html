@@ -3143,6 +3143,7 @@ function wishChatPriority(id,room){
 }
 async function characterGem(target,text,room,callTurns=[]){
  const context=characterContext(target,room,text);
+ const groundedPhone=groundedCallModelTurn(target,room,text), phoneState=s;
  context.activeHistoryKey=room==='kakao'?'chat':room==='call'?'currentCall':isDirectMessageApp(room)?'dm':room;
  if(room==='scene')context.currentEncounter={mode:'face_to_face',samePlace:true,place:s.loc};
  if(memberIds.has(target)&&privatePlanRooms.includes(room)){
@@ -3178,14 +3179,20 @@ async function characterGem(target,text,room,callTurns=[]){
   const remaining=deadline-Date.now();
   if(remaining<2000)throw aiError('TIMEOUT','AI 응답 시간 초과');
   const sceneRule=room==='scene'?'\n[현재 대면] 지금은 전화나 메시지가 아니라 두 사람이 같은 장소에서 서로 마주 보고 말하는 중이다. currentEncounter가 이전 앱의 위치 질문이나 약속보다 우선한다. 상대가 어디 있는지, 어디로 오거나 언제 도착할지 묻지 않는다. 이름만 부르면 그 자리에서 들은 말에 자연스럽게 반응한다. 다른 물건의 위치나 다음 만남은 질문의 대상이 그것일 때만 이야기한다.':'';
-  const instruction=rules+voiceLast+sceneRule+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
+  const phoneRule=groundedPhone?'\n[게임 전화 동작] 지금 플레이어가 실제로 이 멤버가 걸어 주길 요청하거나, 방금 오지 않은 전화를 다시 요청하거나, 잡힌 전화를 취소하는지 판단하세요. 직전 AI가 도착이나 통화 중이라고 한 말은 사실이 아닙니다. 플레이어가 바로잡은 주제가 우선입니다. 과거 언급, 제3자, 가정, 전화번호 질문, 플레이어가 직접 거는 제안은 동작 없음입니다. 현재 명확한 요청 또는 맥락상 명백한 재요청일 때만 callAction을 request/retry/cancel 중 하나로 지정하세요. reply에는 캐릭터의 답을 넣으세요. 전화가 울렸거나 걸었다고 소설처럼 말하지 마세요. 출력은 {"reply":"답장","callAction":"none"} 형식의 객체 하나만.':'';
+  const instruction=rules+voiceLast+sceneRule+phoneRule+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
   const j=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:'게임 상태와 과거 대화 (참고 데이터): '+contextText},{text:playerName()+'의 현재 발언: '+text}]}],generationConfig:{maxOutputTokens:attempt?2600:1800,temperature:.75}},remaining,{retry:!attempt});
   const candidate=j.candidates?.[0],block=j.promptFeedback?.blockReason;
   if((block&&block!=='BLOCK_REASON_UNSPECIFIED')||['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION','IMAGE_SAFETY'].includes(candidate?.finishReason)){
    throw aiError('AI_BLOCKED','이 메시지에는 AI 답장을 만들 수 없어요.');
   }
   const raw=candidate?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('').trim()||'';
-  const result=kakao?readKakaoReply(raw):{text:raw};
+  const action=groundedPhone?groundedCallModelAction(raw):'';
+  if(action&&s===phoneState){
+   const performed=everydayCallRequest(target,text,room,action);
+   if(performed){const line=groundedPhoneRegister(target,room,performed);return kakao?{text:line}:line;}
+  }
+  const result=kakao||groundedPhone&&raw.trim().startsWith('{')?readKakaoReply(raw):{text:raw};
   const reply=isMember&&!japanese?koreanizeFiller(result.text,text):result.text;
   const normalized=normalizeMemberSpeech(normalizeCharacterReply(reply,target,room),target,allowPlayful);
   const spoken=spokenMemberTurn(normalized,target,room);
@@ -11206,11 +11213,63 @@ function everydayCallRetry(id,raw,channel,q,now) {
  return false;
 }
 
-function everydayCallRequest(id,raw,channel){
+
+// The player's last real topic is authoritative; generated narration is not a game event.
+function groundedCallTopic(id,raw,channel,q=everydayCallState(),now=everydayCallNow()){
+ const text=String(raw||'').normalize('NFKC').trim();
+ if(/(?:전화번호|영상통화|보이스톡|[“"「].*[”"」]|만약|대본|기자가)/u.test(text))return false;
+ if(/(?:전화|통화|콜백|수신|벨)/u.test(text))return true;
+ if(/(?:숙소|대기실|공연장|택배|배달|문\s*열|만나|도착|기다리는\s*곳)/u.test(text))return false;
+ const rows=channel==='sms'?srcSmsThread(id).filter(m=>!m.pending).map(m=>({...m,from:m.out?'me':id})):chatMessages(id,channel);
+ const current=text.replace(/\s/gu,'');
+ const messages=rows.slice(-16).reverse().filter(m=>m.from==='me'&&m.text?.trim()&&Number.isInteger(m.day)&&/^\d\d:\d\d$/u.test(m.t||'')&&now-(m.day*1440+Number(m.t.slice(0,2))*60+Number(m.t.slice(3)))<=240);
+ for(const m of messages){
+  if(m.text.replace(/\s/gu,'')===current)continue;
+  if(/(?:숙소|대기실|공연장|택배|배달|문\s*열|만나|도착|어디.{0,4}(?:가|있))/u.test(m.text)&&!/(?:전화|통화)/u.test(m.text))return false;
+  if(/(?:전화|통화|콜백)/u.test(m.text))return true;
+ }
+ return !!(q.pending.some(x=>x.id===id&&x.at>=now-240)||q.lastRequest?.[id]>=now-240||activeCall?.id===id&&activeCall.everydayIncoming);
+}
+function groundedCallRetry(id,raw,channel,q,now){
+ if(!groundedCallTopic(id,raw,channel,q,now))return false;
+ const line=relationshipOwnUtterance(String(raw||'')).replace(/[\s.!?？~ㅋㅎㅠㅜ]+/gu,'').trim();
+ // Short corrections and ellipses can refer to a call even after the AI mistakenly talked about arriving in person.
+ return /^(?:아니|아|그러니까|내말은|그게아니고)*(?:전화|통화)(?:말(?:이야|이에요|한거야)|얘기(?:야|라고|하는거야)|해달라(?:고|니까)?|걸어달라(?:고|니까)?|라니까|라고)?$/u.test(line)||
+  /^(?:아니|아직|왜|근데|계속|아|응|그럼)*(?:전화를?|통화가?|전화벨이?|배너가?|벨이?)?(?:안온|안오|안왔|안울|안뜸|안떠|안뜨|못받|안됨|안돼)(?:다|는데|잖아|네|어|어요|것같아|았어|았는데|음|는데요|거든|지|냐|냐고|나요|아요)?$/u.test(line)||
+  /^(?:아니|아|그럼|그러니까)*(?:전화|통화)?(?:다시|한번더|한번만더)(?:전화)?(?:해|해달라(?:고|니까)?|해주|해줘(?:요)?|걸어|걸어줘(?:요)?|걸어달라(?:고|니까)?|부탁|걸어줄래(?:요)?)?$/u.test(line);
+}
+function groundedCallModelTurn(id,room,text){
+ return everydayCallReady()&&memberIds.has(id)&&everydayCallChannels.includes(room)&&groundedCallTopic(id,text,room);
+}
+function groundedCallModelAction(raw){
+ try{
+  const a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+  const data=JSON.parse(raw.slice(a,b+1));return ['request','retry','cancel'].includes(data?.callAction)?data.callAction:'';
+ }catch{return '';}
+}
+function groundedPhoneRegister(id,room,text){
+ return typeof normalizePrivateChatRegister==='function'?normalizePrivateChatRegister(text,id,room):everydayCallSpeak(id,text);
+}
+function groundedCallSafeReply(result,id,room,turn){
+ if(!memberIds.has(id)||!everydayCallChannels.includes(room))return result;
+ const old=typeof result==='string'?result:result?.text||'';
+ // Ordinary dialogue can't report a ring, promise a callback, or invent an active call.
+ const fake=/(?:전화|통화|수신).{0,18}(?:걸게|걸었|걸고\s*있|갈게|울리고|연결됐|연결된|중이라고|중인데|건\s*거)|(?:지금|바로|이따|다시|잠깐\s*뒤).{0,9}걸(?:게|었|고\s*있|어볼게)|(?:통화|전화)\s*(?:중이라고|중이야|중이에요|화면에\s*뜨)/u.test(old);
+ const offTopic=groundedCallTopic(id,turn,room)&&/(?:거의|진짜|이제|벌써|금방|지금|바로|곧).{0,12}(?:다\s*왔|가고\s*있|도착|갈\s*거|갈게|보일\s*거|눈앞)|문\s*열(?:게|어)/u.test(old);
+ if(!fake&&!offTopic)return result;
+ if(!offTopic&&/(?:어제|지난번|전날|며칠 전)/u.test(old)&&!/(?:지금|방금|다시)/u.test(old)&&s.calls.some(c=>c.id===id&&c.day<s.day))return result;
+ const live=activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&document.getElementById('gameIncomingCall');
+ const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
+ const corrected=live?'화면 위에 전화가 떠 있어요.':queued?everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 연결되진 않았어요.':'아직 전화 안 걸었어요.';
+ const text=groundedPhoneRegister(id,room,corrected);
+ return typeof result==='string'?text:{...(result||{}),text};
+}
+
+function everydayCallRequest(id,raw,channel,semantic=null){
  if(!everydayCallReady()||!memberIds.has(id)||!everydayCallChannels.includes(channel))return '';
  const q=everydayCallState(),now=everydayCallNow(),offer=q.offers[id];
- const direct=everydayCallIntent(raw),retry=!direct&&everydayCallRetry(id,raw,channel,q,now);
- const intent=direct||(retry?{kind:'request',text:'지금 전화해 줘'}:null);
+ const direct=everydayCallIntent(raw),retry=!direct&&(groundedCallRetry(id,raw,channel,q,now)||everydayCallRetry(id,raw,channel,q,now)||semantic==='retry');
+ const intent=direct||(retry?{kind:'request',text:'지금 전화해 줘'}:semantic==='request'?{kind:'request',text:everydayCallWhen(String(raw||''))}:semantic==='cancel'?{kind:'cancel',text:'전화 취소'}:null);
  if(offer&&offer.channel===channel&&offer.at>=now&&now-offer.issued<=180){
   const short=relationshipOwnUtterance(String(raw||''));
   const previous=previousDialogueTurn(id,channel,raw,channel!=='sms');
@@ -11260,9 +11319,13 @@ function everydayCallRequest(id,raw,channel){
  delete q.quiet[id];delete q.offers[id];q.pending=q.pending.filter(x=>x.id!==id);
  q.pending.push({id,at,requested:now});
  if(q.pending.length>8)q.pending.shift();
+ if(at<=now&&!activeCall){
+  q.pending=q.pending.filter(x=>x.id!==id);
+  if(everydayCallRing(id,'request')&&document.getElementById('gameIncomingCall'))return everydayCallSpeak(id,everydayCallVoices[id][0]);
+  save();return everydayCallSpeak(id,'아직 전화가 연결되지 않았어요.');
+ }
  save();
- if(at<=now)everydayCallTimerSoon();
- return everydayCallSpeak(id,at<=now?everydayCallVoices[id][0]:(at>target?'그때는 조금 바빠요. ':'')+everydayCallStamp(at)+'쯤엔 돼요. 그때 제가 걸게요.');
+ return everydayCallSpeak(id,at<=now?'지금은 통화가 아직 연결되지 않았어요.':(at>target?'그때는 조금 바빠요. ':'')+everydayCallStamp(at)+'쯤엔 돼요. 그때 제가 걸게요.');
 }
 function everydayCallLastConversation(id){
  const rows=everydayCallChannels.flatMap(channel=>{
@@ -11381,6 +11444,11 @@ render=function(previous){
  if(activeCall?.everydayIncoming&&!activeCall.connected&&!document.getElementById('gameIncomingCall'))showIncomingGameCall();
  if(everydayCallReady()&&!activeCall&&s.everydayCalls?.pending?.some(x=>x.at<=everydayCallNow()))everydayCallTimerSoon();
  return out;
+};
+const everydayBeforeGem=characterGem;
+characterGem=async function(id,text,room,turns){
+ const state=s,result=await everydayBeforeGem(id,text,room,turns);
+ return s===state?groundedCallSafeReply(result,id,room,text):result;
 };
 const everydayBeforeContext=characterContext;
 characterContext=function(id,room,text){
