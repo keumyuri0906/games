@@ -2530,6 +2530,9 @@ function selectGroupSpeaker(text){
   if(direct.test(line))return person.id;
  }
  const previous=previousDialogueTurn('group','group',line),last=previous?.speakerId;
+ // A plain acknowledgment closes the current turn without summoning another member.
+ if((last==='staff'||memberIds.has(last))&&/^(?:(?:네|예|넵|넹|응|어)\s*[,，]?\s*)?(?:알겠(?:습니다|어요|어)|확인했(?:습니다|어요|어)|감사합니다|고마워(?:요)?)\s*[.!…~]*$|^(?:네|예|넵|넹|응|어)\s*[.!…~]*$/u.test(line))return null;
+ if((last==='staff'||memberIds.has(last))&&/^(?:네|예|넵|알겠(?:습니다|어요|어))\s*[,，.!…]\s*\S/u.test(line))return last;
  const addressedFollowup=/^(?:(?:어|응|아니|아)\s*[,，]\s*)?(?:너도|너는|너한테|너 말이야|그럼 너|그러면 너|왜 존댓말|왜 반말)(?=$|[^\p{L}]|요)/u;
  if((addressedFollowup.test(line)||clarificationRequest(line))&&(last==='staff'||memberIds.has(last)))return last;
  if(/한서연|팀장님|팀장에게|배차|정산|인수인계|연차|업무\s*보고|출근\s*장소/u.test(line))return 'staff';
@@ -2812,6 +2815,7 @@ async function reply(id,text,channel='kakao'){
  const dm=isDirectMessageApp(channel),key=replyBusyKey(id,channel),errorKey=channel+':'+id;
  if(busy.has(key)||(dm&&!canSendDirectMessage(channel,id)))return;
  const state=s,target=id==='group'?selectGroupSpeaker(text):id;
+ if(id==='group'&&target===null)return;
  replyErrors.delete(errorKey);
  busy.add(key);
  let out,quickReplies,scripted='';
