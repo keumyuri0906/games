@@ -10524,7 +10524,7 @@ function everydayCallReady(){return !!s.playerName&&s.met&&!gameBackupInstalling
 function everydayCallNow(){return s.day*1440+s.min}
 function everydayCallSlot(id,at,{spontaneous=false}={}){
  const day=Math.floor(at/1440),min=at%1440;
- if(day<s.day||min<510||min>=1410||spontaneous&&(min<660||min>1350))return false;
+ if(day<s.day||spontaneous&&(min<660||min>1350))return false; // Only unsolicited calls have quiet hours.
  const own=s.events.filter(e=>e.day===day&&!e.cancelled&&isMemberSchedule(e,id));
  const team=day>s.day?teamDayPlan(day):[];
  const overlaps=(e,start,finish)=>Number.isInteger(e.min)&&min<e.min+(e.duration||45)+finish&&min+7>e.min-start;
@@ -10667,7 +10667,6 @@ function everydayCallRequest(id,raw,channel,semantic=null){
  }
  (q.lastRequest??={})[id]=now;
  if(memberNeedsSpace(id))return everydayCallSpeak(id,'지금은 통화 말고 톡으로 얘기하고 싶어요. 조금 있다 해요.');
- const prior=q.pending.find(x=>x.id===id);
  const day=explicitPlanDay(line);
  if(Number.isNaN(day)||day!==null&&day<s.day)return everydayCallSpeak(id,'날짜 다시 한 번 알려줘요. 그때 시간 볼게요.');
  const specific=/\d{1,2}\s*(?:시|:\d{2})/u.test(line),wantsLater=/(?:이따|나중에|끝나고|끝나면|잠시\s*후|좀\s*있다)/u.test(line);
@@ -10683,13 +10682,15 @@ function everydayCallRequest(id,raw,channel,semantic=null){
   if(target<now)return everydayCallSpeak(id,'그 시간은 지났어요. 다른 시간은 어때요?');
  }else if(wantsLater)target+=30;
  if(target>now+14*1440)return everydayCallSpeak(id,'그때 일정은 아직 몰라요. 날짜 가까워지면 얘기해요.');
- if(prior&&!planned&&!retry){if(prior.at<=now)everydayCallTimerSoon();return everydayCallSpeak(id,prior.at<=now?'응, 지금 전화하려고요.':everydayCallStamp(prior.at)+'에 전화하기로 했어요.');}
  if(activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&!planned){if(!document.getElementById('gameIncomingCall'))showIncomingGameCall();return everydayCallSpeak(id,'전화 배너 다시 띄웠어요. 지금 받고 싶으면 받아요.');}
- if(activeCall&&target===now)target+=5;
+ if(activeCall&&target===now){
+  return everydayCallSpeak(id,activeCall.id===id&&activeCall.connected?'지금 저랑 통화 중이에요.':'지금은 다른 통화가 열려 있어서 못 걸어요. 그거 끝나고 얘기해요.');
+ }
  const at=everydayCallFindSlot(id,target,120);
  if(at===null)return everydayCallSpeak(id,'지금은 통화할 시간이 잘 안 나요. 다른 시간에 볼까요?');
- if(specific&&at!==target){
-  const msg=everydayCallSpeak(id,'그 시간엔 일정 있어요. '+everydayCallStamp(at)+'에 통화할 수 있어요?');
+ if(at!==target&&(specific||!planned)){
+  const reason=target===now?'지금은 조금 바빠요. ':'그 시간엔 일정이 있어요. ';
+  const msg=everydayCallSpeak(id,reason+everydayCallStamp(at)+'에 제가 전화할까요?');
   q.offers[id]={at,text:msg,channel,issued:now};save();return msg;
  }
  delete q.quiet[id];delete q.offers[id];q.pending=q.pending.filter(x=>x.id!==id);
@@ -10701,7 +10702,7 @@ function everydayCallRequest(id,raw,channel,semantic=null){
   save();return everydayCallSpeak(id,'아직 전화가 연결되지 않았어요.');
  }
  save();
- return everydayCallSpeak(id,at<=now?'지금은 통화가 아직 연결되지 않았어요.':(at>target?'그때는 조금 바빠요. ':'')+everydayCallStamp(at)+'쯤엔 돼요. 그때 제가 걸게요.');
+ return everydayCallSpeak(id,at<=now?'지금은 통화가 아직 연결되지 않았어요.':(at>target?'요청한 시간은 어려워요. ':'')+everydayCallStamp(at)+'쯤에 전화할게요.');
 }
 function everydayCallLastConversation(id){
  const rows=everydayCallChannels.flatMap(channel=>{
