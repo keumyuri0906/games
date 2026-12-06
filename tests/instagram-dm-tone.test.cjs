@@ -73,31 +73,28 @@ async function channelIdentities(browser){
  assert.deepEqual(errors,[]);await page.close();
  console.log('Kakao, the work room and X DM each carry their own room identity.');
 }
-// With no AI link the DM still answers the "you caught me" beat in the member's voice.
-async function localFallback(browser){
+// With no AI link the DM asks for the connection instead of putting a fixed line in the member's mouth.
+async function offlineDmAsksForAI(browser){
  const {page,errors}=await setup(browser,393);
  const result=await page.evaluate(async()=>{
   s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=4;s.min=540;s.events=[];s.notifs=[];s.settings.notifications=false;
-  s.socialFollows={instagram:{ryo:true}};
-  (s.dms??={}).instagram={ryo:[{from:'ryo',text:'네! 왜요?',t:'09:01',day:4}]};
+  s.socialFollows={instagram:{ryo:true,sakuya:true}};
+  (s.dms??={}).instagram={ryo:[{from:'ryo',text:'네! 왜요?',t:'09:01',day:4}],sakuya:[{from:'sakuya',text:'왜요',t:'09:01',day:4}]};
   cloudToken='';cloudReady=false;
   await reply('ryo','비공개계정이네?','instagram');
-  const ryo=s.dms.instagram.ryo.map(message=>message.text);
-  (s.dms.instagram.sakuya=[{from:'sakuya',text:'왜요',t:'09:01',day:4}]);
-  s.socialFollows.instagram.sakuya=true;
-  const sakuya=offlineConversationReply('sakuya','어 이거 비계야?','instagram');
-  return {ryo,sakuya,called:offlineConversationReply('ryo','비공개계정이네?','instagram')};
+  return {ryo:s.dms.instagram.ryo.map(message=>message.text),sakuya:s.dms.instagram.sakuya.map(message=>message.text),errors:[...replyErrors.values()].map(item=>item.message)};
  });
- assert.equal(result.ryo.length,2,'the player message still gets an answer');
- assert.match(result.ryo[1],/들켰|비밀/u);
- assert.match(result.sakuya,/들켰|비밀/u);
- assert.match(result.called,/들켰|비밀/u);
+ assert.deepEqual(result.ryo,['네! 왜요?'],'no fixed line is added to the DM without the AI link');
+ assert.deepEqual(result.sakuya,['왜요'],'the other member room is untouched');
+ assert.equal(result.errors.length,1,'the DM says it needs the AI link');
+ assert.match(result.errors[0],/AI/u);
  assert.deepEqual(errors,[]);await page.close();
- console.log('Without AI, an Instagram DM still answers the private-account beat on topic.');
+ console.log('Without AI, an Instagram DM asks for the connection instead of inventing the member reply.');
 }
+
 (async()=>{
  const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};
  const browser=await chromium.launch(options);
- try{for(const width of [320,393])await privateAccountContext(browser,width);await channelIdentities(browser);await localFallback(browser)}
+ try{for(const width of [320,393])await privateAccountContext(browser,width);await channelIdentities(browser);await offlineDmAsksForAI(browser)}
  finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -6,27 +6,30 @@ These checks use Node.js and Playwright with Chromium installed. From the reposi
 node tests/x-fan-personas.test.cjs
 node tests/x-ai-tone.test.cjs
 node tests/x-post-incident.test.cjs
-node tests/relationship-context.test.cjs
-node tests/story-context-relationship.test.cjs
+node tests/chat-input-only.test.cjs
+node tests/member-voice-guide.test.cjs
 node tests/kakao-reply-quality.test.cjs
 node tests/kakao-conversation-context.test.cjs
-node tests/wish-mobile-smoke.test.cjs
-node tests/wish-reliability.test.cjs
-node tests/wish-social-activity.test.cjs
-node tests/wish-conversation-continuity.test.cjs
-node tests/wish-member-locations.test.cjs
-node tests/wish-meet-member.test.cjs
 node tests/instagram-dm-tone.test.cjs
 node tests/kakao-canned-dialogue.test.cjs
 node tests/kakao-voice-filler.test.cjs
-node tests/kakao-farewell.test.cjs
+node tests/wish-conversation-continuity.test.cjs
+node tests/wish-reliability.test.cjs
+node tests/wish-mobile-smoke.test.cjs
+node tests/wish-meet-member.test.cjs
+node tests/wish-social-activity.test.cjs
 ```
 
-The first three load `WISH.html`; `relationship-context` and `story-context-relationship` cover both versions. `kakao-reply-quality`, `kakao-canned-dialogue`, `kakao-voice-filler`, `kakao-farewell` and `instagram-dm-tone` load `WISH2.html`,
-where the kakao reply quality and the member voice/DM changes live. `kakao-conversation-context` covers both versions and checks saved conversations, arrival versus departure, six character reactions, and a simulated AI retry. `kakao-voice-filler` keeps every fixed line, voice sample and
-AI reply from opening a polite sentence with the filler "어, "; only a light affirmative 반말 may use "어" (or a surprised "어?"). To run the first three against `WISH2.html`, copy them and replace
-`WISH.html` with `WISH2.html` in the file path and the served URL.
+`x-fan-personas`, `x-ai-tone` and `x-post-incident` cover the X timeline and fan accounts.
+`chat-input-only` and `member-voice-guide` load both `WISH.html` and `WISH2.html`: chat is typed input only
+(no suggested-reply buttons; a story branch advances by typing its line), the notification banner never covers
+the back button, offline chat shows the AI notice instead of an invented line, and the AI prompt carries the
+member voice guide the user wrote (no invented accent or speech ending).
+`kakao-reply-quality`, `kakao-conversation-context`, `instagram-dm-tone`, `kakao-canned-dialogue` and
+`kakao-voice-filler` load `WISH2.html`; the rest check the original `WISH.html` flows.
+
+Kakao, SMS, Instagram DM, X DM and calls carry only event dialogue (story arcs, dates, plans, breakup and the
+schedule lookup); every ordinary line comes from the AI, so with no connection the room shows the AI notice
+instead of a fixed answer. Bubble, Weverse, the Instagram/X feeds, news and the other apps keep their own content.
 
 Set `CHROMIUM_PATH` to use a specific Chromium binary. The checks run at mobile widths with a locally served game and a simulated AI provider; they do not send player data or call a live AI service.
-
-`wish-mobile-smoke`, `wish-reliability`, `wish-social-activity` and `wish-conversation-continuity` target only `WISH.html`. They exercise mobile navigation and connected app flows, check two separate browser saves, verify automatic social activity, and simulate AI service errors without using player data. The conversation check also covers saved Kakao choices, schedule meaning, cross-app private memory and the public Bubble/Weverse boundary.

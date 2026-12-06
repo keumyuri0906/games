@@ -50,8 +50,6 @@ async function reliability(browser,width,height){
   reset();const nameError=validateCharacter('루아님, 고생했어요.','sion','kakao','');
   const legal=validateCharacter('루아, 고생했어요.','sion','kakao','');
   const sceneName=comebackNight({focus:'sakuya',steps:[]},0,{variant:0,work:0}).open;
-  const originalRandom=Math.random;Math.random=()=>0;const voiceName=voicePick('ryo','closeWork');Math.random=originalRandom;
-  s.playerName='민준';Math.random=()=>0;const finalConsonantName=voicePick('jaehee','closeWork');Math.random=originalRandom;
   s.playerName='민.지';const exactSpecial=validateCharacter('민.지님, 고생했어요.','sion','kakao','');
   const notSpecial=validateCharacter('민하지님, 고생했어요.','sion','kakao','');
 
@@ -75,11 +73,11 @@ async function reliability(browser,width,height){
   await reply('ryo','그림 예쁘네요','instagram');
   dm.sent={memory:s.rel.ryo.memory.at(-1),crossApp:characterContext('ryo','x','안녕').memory,
    system:requestBody?.systemInstruction.parts[0].text||'',instagram:s.dms.instagram.ryo.map(x=>x.text),x:s.dms.x.ryo.map(x=>x.text)};
-  return {temporary,blocked,unknown,repeat,opening,stuck,nameError,legal,sceneName,voiceName,finalConsonantName,exactSpecial,notSpecial,sms,group,dm};
+  return {temporary,blocked,unknown,repeat,opening,stuck,nameError,legal,sceneName,exactSpecial,notSpecial,sms,group,dm};
  });
- assert.equal(got.temporary.chat.length,1,'a temporary AI outage uses an available on-topic fallback');
- assert.ok(got.temporary.chat[0]);assert.equal(got.temporary.error,null);
- assert.equal(got.temporary.memories.length,1,'the local reply is remembered once');
+ assert.equal(got.temporary.chat.length,0,'a temporary AI outage invents no fixed reply');
+ assert.ok(got.temporary.error,'the outage is reported to the chat instead');
+ assert.equal(got.temporary.memories.length,0,'nothing is remembered as a member line');
  assert.equal(got.blocked.chat.length,0,'a safety-blocked AI request is not replaced with an invented reply');
  assert.ok(got.blocked.error);
  assert.equal(got.unknown.chat.length,0,'unknown context is not replaced by a guessed reply');assert.ok(got.unknown.error);
@@ -89,12 +87,10 @@ async function reliability(browser,width,height){
  assert.equal(got.stuck.calls,2);assert.ok(got.stuck.out,'a second valid but repeated answer does not make the chat fail');
  assert.match(got.nameError,/호칭/u);assert.equal(got.legal,'');
  assert.match(got.sceneName,/루아 씨/u);assert.doesNotMatch(got.sceneName,/유리/u,'the story uses the current name');
- assert.match(got.voiceName,/루아/u);assert.doesNotMatch(got.voiceName,/유리/u);
- assert.match(got.finalConsonantName,/민준아/u,'the vocative particle follows the chosen name');
  assert.match(got.exactSpecial,/호칭/u);assert.equal(got.notSpecial,'','player names are escaped before building a regex');
- assert.equal(got.sms.items.length,2,'SMS retains the outgoing message and one local response');
- assert.equal(got.sms.items[0].out,true);assert.equal(got.sms.items[0].pending,false);
- assert.equal(got.sms.items[1].out,false);assert.equal(got.sms.error,null);
+ assert.equal(got.sms.items.length,1,'SMS keeps the outgoing message and invents no reply');
+ assert.equal(got.sms.items[0].out,true);assert.equal(got.sms.items[0].pending,true);
+ assert.ok(got.sms.error,'the SMS screen reports the failed AI link');
  assert.ok(!got.group.context.includes('이건 개인 대화에서만 한 비밀이에요.'));
  assert.ok(!got.group.messages.some(text=>text.includes('비밀이에요')),'group fallback does not copy the private conversation');
  assert.deepEqual(got.group.personal,['이건 개인 대화에서만 한 비밀이에요.']);

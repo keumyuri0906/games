@@ -4,7 +4,7 @@ const path=require('node:path');
 const live=process.env.WISH_LIVE;
 const root=path.resolve(__dirname,'..');
 (async()=>{
- const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
  for(const width of [320,393]){
   const page=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width,height:width===320?568:852},isMobile:true,hasTouch:true});

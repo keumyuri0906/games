@@ -35,10 +35,6 @@ const collectSource=`(()=>{
   }
  };
  each('memberMessages',memberMessages);
- each('everydayCheckIns',everydayCheckIns);
- each('voiceLines',voiceLines);
- each('offlineLocalReplies',offlineLocalReplies);
- each('privateAccountCaughtLines',privateAccountCaughtLines);
  each('familiarReplies',familiarReplies);
  each('fieldEchoLines',fieldEchoLines);
  each('mediaEchoLines',mediaEchoLines);
@@ -124,17 +120,17 @@ async function repliesDropTheFiller(browser){
   legacy:['어, 그랬군요.','어. 저도 같은 마음이에요.','어ㅋㅋ','어, 들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?'].map(text=>legacyFixedLines[text]),
   shown:['어, 스트레칭하면서 형들 기다리고 있어요.','어, 걱정 마세요! 아직은 괜찮아요.'].map(text=>ahDisplayedChatText('sakuya',[{from:'sakuya',text}],0))
  }));
- assert.equal(result.caught,'걱정 마세요! 아직은 괜찮아요. 형들 오면 바로 시작할게요.');
- assert.equal(result.waiting,'스트레칭하면서 형들 기다리고 있어요.');
- assert.equal(result.thanks,'매니저님도 고생 많으셨어요.');
- assert.equal(result.two,'그냥 앉아 있어요.');
+ assert.equal(result.caught,'어, 걱정 마세요! 아직은 괜찮아요. 형들 오면 바로 시작할게요.','one real “어,” first beat stays for Sakuya');
+ assert.equal(result.waiting,'어, 스트레칭하면서 형들 기다리고 있어요.');
+ assert.equal(result.thanks,'어, 매니저님도 고생 많으셨어요.');
+ assert.equal(result.two,'어, 그냥 앉아 있어요.','a repeated filler collapses to one beat');
  assert.equal(result.kind,'들켰어요?ㅋㅋ');
  assert.equal(result.surprised,'어? 제가 신랑이에요?ㅋㅋ','a surprised “어?” is not a filler');
  assert.equal(result.alone,'어','a bare “어” answer survives');
  assert.deepEqual(result.legacy,['그랬군요.','저도 같은 마음이에요.','그렇군요ㅋㅋ','들켰네요 ㅎㅎ 조용히 해 주실 수 있죠?']);
  assert.deepEqual(result.shown,['스트레칭하면서 형들 기다리고 있어요.','걱정 마세요! 아직은 괜찮아요.'],'an old save shows the sentence without the filler');
  assert.deepEqual(errors,[]);await page.close();
- console.log('AI replies and old saves lose the filler before display, and “어?” or a bare “어” stays.');
+ console.log('AI replies keep one “어,” beat for three speakers, drop duplicates and other fillers, and old saves lose it.');
 }
 (async()=>{
  const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};

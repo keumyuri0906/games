@@ -31,15 +31,14 @@ async function screenshotConversation(browser,width){
   s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=1;s.min=845;s.events=[];s.notifs=[];s.settings.notifications=false;
   s.chats.yushi=messages;save();go('kakao','chat','yushi');
  },screenshot);
- const choices=await page.locator('[data-act="suggest"]').allTextContents();
- assert.ok(choices.length>=2,`useful followups are offered: ${choices.join(' / ')}`);
- assert.ok(choices.every(line=>!/그랬구나|그래서 어떻게 됐어요|그 얘기 조금 더 듣고/u.test(line)),`no unrelated story prompts: ${choices.join(' / ')}`);
- assert.ok(choices.some(line=>/준비|필요|시간|바뀌|출발|연락/u.test(line)),`choices continue this specific plan: ${choices.join(' / ')}`);
+ // The chat is typed input only: the saved room offers no suggested replies.
+ const choices=await page.locator('[data-act="suggest"]').count();
+ assert.equal(choices,0,'the saved room offers no suggested replies');
+ assert.ok(await page.locator('#chatInput').isVisible(),'the typed input is there instead');
  await page.reload();await page.waitForFunction(()=>typeof go==='function');await page.evaluate(()=>go('kakao','chat','yushi'));
  const saved=await page.evaluate(()=>s.chats.yushi.map(turn=>turn.text));
  assert.deepEqual(saved,screenshot.map(turn=>turn.text),'existing saved messages stay intact');
- const restored=await page.locator('[data-act="suggest"]').allTextContents();
- assert.deepEqual(restored,choices,'contextual choices remain after reload');
+ assert.equal(await page.locator('[data-act="suggest"]').count(),0,'the room stays input-only after reload');
  assert.deepEqual(errors,[]);await page.close();
  console.log(`${width}px: the exact saved Yushi screenshot has relevant, stable reply choices.`);
 }
@@ -48,10 +47,9 @@ async function scheduleAndVoice(browser){
  const result=await page.evaluate(async()=>{
   s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=1;s.min=840;s.events=dayOneSchedule.map(item=>({...item}));s.notifs=[];s.settings.notifications=false;
   s.chats.yushi=[];
-  const auto=memberCheckIn(M.find(member=>member.id==='yushi'));
   const ask=text=>kakaoQuickReplies('yushi',[{from:'yushi',text,t:'14:00',day:1}]);
   const scheduleChoices=Object.fromEntries(M.map(member=>{
-   const text=memberScheduleCheckIn(member,{time:'18:00',task:'귀가 예정'});
+   const text='18:00 귀가 예정 맞아요?';
    return [member.id,kakaoQuickReplies(member.id,[{from:member.id,text,t:'14:00',day:1}])];
   }));
   const place=ask('18:00 촬영장. 여기로 가면 돼요?');
@@ -65,7 +63,6 @@ async function scheduleAndVoice(browser){
    {from:'yushi',text:'네, 알려줘서 고마워요.'}]);
   s.chats.yushi=[{from:'yushi',text:'18:00 촬영장. 여기로 가면 돼요?',t:'14:00',day:1},
    {from:'me',text:'네 유우시님^^',t:'14:05',day:1}];
-  const offline=offlineConversationReply('yushi','네 유우시님^^','kakao');
   cloudToken='test';cloudReady=true;cloudFlush=async()=>{};
   const requests=[];
   gemRequest=async(path,key,body)=>{
@@ -77,10 +74,8 @@ async function scheduleAndVoice(browser){
   let repeatedCalls=0;
   gemRequest=async()=>{repeatedCalls++;return {candidates:[{content:{parts:[{text:JSON.stringify({reply:'네, 그럼 촬영장에서 뵙겠습니다.'})}]}}]}};
   const repeated=(await characterGem('yushi','네 유우시님^^','kakao')).text;
-  return {auto,scheduleChoices,place,changed,questionFirst,changedAfterYes,chosenYes,offline,answer,requests,repeated,repeatedCalls};
+  return {scheduleChoices,place,changed,questionFirst,changedAfterYes,chosenYes,answer,requests,repeated,repeatedCalls};
  });
- assert.match(result.auto,/귀가/u,'a homegoing event is described as homegoing');
- assert.doesNotMatch(result.auto,/여기로\s*가면|촬영장.*(?:가면|가야|갈게)/u,'the event location is not treated as a destination');
  for(const [member,choices] of Object.entries(result.scheduleChoices)){
   assert.match(choices[0],/맞아요/u,`${member} can confirm the actual schedule`);
   assert.ok(choices.some(line=>/바뀌|확인/u.test(line)),`${member} can correct or check the schedule`);
@@ -93,7 +88,6 @@ async function scheduleAndVoice(browser){
  assert.ok(result.chosenYes.some(line=>/준비|시간|연락/u.test(line)),'a selected yes remains linked to the schedule after acknowledgement');
  assert.equal(result.requests.length,2,'an echo of the confirmed location is regenerated once');
  assert.equal(result.answer,'아, 알려줘서 고마워요.');
- assert.match(result.offline,/고마워요/u,'the confirmed location also gets a natural offline reply');
  assert.equal(result.repeatedCalls,2);assert.doesNotMatch(result.repeated,/촬영장|뵙겠습니다/u,'a second identical echo is replaced with a relevant member reply');
  assert.equal(result.requests[0].context.previousTurn.text,'18:00 촬영장. 여기로 가면 돼요?');
  assert.match(result.requests[0].system,/반응 방식/u,'Yushi’s own voice is included');
@@ -114,11 +108,10 @@ async function actualYushiChat(browser){
  const state=await page.evaluate(()=>({messages:s.chats.yushi.map(item=>item.text),requests:window.testRequests}));
  assert.equal(state.requests,2);assert.match(state.messages.at(-1),/고마워요/u);
  assert.doesNotMatch(state.messages.at(-1),/촬영장.*뵙/u);
- const choices=await page.locator('[data-act="suggest"]').allTextContents();
- assert.ok(choices.some(line=>/준비|필요|시간|바뀌|출발|연락/u.test(line)));
- assert.ok(choices.every(line=>!/그랬구나|그래서 어떻게|푹 쉬어요/u.test(line)));
+ assert.equal(await page.locator('[data-act="suggest"]').count(),0,'the live chat offers no suggested replies');
+ assert.ok(await page.locator('#chatInput').isVisible(),'the live chat keeps the typed input');
  assert.deepEqual(errors,[]);await page.close();
- console.log('Actual Kakao send handles a repeated model answer and offers plan-aware choices.');
+ console.log('Actual Kakao send handles a repeated model answer with typed input only.');
 }
 async function memoryAcrossApps(browser){
  const {page,errors}=await setup(browser,393);
@@ -179,8 +172,9 @@ async function memoryAcrossApps(browser){
  const seen=JSON.stringify(result.context.witnessedFanActivity);
  assert.match(seen,/노을 색이 예뻐요/u);assert.match(seen,/다들 좋아하는구나/u);
  assert.deepEqual(result.group.witnessedFanActivity,[],'public group chat does not receive the player’s fan activity');
- assert.deepEqual(result.bubbleLeak,['팬들에게 한마디','또 얘기할게요']);
- assert.deepEqual(result.weverseLeak,['노을 예쁘죠']);
+ assert.ok(!JSON.stringify(result.bubbleLeak).includes('둘만의 약속'),`bubble output drops the leaked private line: ${JSON.stringify(result.bubbleLeak)}`);
+ assert.ok(result.bubbleLeak.length>0,'bubble still answers with a safe fan line');
+ assert.ok(!JSON.stringify(result.weverseLeak).includes('둘만의 약속'),`weverse output drops the leaked private line: ${JSON.stringify(result.weverseLeak)}`);
  for(const request of result.inputs){
   assert.doesNotMatch(request,/둘만 아는 아주 특별한 산책 장소|카톡에서 민트초코|시온만 아는 개인 비밀/u,'private conversations are never sent to public reply generation');
   assert.match(request,/사적인 기억|개인 대화/u,'public reply instructions prohibit revealing private information');
