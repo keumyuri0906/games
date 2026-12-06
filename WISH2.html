@@ -2443,7 +2443,7 @@ const playerOnlyEvent=/신입\s*매니저|인수인계|업무\s*보고|차량\s*
 const groupEvent=/연습실\s*이동|연습\s*및\s*미팅|연습|촬영|공연|리허설|방송|점심\s*식사|귀가/;
 const privateEvent=/비밀|개인|연애|데이트|사적/;
 function isPrivateSchedule(e){return !!e.plan||e.scope==='personal'||privateEvent.test(e.t+' '+(e.where||''))}
-function isMemberSchedule(e,id){return !isPrivateSchedule(e)&&!playerOnlyEvent.test(e.t)&&(!e.member||e.member===id)&&(e.team||e.member===id||groupEvent.test(e.t))}
+function isMemberSchedule(e,id){return !e.cancelled&&!isPrivateSchedule(e)&&!playerOnlyEvent.test(e.t)&&(!e.member||e.member===id)&&(e.team||e.member===id||groupEvent.test(e.t))}
 function currentPublicAppearance(place){
  return s.events.find(e=>e.day===s.day&&e.where===place&&!e.member&&!isPrivateSchedule(e)
   &&/^(?:음악방송 무대|팬사인회|공개 공연|콘서트)$/u.test(e.t)
@@ -3345,6 +3345,14 @@ function advance(amount,draw=true,background=false,activity='normal'){
   const due=e.day*1440+e.min;planBeats.add(due-30);planBeats.add(due);planBeats.add(due+planArrivalGrace+1);
  }
  const deadlines=[...planBeats,...s.orders.filter(o=>o.status!=='완료').map(o=>o.eta)];
+ if(monthCanRun()){
+  const f=monthState();
+  for(let d=s.day;d<=Math.floor(end/1440)&&d<f.start+30;d++){
+   const n=d-f.start+1,m=monthClock[n];
+   if(m)deadlines.push(d*1440+m);
+   if(n===4||n===12||n===14||n===26)deadlines.push(d*1440+({4:900,12:1140,14:1320,26:1080})[n]);
+  }
+ }
  for(let day=s.day;day<=Math.floor(end/1440);day++)for(let i=0;i<memberActivityWindows.length;i++){
   if(activityWindowEnabled(day,i)){
    const minute=scheduledActivityMinute(day,i);
@@ -3408,7 +3416,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
        }
       }
      }
-     if(available&&block%7===0&&relationship.stage>=1){
+     if(available&&block%7===0&&relationship.stage>=1&&(!monthCanRun()||monthDay(monthState())!==22)){
       if(next===end&&draw&&!activeCall&&!busy.size&&!document.activeElement?.matches('input,textarea,select')){
        callStart(member.id,true);
        clearTimeout(callTimer);
@@ -3430,6 +3438,7 @@ function advance(amount,draw=true,background=false,activity='normal'){
   if(s.min%30===0||planBeats.has(next))routeTick();
   if(s.min%30===0)privateOutreachTick();
   romanceTick();
+  monthTick(draw&&next===end);
  }
  save();
  if(draw&&tryPrivatePlanArrival())return;
@@ -5234,7 +5243,7 @@ function finishPlan(e,state){
 function planClash(day,min,choice,except){
  const length=dateChoices.find(d=>d.id===choice).mins;
  if(s.met&&day>s.day&&teamDayPlan(day).some(e=>min<e.min+e.duration&&min+length>e.min))return true;
- return s.events.some(e=>e!==except&&e.day===day&&(!e.plan||e.state==='booked')&&(e.plan||e.where!=='개인 비밀 일정')&&
+ return s.events.some(e=>e!==except&&!e.cancelled&&e.day===day&&(!e.plan||e.state==='booked')&&(e.plan||e.where!=='개인 비밀 일정')&&
   min<e.min+(e.duration||dateChoices.find(d=>d.id===e.choice)?.mins||45)&&min+length>e.min);
 }
 // Interpret typed dates on the simulated calendar. Invalid or ambiguous dates
@@ -10596,7 +10605,7 @@ const ahBaseSend=send;
 send=function(id,text,channel='kakao'){
  const p=channel==='kakao'&&ahPromptFor(id),draft=String(text||'').trim();
  if(channel==='kakao'&&memberIds.has(id)&&privatePresenceReply(id,draft,channel))return ahBaseSend(id,text,channel);
- if(channel==='kakao'&&draft&&!busy.has(id)){
+ if(channel==='kakao'&&draft&&!busy.has(id)&&!monthCanRun()){
   const riku=typedRikuRehearsal(id,draft);
   if(riku){
    if(riku.route&&p?.i===0&&p.side===1){ahWriteAfter(p,1,draft,riku.answer);return}
@@ -10679,6 +10688,448 @@ $('phone').addEventListener('click',e=>{
   const a=link.dataset.ahLink;go(a,a==='x'?'thread':'article',link.dataset.id);return;
  }
 },true);
+
+// Thirty-day campaign. This state belongs only to the current WISH2 save.
+const monthClock=[0,540,690,990,720,1110,1200,870,1140,1020,900,930,840,1080,1110,1170,1050,870,960,1050,1170,1020,1275,1305,600,880,1020,1110,1140,1185,1155];
+const monthPrivate=['kakao','x','instagram','sms','scene','call'];
+function monthCanRun(){return !!s.playerName&&!gameBackupInstalling&&wishOwnsGame()&&!cloudConflict&&(!sharedSaveMode()||cloudReady)}
+function monthState(){
+ const current=s.monthCampaign;
+ if(current?.version===1&&Number.isSafeInteger(current.start)&&current.start>=1&&current.start<=s.day&&current.seen&&current.days&&memberIds.has(current.clipMember))return current;
+ const start=s.day, seed=M[(Array.from(s.playerName).reduce((sum,c)=>sum+c.codePointAt(0),0)+start)%M.length].id;
+ return s.monthCampaign={version:1,start,seen:{},days:{},clipMember:seed,pace:{},public:{},prompts:{},rescheduled:[],outcome:null};
+}
+function monthDay(f){return s.day-f.start+1}
+const monthSongAsk={sion:'지금 들을 거 찾는데, 요즘 뭐 들어요? 한 곡만 추천해 줘요.',riku:'저 지금 뭐 들을지 모르겠어요. 요즘 뭐 들어요? 하나만 추천해 줘요.',yushi:'요즘 자주 듣는 노래 있어요? 하나만 알려줘요.',jaehee:'요즘 꽂힌 노래 있어요? 저도 하나 들어보게 추천해 줘요.',ryo:'요즘 무슨 노래 들어요? 저 지금 들을 거 찾고 있었어요.',sakuya:'지금 뭐 들어요? 저도 들을 노래 찾고 있어서요. 하나 추천해 줘요.'};
+function monthRecord(f,n){return f.days[n]??={}}
+function monthRelationships(id){
+ const r=s.rel[id]||{};
+ return {stage:Number(r.stage)||0,trust:Number(r.trust)||0,interest:Number(r.interest)||0};
+}
+function monthCast(f,{minimum=0,trust=0,prefer=f.clipMember}={}){
+ return M.filter(m=>!memberNeedsSpace(m.id)&&monthRelationships(m.id).stage>=minimum&&monthRelationships(m.id).trust>=trust)
+   .sort((a,b)=>{const A=monthRelationships(a.id),B=monthRelationships(b.id);return B.stage-A.stage||B.trust+B.interest-A.trust-A.interest||+(b.id===prefer)-+(a.id===prefer)})[0]?.id||'';
+}
+function monthRegister(id,line){
+ if(id==='staff'||!memberIds.has(id)||typeof memberAddressText!=='function')return line;
+ return memberAddressText(line,id);
+}
+function monthTalk(f,id,text,{channel='kakao',photo,link,prompt}={}){
+ if(id!=='staff'&&id!=='group'&&!s.met)return false;
+ if(channel==='sms'){addIncomingSms(id,text,{contact:id,notification:name(id)+' · '+text});}
+ else{
+  addChat(id,id==='group'?'staff':id,monthRegister(id,text),photo,channel);
+  const m=chatMessages(id,channel).at(-1);
+  m.monthBeat=monthDay(f);
+  if(link)m.monthLink=link;
+  if(channel==='x'||channel==='instagram')m.privateOpening=true;
+ }
+ if(prompt&&id!=='staff'&&id!=='group')f.prompts[id]={type:prompt,day:s.day,channel,text};
+ return true;
+}
+function monthPost(f,d,key,who,text,{quote,comments=[],official=false,image}={}){
+ const id='month-'+f.start+'-'+d+'-'+key;
+ if(s.posts.some(p=>p.id===id))return id;
+ const q=quote&&s.posts.find(p=>p.id===quote);
+ const p={id,by:who[0],handle:who[1],text,t:time(),day:s.day,official,mine:false,monthBeat:d,likes:official?194:17+d,reposts:official?52:3+Math.floor(d/2),comments:comments.map(([by,handle,text])=>({by,handle,text,mine:false})),...(q?{quote:xQuoteReference(q)}:{}),...(image?{photo:image}:{} )};
+ s.posts=retainSocialPosts([p,...s.posts]);
+ if(app==='x'&&!view&&xFeedTab!=='following'){const x=xReadingSession();if(x.ids.length)x.ids.unshift(id)}
+ notify('x',who[0]+' · '+text,id);
+ return id;
+}
+const monthFans=[['곰젤리','gomjelly_'],['쫑','zzong_4'],['연두','y0ndu'],['소다','sodawish'],['mio','mio2_'],['나나','nana003']];
+const monthOfficial=['NCT WISH','nctwishofficial'];
+function monthBubble(id,text){
+ const msg={id,kind:'artist',text,day:s.day,t:time(),month:true};
+ s.bubble.unshift(msg);recordBubbleArrival(id,[msg]);
+}
+function monthPhoto(id,kinds,offset){
+ const previous=chatMessages(id).filter(x=>x.from===id&&x.photo).slice(-20).reverse().map(x=>x.photo);
+ const ref=pickMemberPackPhoto(id,kinds,previous)||id+'-'+(offset%10+1);
+ if(!photoSource(ref))return undefined;
+ rememberReceivedMemberPhoto(ref);return ref;
+}
+function monthAppointmentShift(f,id,e){
+ if(!id||!e||e.state!=='booked'||e.day!==s.day)return;
+ const seen=f.rescheduled.some(x=>x.day===s.day&&x.member===id);if(seen)return;
+ f.rescheduled.push({member:id,day:s.day,previous:e.min});f.rescheduled=f.rescheduled.slice(-12);
+ // A blocked appointment does not silently become a booking at a new time.
+ finishPlan(e,'일정 변경');
+ const next=s.day+1,minute=e.min;
+ if(!planClash(next,minute,e.choice)){
+  const msg='오늘 추가 촬영이 잡혔어요. 내일 '+time(minute)+'에 '+privatePlanLabel(e.choice)+'에서 볼 수 있어요?';
+  s.rel[id].offer={choice:e.choice,day:next,min:minute,channel:'kakao',prompt:msg};monthTalk(f,id,msg);
+ } else monthTalk(f,id,'오늘 추가 촬영이 잡혔어요. 그 약속은 못 갈 것 같은데, 다른 날 맞춰봐요.');
+}
+function monthRecentDates(f,id){return romanceState().dates.filter(x=>x.member===id&&x.day>=f.start&&x.day<=s.day)}
+function monthRecentPrivate(id,channel='kakao'){
+ if(channel==='sms')return srcSmsThread(id).filter(x=>!x.pending);
+ return chatMessages(id,channel);
+}
+function monthMeaning(line){return relationshipOwnUtterance(String(line||'')).slice(0,350).trim()}
+function monthSong(line){
+ const t=String(line||'').normalize('NFC').trim();
+ if(!t||t.length>125||/https?:|[@#]|[?？]|없(?:어|어요|습니다)|모르|안\s*(?:들어|듣|추천)|아무거나|말하지|비밀/u.test(t))return '';
+ const framed=t.match(/[「〈『“"]([^」〉』”"\n]{1,65})[」〉』”"]/u)?.[1];
+ const dash=t.match(/^(.{1,25})\s*[-–—]\s*(.{1,55})$/u);
+ if(framed)return framed.trim();
+ if(dash)return (dash[1].trim()+' - '+dash[2].replace(/(?:을|를)?\s+(?:한번\s+)?(?:들어\s*(?:봐요?|보세요)|추천(?:해요|할게요?|합니다)|추천이에요|어때요?)[.!~…]*$/u,'')).replace(/[.!~…]+$/u,'').trim();
+ const ending=t.match(/^(.{1,62}?)(?:을|를)?\s*(?:한번\s*)?(?:들어\s*(?:봐요?|보세요|보면\s*좋아요)|추천(?:해요|할게요?|합니다)|추천이에요|어때요?)[.!~…]*$/u);
+ const raw=t.replace(/[.!~…]+$/u,'').trim();
+ const standalone=/^[\p{L}\p{N}]+(?:[ &’'!]+[\p{L}\p{N}]+){0,4}$/u.test(raw)&&!/(아무|글쎄|생각|나중|있어|좋아|봤|뭐|지금|그냥|했|응|안녕|그래|알겠|잘자|고마|왜|네|오늘|추천)/u.test(raw)&&raw.length>=2;
+ return (framed||ending?.[1]||(standalone?raw:'')).trim();
+}
+function monthDecision(id,text,channel){
+ if(!monthCanRun()||!monthPrivate.includes(channel)||!memberIds.has(id))return '';
+ const f=monthState(),p=f.prompts[id],n=monthDay(f),line=monthMeaning(text);
+ if(!p||p.channel!==channel||p.day!==s.day||!line||n<1||n>30)return '';
+ if(p.type==='song'&&n===14){
+  const d=monthRecord(f,14);
+  if(/(?:나만|둘만|우리만|공개.{0,5}(?:하지|말아)|버블.{0,9}(?:올리지|말하지|안\s*올|말아)|비밀)/u.test(line)){d.keepPrivate=true;save();return ''}
+  const title=monthSong(text);
+  if(title&&!d.song){d.song={id,title};save();return monthRegister(id,'오 '+title+'? 오늘 들어볼게요.');}
+ }
+ if(p.type==='relationship'&&n===15){
+  const r=s.rel[id];
+  if(/아직|시간.{0,6}(?:필요|줘)|천천히|생각.{0,5}(?:해볼|할게)|잘 모르|부담|동료|친구|아니|싫/u.test(line)){
+   f.pace[id]=/동료|친구|싫|연애.{0,3}아니/u.test(line)?'colleagues':'slow';
+   delete f.prompts[id];save();return monthRegister(id,'어, 알겠어요. 지금 답 정하라는 건 아니었어요.');
+  }
+  const previous=previousDialogueTurn(id,channel,text,true);
+  const direct=previous?.speakerId===id&&reactionKey(previous.text||'')===reactionKey(p.text);
+  const mine=line.split(/(?<=[.!…])\s+|\n/u).some(part=>expressesMemberAffection(id,part));
+  if(r.stage>=2&&!/[?？]|만약|라면|사귀는 건.{0,10}(?:어렵|싫)/u.test(line)&&(/(?:사귀|연애로|마음 있어)/u.test(line)||direct&&(mine||/(?:나도|저도)\s*(?:좋아해|마음이 있어)|우리\s*(?:만나봐요|만나 보자)/u.test(line))||direct&&/^(?:응|어|네|그래|좋아|좋아요|그러자|그러죠|나도|저도)[.!~… ]*$/u.test(line))){
+   // No implied relationship from an affectionate remark outside this specific offer.
+   r.stage=4;r.pending=false;r.coupleDay=s.day;r.privacy='private';f.pace[id]='dating';delete f.prompts[id];
+   r.memory.push('DAY '+s.day+' · 서로 연애하기로 합의했다. 둘만 아는 관계다.');
+   if(!s.events.some(e=>e.day===s.day&&e.t==='연애 시작 · '+name(id)))
+    s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정',scope:'personal'});
+   save();return monthRegister(id,'어, 좋아요. 그럼 이제 둘이 만나는 거예요.');
+  }
+ }
+ return '';
+}
+function monthWorkInput(id,text,channel){
+ if(!monthCanRun())return;
+ const f=monthState(),n=monthDay(f),t=monthMeaning(text);
+ if(!(n===4||n===12||n===21||n===26)||!['staff','group'].includes(id)||channel!=='kakao'||!t)return;
+ const d=monthRecord(f,n);
+ if(!f.seen[n+':base']||d.choice||/[?？]|만약|하지\s*말|안\s*(?:해|하)|못\s*(?:해|하)/u.test(t))return;
+ if(n===4&&s.min<900&&/인이어|음향|모니터|리허설|동선/u.test(t)){
+  if(/모니터|동선\s*유지|그대로/u.test(t))d.choice='monitor';
+  else if(/점검|다시\s*맞|한\s*번\s*더|테스트/u.test(t))d.choice='recheck';
+ }
+ if(n===12&&s.min<1140&&/팬싸|팬사인회|진행팀|선\s*넘/u.test(t)&&/끊|개입|멈추|미리.{0,5}말|진행팀.{0,8}(?:알려|부탁)/u.test(t))d.choice='staffStepsIn';
+ if(n===21&&/라이브|화음|안무|카메라|동선/u.test(t)){
+  if(/라이브|화음/u.test(t)&&/살리|가자|하자|해요|좋겠|넣/u.test(t))d.choice='live';
+  else if(/안무|카메라|동선/u.test(t)&&/먼저|유지|그대로|맞추/u.test(t))d.choice='formation';
+ }
+ if(n===26&&s.min<1080&&/카메라|클로즈업|표정/u.test(t)&&/잡아|살리|넣|찍|바꿔/u.test(t))d.choice='closeup';
+}
+function monthShot(f){
+ const first=f.start+20;
+ const suitable=romanceState().dates.filter(d=>d.day>=first&&d.day<=s.day&&d.day*1440+d.min<=s.day*1440+s.min&&['quiet','cafe','walk'].includes(d.choice));
+ return suitable.slice().reverse().find(d=>d.monthCouple)||(suitable.at(-1)||null);
+}
+function monthSetCall(f,id,live){
+ if(!id)return;
+ const q=monthRecord(f,22);q.caller=id;
+ if(!live||activeCall||busy.size||document.activeElement?.matches('input,textarea,select')){
+  s.calls.unshift({id,kind:'missed',day:s.day,t:time()});notify('phone',name(id)+' · 부재중 전화',id,id);
+  return;
+ }
+ callStart(id,true);
+ activeCall.monthIncoming=true;
+ clearTimeout(callTimer);
+ callTimer=setTimeout(()=>{
+  if(activeCall?.incoming&&!activeCall.connected&&activeCall.monthIncoming){
+   endCall();notify('phone',name(id)+' · 부재중 전화',id,id);save();
+  }
+ },25000);
+}
+function monthArticle(f,subject,body,dek){
+ const id='month-'+f.start+'-24-exclusive';
+ if(romanceState().news.some(n=>n.id===id))return id;
+ romanceState().news.unshift({id,title:subject,body,dek,day:s.day,time:time(),monthStory:true});
+ notify('news',subject,id);
+ return id;
+}
+function monthTick(live=true){
+ if(!monthCanRun())return;
+ const prior=s.monthCampaign,f=monthState(),n=monthDay(f);
+ if(n<1||n>30)return;
+ let dirty=prior!==f;
+ const run=(code,at,fn,requiresMet=false)=>{
+  if(s.min<at||f.seen[n+':'+code]||(requiresMet&&!s.met))return;
+  f.seen[n+':'+code]=true;fn();dirty=true;
+ };
+ const d=monthRecord(f,n),lead=f.clipMember,top=()=>monthCast(f)||lead,close=()=>monthCast(f,{minimum:1,trust:8}),deep=()=>monthCast(f,{minimum:2,trust:14});
+ const x=(key,by,text,o)=>monthPost(f,n,key,by,text,o);
+ const say=(id,text,o)=>monthTalk(f,id,text,o);
+ const team=text=>say('group',text);
+ switch(n){
+  case 1:
+   run('base',540,()=>{
+    d.post=x('clip',monthFans[0],name(lead)+' 엔딩 리허설에서 카메라 밖 보고 끝나고 잠깐 이러는데 뒤에 바로 잘림', {comments:[['유자','yuja_w','풀버전 뜨면 보고 싶다 뒤에 뭐라고 했지']]});
+    if(!s.met)say('staff','오늘부터 같이 움직여요. 리허설 비하인드가 먼저 올라왔으니 참고하고, 본사 오시면 인사부터 해요.');
+   });
+   run('dm',540,()=>say(lead,'아까 영상 마지막에 저 어디 보고 있었는지 보였어요? 마지막 동작이 카메라 쪽에서 어떤지 궁금했어요.',{link:d.post}),true);
+   break;
+  case 2:
+   run('base',690,()=>{d.post=x('quote',monthFans[1],'뒤에 “마지막 동작 카메라에서 어땠어요” 바로 붙어있잖아. 둘이 따로 보자고 한 말로 번역된 거 아님.',{quote:f.days[1]?.post});
+    if((f.days[1]?.talked||0)>0)say(lead,'아까 그 영상 풀버전도 떴대요. 어제 말한 게 뒷부분에 그냥 다 있더라고요.',{link:d.post});
+   });
+   break;
+  case 3:
+   run('base',990,()=>{d.member=(()=>{const order=M.map(m=>m.id),i=order.indexOf(lead);return order[(i+1+(f.days[1]?.talked?0:1))%order.length]})();
+    say(d.member,'오늘 무대 2분 41초쯤요. 제가 표정 바꾼 데서 카메라가 넘어갔어요. 혹시 현장에서는 봤어요?');
+   },true);break;
+  case 4:
+   run('base',720,()=>team('생방 리허설에서 인이어 소리가 끊겼어요. 다시 점검할 시간 한 번은 있어요. 동선 유지하고 모니터만 바꾸는 쪽도 가능해요.'),true);
+   run('result',900,()=>{const changed=d.choice==='recheck';d.result=changed?'rechecked':'monitor';
+    x('stage',monthOfficial,changed?'생방송 무대가 공개됐습니다. 리허설에서 다시 맞춘 기존 파트를 그대로 선보였습니다.':'오늘 무대 영상 공개! 리허설 때와 같은 동선으로 라이브 무대를 마쳤습니다.',{official:true});
+    const id=f.days[3]?.member||top();if(monthRelationships(id).trust>=8)say(id,changed?'한 번 더 해볼 수 있어서 좋았어요. 첫 소절은 들어오자마자 잘 들렸어요.':'동선 안 바꾸고 들어가니까 첫 소절은 편했어요. 방금 무대 영상 떴네요.');
+   });break;
+  case 5:
+   run('base',1110,()=>{const id=close();if(!id)return;const there=memberPresence(id);
+    if(there.available&&there.place===s.loc)say(id,'지금 저도 여기 있어요. 잠깐 볼래요?');
+    else say(id,'오늘 끝나고 잠깐 볼 시간 있어요? 안 되면 다음에요.',{channel:'sms'});
+   },true);break;
+  case 6:
+   run('base',1200,()=>{const id=close();if(!id)return;const prior=monthRecentDates(f,id).find(x=>x.day===s.day-1);
+    say(id,prior?'어제 볼 때 하던 얘기 있잖아요. 끝까지 못 듣고 헤어졌네요.':'오늘은 좀 쉬었어요? 우리 시간 맞을 때 한 번 봐요.');
+   },true);break;
+  case 7:
+   run('base',870,()=>{d.member=top();d.post=x('fansign',monthFans[4],name(d.member)+'한테 팬싸에서 좀 곤란한 농담 한 후기 봄? 본인은 장난이었다는데 반응 애매해 보였음');
+    if(monthRelationships(d.member).trust>=8)say(d.member,'팬싸에서 아까 그 말 들었을 때 좀 애매했어요. 웃긴 한데 어디까지 받아줘야 되나 싶어서요.',{link:d.post});
+   });break;
+  case 8:
+   run('base',1140,()=>{const id=close();if(!id)return;const previous=monthRecentPrivate(id).slice(-16).findLast(t=>t.from==='me'&&/빵|간식|디저트/u.test(t.text||'')&&t.day>=f.start);
+    const r=monthRelationships(id),channel=r.stage>=2?(chatMessages(id,'x').length?'x':'instagram'):'sms';
+    const photo=channel==='sms'?undefined:monthPhoto(id,['selfie','portrait'],n);
+    say(id,previous?'아까 간식 얘기하니까 저도 뭐 먹고 싶어졌어요. 오늘은 뭐 먹었어요?':'오늘 그냥 집에서 쉬었어요. 쉬는 날엔 보통 뭐 해요?',{channel,photo});
+   },true);break;
+  case 9:
+   run('base',1020,()=>{team('오늘 촬영장에 관계자 아닌 사람이 들어와서 퇴근 인사는 취소합니다. 개인 일정이나 이동 정보는 밖에 공유하지 말아 주세요.');
+    d.post=x('departure',monthFans[2],'오늘 퇴근 인사 없이 끝난 거 맞아? 나 먼저 나온 줄');const e=s.events.find(e=>e.plan&&e.day===s.day&&e.state==='booked'&&e.min>=s.min);
+    if(e)monthAppointmentShift(f,e.plan,e);
+   });break;
+  case 10:
+   run('base',900,()=>{const id=f.days[3]?.member||top();d.post=x('fancam',monthFans[3],name(id)+' 직캠 마지막 한 박자 늦게 고개 드는 거 좋다 계속 돌려보는 중');
+    if(monthRelationships(id).trust>=8)say(id,f.days[3]?.discussed?'전에 카메라 넘어갔던 부분 있잖아요. 오늘 직캠은 거기까지 나왔어요.':'오늘 제 직캠 봤어요? 마지막에 제가 한 박자 늦은 것 같아서요.',{link:d.post});
+   });break;
+  case 11:
+   run('base',930,()=>{const e=s.events.find(e=>e.plan&&e.day===s.day&&e.state==='booked'&&e.min>=s.min);
+    if(e)monthAppointmentShift(f,e.plan,e);else{const id=close();if(id)say(id,'촬영 한 컷 더 찍는대요. 오늘은 좀 늦게 끝날 것 같아요.');}
+   },true);break;
+  case 12:
+   run('base',840,()=>{const id=f.days[7]?.member||top();d.member=id;d.post=x('fansign',monthFans[0],'지난 팬싸 때 그 질문한 사람이 오늘도 비슷한 얘기 했대. 다음엔 진행에서 끊어줬으면');
+    if(monthRelationships(id).trust>=8)say(id,'다음에는 제가 웃어도 괜찮다는 뜻은 아니니까, 그때는 진행 쪽에서 좀 끊어주면 좋겠어요.');
+   });
+   run('result',1140,()=>{if(d.choice==='staffStepsIn'){team('다음 팬사인회부터 선 넘는 질문은 진행팀이 바로 정리할게요. 멤버가 직접 답할 필요 없어요.');if(monthRelationships(d.member).trust>=8)say(d.member,'다음 팬싸 때 제가 굳이 웃고 넘어가지 않아도 되겠네요. 그게 좀 편해요.');}});
+   break;
+  case 13:
+   run('base',1080,()=>{const id=close();if(!id)return;const there=memberPresence(id);
+    if(there.available&&there.place===s.loc){say(id,'저 간식 사러 가려고요. 같이 갈래요?');d.samePlace=id}
+    else say(id,'저 이제 좀 쉬어요. 오늘 뭐 먹었어요?',{channel:'sms'});
+   },true);break;
+  case 14:
+   run('base',1110,()=>{const id=close()||top();d.asked=id;say(id,monthSongAsk[id],{prompt:'song'});},true);
+   run('song',1320,()=>{if(d.song&&!d.keepPrivate&&!memberNeedsSpace(d.song.id)){d.publicSong=d.song.title;monthBubble(d.song.id,'오늘은 '+d.song.title+' 들었어요. 추천받았는데 좋더라고요.');}});break;
+  case 15:
+   run('base',1170,()=>{const id=deep();if(!id||monthRelationships(id).stage===4)return;
+    const hasTime=monthRecentDates(f,id).length, hadAffection=monthRelationships(id).interest>=22;
+    if(!hasTime||!hadAffection||f.pace[id])return;
+    say(id,'요즘 일 끝나도 계속 연락하게 되잖아요. 저는 그냥 동료로만 보는 건 아닌데… 우리 만나볼래요?',{prompt:'relationship'});
+   },true);break;
+  case 16:
+   run('base',1050,()=>{const id=close();if(id&&monthRelationships(id).stage===4&&f.pace[id]==='dating')say(id,'아까 단톡에서는 못 물어봤는데, 이번 주에 둘 다 일찍 끝나는 날 있나 봤어요?',{channel:'instagram'});
+    else if(id&&f.pace[id]==='slow')say(id,'어제 얘기 천천히 생각해요. 오늘은 일 끝났으면 그냥 푹 쉬어요.');
+   },true);break;
+  case 17:
+   run('base',870,()=>{const id=top();d.member=id;d.post=x('cap',monthFans[3],name(id)+'이 공항에서 쓴 모자랑 서하린 무대 뒤에 쓴 모자 봐봐. 둘 다 챙 옆에 별 하나 있던데 커플템임?',{comments:[['유자','yuja_w','그 브랜드 이번 주에 협찬 뿌렸던데 둘만 쓴 거 맞음?']]});
+    if(monthRelationships(id).trust>=8)say(id,monthRelationships(id).stage===4?'나 모자 때문에 다른 사람이랑 열애설 났대요. 팀에서 준 거 그냥 쓴 건데. 괜히 먼저 말해두고 싶었어요.':'그 모자 팀에서 한 번에 받은 거예요. 옆에 별 있는 것까지 똑같다고 말 나오더라고요.',{link:d.post});
+   });break;
+  case 18:
+   run('base',960,()=>{const id=f.days[17]?.member||top();const song=f.days[14]?.publicSong;
+    d.post=x('source',monthFans[4],'브랜드 공식 게시물 보니까 '+name(id)+'뿐 아니라 이번 주에 같은 모자 받은 팀만 세 팀임. 볼 때마다 새 커플 생기는 거냐',{quote:f.days[17]?.post,
+     comments:song?[['나나','nana003','아침에 버블 추천곡까지 끼워 맞추는 글 봤는데 노래 하나로 뭘 아냐']]:[]});
+   });break;
+  case 19:
+   run('base',1050,()=>{const e=s.events.find(e=>e.day===s.day&&e.min>=s.min&&isMemberSchedule(e,top())&&/촬영/u.test(e.t));
+    if(e){e.cancelled=true;e.originalTitle=e.t;e.t='취소 · '+e.t;d.event=e.originalTitle;notify('calendar',d.event+' 일정이 취소됐어요.');}
+    const id=close();if(id&&monthRelationships(id).stage>=2&&!bookedPlan(id))say(id,'혹시 오늘 저녁에 시간 생겼어요? 저는 이제 끝났어요.',{channel:'sms'});
+   });break;
+  case 20:
+   run('base',1170,()=>{const id=close();if(!id||f.rescheduled.filter(z=>z.member===id).length<2)return;say(id,monthRecentDates(f,id).some(t=>t.day>=s.day-2)?'저번엔 미뤄졌는데 이번에 얼굴 보니까 좋았어요. 다음엔 좀 여유 있게 봐요.':'전에 두 번 시간 못 맞췄잖아요. 이번엔 확실히 되는 날 있으면 그때 알려줘요.');},true);break;
+  case 21:
+   run('base',1020,()=>{if(s.loc==='연습실'&&canTalkHere(top()))say(top(),'마지막 후렴 라이브 더 살리면 동선이 조금 달라져요. 같이 한 번 들어볼래요?',{channel:'scene'});
+    team('마지막 무대 후렴은 화음을 한 겹 더 올리는 안이랑 지금 안무·카메라 유지하는 안 둘 다 가능합니다. 리허설하고 정할게요.');},true);break;
+  case 22:
+   run('base',1275,()=>{const id=close();if(id)monthSetCall(f,id,live);},true);break;
+  case 23:
+   run('base',1305,()=>{const date=monthShot(f);
+    if(date){d.subject=date.member;d.date={day:date.day,min:date.min,choice:date.choice,place:date.place};d.confirmed=!!date.monthCouple;}
+    else{d.subject=top();d.confirmed=false;}
+    const actor=name(d.subject),note=date?actor+' 옆에 같이 걷는 분 매니저 아니야? 어제 비하인드에서 봤는데':'방송국 비하인드 끝부분에 '+actor+'랑 같이 나온 분 이번에 합류한 매니저 맞는 듯';
+    d.post=x('sighting',monthFans[2],note,{comments:[['쫑','zzong_4',date?'뒷모습만 보이는데 찍힌 날이 언제인지는 아는 사람 있어?':'스태프도 뒤에 같이 나오는데 일 끝나고 다 나오는 거 아냐?']]});
+    if(date&&monthRelationships(d.subject).trust>=8)say(d.subject,'X에 그 사진 봤어요? 저날 옆에 있던 건 우리 맞아요. 다른 얘기까지 붙어서 좀 신경 쓰이네요.',{link:d.post});
+   });break;
+  case 24:
+   run('base',600,()=>{const prior=f.days[23];if(!prior?.confirmed||!prior.date)return;const id=prior.subject,actor=name(id);
+    const location=prior.date.choice==='quiet'?'식당':prior.date.choice==='cafe'?'카페':'공원';
+    const observed=prior.date.choice==='walk'?'두 사람이 나란히 걸으며 한동안 대화를 나누는 모습이 확인됐다. 두 사람은 스태프나 멤버 동행 없이 만났다.':'두 사람은 '+location+'에서 같은 테이블에 앉아 이야기를 나눴다. 자리에서 일어난 뒤에는 나란히 밖으로 걸어 나왔다.';
+    const title='[단독] NCT WISH '+actor+', 팀 매니저와 열애…'+location+' 데이트 포착';
+    d.article=monthArticle(f,title,'NCT WISH '+actor+'가 팀 매니저 A씨와 교제 중이다. 본지는 두 사람이 공식 일정과 별개로 '+location+'에서 만난 모습을 확인했다. '+observed+'\n\n전날 X에 올라온 사진에는 '+actor+'와 동행인의 뒷모습만 담겼다. 본지는 당시 촬영된 추가 사진과 관계자 확인을 통해 동행인이 팀 매니저 A씨임을 확인했다. 두 사람을 아는 관계자는 “활동을 함께하며 가까워졌고, 최근 교제를 시작했다”고 전했다.\n\n소속사는 교제 여부를 묻는 질의에 보도 시점까지 답하지 않았다.','전날 X에 동행 사진 확산 · 본지, 당시 모습과 동행인 신분 확인');
+    d.post=x('headline',monthFans[1],actor+' 어제 같이 있던 분 매니저 맞았네 기사엔 두 사람이 팀 일정 아니고 따로 만난 거라고 나옴',{quote:prior.post,comments:[['mio','mio2_','어제는 식당 앞에서 같이 나오는 사진만 있었는데 단독에선 추가 확인했나 보네']]});
+    say('staff','방금 열애 보도 나왔어요. 네 개인 대화나 약속 기록은 밖에 내지 않을 거예요. 대응은 당사자 얘기부터 듣고 정합시다.');
+   });break;
+  case 25:
+   run('base',880,()=>{const seen=f.days[23];if(!seen?.post||seen.date)return;
+    x('behind',monthOfficial,'공식 비하인드 공개 🎥 촬영을 마치고 스태프와 함께 현장을 나서는 장면은 영상 끝에 담겼어요.',{quote:seen.post,official:true});
+   });break;
+  case 26:
+   run('base',1020,()=>{team('마지막 무대 카메라 리허설 시작합니다. 엔딩 한 컷은 아직 바꿀 수 있어요.');const id=f.days[3]?.member||top();
+    if(f.days[3]?.discussed&&s.loc==='연습실'&&canTalkHere(id))say(id,'전에 화면 안 잡혔던 데 있잖아요. 이번엔 그 부분으로 맞춰봐도 될까요?',{channel:'scene'});
+   },true);
+   run('stage',1080,()=>{
+    const selection=f.days[21]?.choice, who=f.days[3]?.member||top();d.result=d.choice==='closeup'?'closeup':selection==='live'?'live':'formation';
+    const text=d.result==='closeup'?'방금 '+name(who)+' 마지막 표정 드디어 제대로 잡힌 거 봄? 예전엔 여기서 바로 카메라 넘어갔잖아':d.result==='live'?'막방에서 마지막 후렴 화음 하나 더 올렸네 이 버전 영상 기다려야지':'마지막 무대 동선 진짜 깔끔하다 끝에 다 같이 돌아서는 부분 좋았음';
+    x('finalstage',monthFans[5],text);
+    const stagePhoto=pickMemberPackPhoto(who,['stage','portrait']);
+    if(stagePhoto)x('official',monthOfficial,'마지막 무대 감사합니다 💚\n자료 사진 · '+name(who)+' #NCTWISH',{official:true,image:stagePhoto});
+   });break;
+  case 27:
+   run('base',1110,()=>{const id=top(),real=f.days[26]?.result;
+    monthBubble(id,'막방 같이 봐줘서 고마워요. 마지막 무대도 오래 기억할 것 같아요.');
+    if(monthRelationships(id).trust>=8&&real==='closeup')say(id,'아까 끝에 카메라 안 넘어가는 거 봤어요? 이번엔 표정까지 나왔어요.',{photo:monthPhoto(id,['portrait','stage'],n)});
+    else if(close())say(id,'저 이제 끝났어요. 오늘 무대 어땠어요?',{photo:monthPhoto(id,['selfie','portrait'],n)});
+   },true);break;
+  case 28:
+   run('base',1140,()=>{const id=close();if(!id)return;const plan=bookedPlan(id);
+    say(id,plan?'우리 '+spokenPlan(plan)+'에서 보기로 한 거 그대로예요? 스케줄 나와서 다시 봤어요.':'다음에 언제 시간 돼요? 이번엔 제가 일정 먼저 보고 말할게요.',{channel:'sms'});
+   },true);break;
+  case 29:
+   run('base',1185,()=>{const id=close();if(!id)return;const song=f.days[14]?.song,dayWith=monthRecentDates(f,id).at(-1);
+    const message=song?.id===id?'전에 추천해 준 '+song.title+' 있잖아요. 오늘 또 들었어요.':dayWith?'지난번에 얘기하다가 중간에 헤어졌잖아요. 다음엔 좀 더 있다 가요.':'오늘 저녁 뭐 했어요? 이제 연락할 시간 났어요.';
+    say(id,message,{channel:monthRelationships(id).stage>=2?'instagram':'sms'});
+   },true);break;
+  case 30:
+   run('base',1155,()=>{const id=top(),r=monthRelationships(id),plan=bookedPlan(id);
+    d.relation=r.stage===4?'dating':f.pace[id]==='slow'||r.stage>=2&&f.pace[id]!=='colleagues'?'open':'colleagues';
+    d.stage=f.days[26]?.result||'formation';d.reported=!!f.days[24]?.article;f.outcome={member:id,relation:d.relation,stage:d.stage,reported:d.reported};
+    if(s.met)say(id,d.relation==='dating'?(plan?'우리 다음에 '+spokenPlan(plan)+'에서 보는 건 그대로예요. 그날 얘기 더 해요.':'이번 달 끝났다고 우리 연락도 끝나는 거 아니죠. 이번엔 제가 다음에 언제 볼지 물어볼게요.')
+     :d.relation==='open'?'어제 얘기한 거 저도 기억하고 있어요. 급하게 정하지 말고, 시간 될 때 또 봐요.':'한 달 동안 고생 많았어요. 다음 무대 때도 같이 잘 맞춰봐요.');
+   });break;
+ }
+ if(dirty)save();
+}
+// Bridge the campaign to the existing app channels instead of creating a story menu.
+const monthLegacyAhTick=ahTick;
+ahTick=function(){if(!monthCanRun())return monthLegacyAhTick();monthTick();};
+const monthLegacyPrompt=ahPromptFor;
+ahPromptFor=function(id){return monthCanRun()?null:monthLegacyPrompt(id);};
+const monthLegacyTalk=addChat;
+addChat=function(id,from,text,photo,channel='kakao',quickReplies){
+ monthLegacyTalk(id,from,text,photo,channel,quickReplies);
+ if(from!=='me'||!monthCanRun())return;
+ const f=monthState(),n=monthDay(f);
+ monthWorkInput(id,text,channel);
+ if(n===1&&id===f.clipMember&&channel==='kakao'&&chatMessages(id).some(x=>x.monthBeat===1)) {
+  const d=monthRecord(f,1);d.talked=(d.talked||0)+1;
+ }
+ if(n===3&&id===f.days[3]?.member&&monthPrivate.includes(channel)&&/무대|카메라|표정|봤|영상|후렴|마지막|동작|박자/u.test(monthMeaning(text)))f.days[3].discussed=true;
+};
+const monthLegacyDialogue=scriptedDialogue;
+scriptedDialogue=function(id,text,channel,currentIncluded=true){
+ const hit=monthDecision(id,text,channel);
+ return hit||monthLegacyDialogue(id,text,channel,currentIncluded);
+};
+const monthLegacyContext=characterContext;
+characterContext=function(id,room,text){
+ const c=monthLegacyContext(id,room,text);
+ if(!monthCanRun())return c;
+ const f=monthState(),n=monthDay(f);
+ if(n<1||n>31)return c;
+ const publicFacts=[
+  f.days[4]?.result&&n>=4?'4일 생방 전에 '+(f.days[4].result==='rechecked'?'인이어 재점검을 했다.':'기존 동선을 유지했다.'):'',
+  f.days[17]?.post&&n>=17?(f.days[18]?.post?'모자는 공개 협찬품이라는 원본이 올라왔다.':'팬들이 같은 모자를 보고 사귀는 거 아니냐고 추측하지만 확인되지 않았다.'):'',
+  f.days[24]?.article&&n>=24?name(f.days[23].subject)+'와 매니저라는 제목의 연애 첫 보도가 나왔다. 이후의 회사 입장은 정해지지 않았다.':'',
+  f.days[26]?.result&&n>=26?'마지막 무대는 '+({closeup:'마지막 표정 클로즈업',live:'후렴 화음 추가',formation:'기존 안무·카메라 유지'}[f.days[26].result])+'로 끝났다.':''
+ ].filter(Boolean);
+ c.monthStory={day:n,publicFacts};
+ if(monthPrivate.includes(room)&&memberIds.has(id)){
+  const dates=monthRecentDates(f,id).slice(-4);
+  const song=f.days[14]?.song;
+  c.monthStory.ownPrivateHistory={
+   realMeetings:dates.map(d=>({day:d.day,place:d.place})),
+   agreedPace:f.pace[id]||undefined,
+   songRecommendation:song?.id===id?song.title:undefined,
+   plansRescheduled:f.rescheduled.filter(a=>a.member===id).length,
+   contactedByCall:f.days[22]?.caller===id||undefined,
+   ownPhotoRumor:n>=23&&f.days[23]?.subject===id?
+    (f.days[23].date?'사진에서 곁에 있던 사람은 플레이어다. 실제 만남은 위 realMeetings만 참조.':'촬영 뒷부분에 나온 건 업무 동선이다. 데이트가 아니다.'):undefined
+  };
+ }
+ return c;
+};
+const monthLegacyRules=characterRules;
+characterRules=function(id,room,style){
+ return monthLegacyRules(id,room,style)+'\nmonthStory가 있으면 공개 확인과 개인 경험을 구분한다. ownPrivateHistory는 지금 대화 상대만 안다. 날짜, 만남, 관계, 취향, 공개 입장을 추측해서 확정하거나 지어내지 않는다. 앞말에 바로 답하고 정해진 키워드나 문장을 요구하지 않는다. 처음도 끝도 대본 지문과 요약 없이 평소 톤으로 대화한다.';
+};
+const monthLegacyDate=attendDate;
+attendDate=function(id,choice,plan,organic){
+ const state=s,pair=monthRelationships(id).stage===4;
+ const count=romanceState().dates.length;
+ const out=monthLegacyDate(id,choice,plan,organic);
+ if(s===state&&romanceState().dates.length>count){
+  const d=romanceState().dates.at(-1);
+  if(d.member===id&&pair)d.monthCouple=true;
+  save();
+ }
+ return out;
+};
+const monthLegacyRumor=romanceNotice;
+romanceNotice=function(id,source,options){
+ if(monthCanRun()&&options?.automatic&&monthDay(monthState())<=30)return;
+ return monthLegacyRumor(id,source,options);
+};
+const monthLegacyDesk=wishDeskEdition;
+wishDeskEdition=function(n){
+ if(!n?.monthStory)return monthLegacyDesk(n);
+ return [n.title,n.dek||'',...String(n.body||'').split(/\n\s*\n/u).filter(Boolean)];
+};
+const monthLegacyArticle=wishDeskDetail;
+wishDeskDetail=function(n){
+ const body=monthLegacyArticle(n);
+ if(!n?.monthStory)return body;
+ const postId=s.monthCampaign?.days?.[24]?.post;
+ return postId?body.replace('</article>',`<aside class="wd-related"><b>관련 반응</b><button type="button" data-ah-link="x" data-id="${esc(postId)}">X에서 팬 반응 보기 ›</button></aside></article>`):body;
+};
+const monthLegacyCard=wishDeskXCard;
+wishDeskXCard=function(post){
+ const d=s.monthCampaign?.days?.[24];
+ if(d?.article&&d.post===post?.id){
+  const n=romanceState().news.find(n=>n.id===d.article);
+  if(n)return `<button type="button" class="wd-x-card" data-ah-link="news" data-id="${esc(n.id)}"><small>관련 기사 · 스테이지데일리</small><b>${esc(n.title)}</b></button>`;
+ }
+ return monthLegacyCard(post);
+};
+const monthLegacyNotification=iosOpenNotification;
+iosOpenNotification=function(n){
+ if(n?.id&&String(n.id).startsWith('month-')&&(n.app==='x'||n.app==='news')){
+  iosUI.mode='';closeSheet();go(n.app,n.app==='x'?'thread':'article',n.id);return;
+ }
+ return monthLegacyNotification(n);
+};
+const monthLegacyKakao=renderKakao;
+renderKakao=function(){
+ let h=monthLegacyKakao();
+ if(view!=='chat')return h;
+ const link=chatMessages(selected).slice(-5).findLast(m=>m.monthLink)?.monthLink;
+ if(link&&s.posts.some(p=>p.id===link))h=h.replace('<form class="bar" id="chatForm">','<div class="ah-related"><button type="button" data-ah-link="x" data-id="'+esc(link)+'">X 게시물 보기</button></div><form class="bar" id="chatForm">');
+ return h;
+};
 
 // The first render can save story updates; preserve the loaded clock timestamp.
 const clockBootWall=s.lastWall;
