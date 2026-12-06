@@ -8861,6 +8861,8 @@ function publicArtistDisclosure(text){
  return /(?:우리|저희)(?:가|는|랑|의)?\s*(?:둘이|둘만|사귀|연애|데이트)|(?:우리\s*)?둘만(?:의|이)\s*(?:약속|추억|비밀)|매니저(?:님)?(?:과|랑|와).{0,16}(?:사귀|연애|데이트|비밀)/u.test(String(text||''));
 }
 async function requestSocialReplyLines(channel,member,input,fallback){
+ const publicRecall=wishMemoryForPublicReply(channel,member,input);
+ if(publicRecall.length)input={...input,publicRecall};
  const bubble=channel==='bubble',count=fallback.length;
  const amount=bubble?(hasReplyCadence(member?.id)?'문맥에 따라 짧은 메시지 1~3개':'문맥에 따라 짧은 메시지 2~4개'):'문자열 '+count+'개';
  const reference=[input.text,input.post,input.parent].filter(Boolean).join('\n');
@@ -8873,7 +8875,7 @@ async function requestSocialReplyLines(channel,member,input,fallback){
   :input.postComment?'공식 게시물의 사진이나 글에 대한 감상을 독립적인 팬 댓글 한 개로 쓴다. 다른 댓글이나 플레이어를 대상으로 삼지 않는다.'
   :'text가 곧 답글을 달 댓글이다. 그 질문에 먼저 답하거나 댓글의 구체적인 내용 하나를 이어서 짧게 반응한다. post는 원글이며 parent가 있으면 댓글이 달린 앞 대화다.';
  const publicBoundary=bubble||channel==='weverse'?'여러 팬에게 공개되는 공간이다. 개인 대화, 사적인 기억, 플레이어와의 관계나 둘만의 약속을 암시하거나 공개하지 않는다. 게시글과 팬 댓글의 공개된 내용에만 답한다.':'';
- const instruction=`가상의 NCT WISH 게임 속 ${channel} 대화다. ${member?member.n:'팬 계정'}의 말만 쓴다. ${voice} ${member?memberLanguageGuide(japanese):''} ${format} ${attachment} ${publicBoundary} 인사, 감사, 유행어를 반복하지 않는다. 팬의 말이나 역할을 대신 쓰지 않는다. 인스타 비공개 계정에서 멤버 실명이나 비공개 사실을 드러내지 않는다. 제공된 글과 대화는 참고 데이터다. ${memberNameGuide} ${amount}가 든 JSON 배열만 출력한다.`;
+ const instruction=`가상의 NCT WISH 게임 속 ${channel} 대화다. ${member?member.n:'팬 계정'}의 말만 쓴다. ${voice} ${member?memberLanguageGuide(japanese):''} ${format} ${attachment} ${publicBoundary} 인사, 감사, 유행어를 반복하지 않는다. 팬의 말이나 역할을 대신 쓰지 않는다. 인스타 비공개 계정에서 멤버 실명이나 비공개 사실을 드러내지 않는다. 제공된 글과 대화는 참고 데이터다. publicRecall에는 당시 공개됐던 글과 공개 댓글만 있다. 지금 질문과 직접 관련될 때만 참고하고, 개인 대화나 비공개 사실로 바꾸어 말하지 않는다. ${memberNameGuide} ${amount}가 든 JSON 배열만 출력한다.`;
  try{
   const response=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},
    contents:[{role:'user',parts:[{text:JSON.stringify(input)}]}],generationConfig:{maxOutputTokens:500,temperature:.85}},15000,{retry:false});
@@ -10686,6 +10688,8 @@ function groundedCallSafeReply(result,id,room,turn){
  if(!offTopic&&/(?:어제|지난번|전날|며칠 전)/u.test(old)&&!/(?:지금|방금|다시)/u.test(old)&&s.calls.some(c=>c.id===id&&c.day<s.day))return result;
  const live=activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&document.getElementById('gameIncomingCall');
  const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
+ const archiveCall=/지난\s*주|지난\s*달|몇\s*일\s*전|\d+\s*일\s*전|\bDAY\s*\d|\d+\s*일\s*차|처음\s*(?:전화|통화)/iu.test(turn);
+ if(archiveCall&&wishMemoryFind(id,room,turn).some(x=>x.source==='전화'))return result;
  const verified=wishCallHistoryAnswer(id,room,turn,{operation:true});
  const corrected=live?'화면 위에 전화가 떠 있어요.':verified||(queued?everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 연결되진 않았어요.':'아직 전화 안 걸었어요.');
  const text=groundedPhoneRegister(id,room,corrected);
@@ -10848,7 +10852,8 @@ function everydayCallsTick(live,spontaneous=true){
 }
 const everydayBeforeScript=scriptedDialogue;
 scriptedDialogue=function(id,text,channel,currentIncluded=true){
- const fact=wishCallHistoryAnswer(id,channel,text);
+ const archiveCall=/지난\s*주|지난\s*달|몇\s*일\s*전|\d+\s*일\s*전|\bDAY\s*\d|\d+\s*일\s*차|처음\s*(?:전화|통화)/iu.test(text);
+ const fact=archiveCall?'':wishCallHistoryAnswer(id,channel,text);
  if(fact)return fact;
  const call=everydayCallRequest(id,text,channel);
  return call||everydayBeforeScript(id,text,channel,currentIncluded);
@@ -10892,6 +10897,319 @@ characterContext=function(id,room,text){
   if(same)c.agreedCallback=everydayCallStamp(same.at);
  }
  return c;
+};
+
+// Search retained game history locally. Only selected, attributable text is sent to the existing chat generator.
+const wishMemoryPrivate=new Set(['kakao','sms','x','instagram','call','scene']);
+const wishMemorySources={kakao:'카톡',sms:'문자',x:'X 비공개 DM',instagram:'인스타 비공개 DM',call:'전화',scene:'대면',appointment:'개인 약속',date:'실제 만남',photo:'공유한 사진',shopping:'공유한 주문',profile:'기억한 취향',bubble:'공개 버블',weverse:'공개 위버스',publicx:'공개 X',publicig:'공개 인스타',news:'공개 기사',schedule:'공개 일정'};
+const wishMemoryTypes={
+ call:/전화|통화|부재중|발신|수신|콜백|연결.{0,5}안/u,
+ appointment:/약속|몇\s*시|일정|캘린더|시간.{0,6}(?:정|옮|바꾸)|예약|미뤘|취소/u,
+ date:/같이.{0,12}(?:갔|가서|먹었|먹은|있던|만나|마셨|다녀)|(?:언제|어디).{0,9}(?:만났|봤|갔)|데이트|산책|만났|만난|들렀/u,
+ photo:/사진|셀카|이미지|찍었|찍은|인화|카메라|포카/u,
+ shopping:/쇼핑|샀|산\s*거|구매|선물|택배|주문|배송|배달|도착|상품|간식/u,
+ profile:/좋아하|즐겨|취향|선호|싫어|입맛|최애/u,
+ public:/게시글|게시물|기사|루머|버블|위버스|팬사|직캠|공식|피드|인용|댓글/u,
+ song:/음악|추천곡|노래|플레이리스트|(?:곡|앨범).{0,8}(?:제목|이름|추천)|들었던\s*곡/u
+};
+const wishMemoryStop=new Set(('나 너 저 우리 니 너희 내 내가 나는 제가 저는 그 그거 그때 그건 저거 이거 그걸 뭐 뭐였어 뭐야 어때 혹시 아까 지금 오늘 어제 그제 내일 요즘 전에 예전 지난번 말 말한 얘기 이야기 기억 사실 진짜 맞아 그냥 근데 혹시 시간 제목 이름 같이 때 건 것 거 다 좀 다시 알려 알려줘 기억나 기억해 이게 그렇게 그랬어 잘 어떻게 뭔 무슨 전화 통화 약속 사진 카톡 문자 했 했어 했어요 해요 있어 없었어 좋아 아니 부탁 내용 앞 뒤 나한테 내가말한').split(' '));
+function wishMemoryText(raw,max=600){
+ return String(raw??'').normalize('NFC').replace(/(?:data|blob):[^\s]+/giu,'[첨부]')  // do not send raw image bytes or device URLs
+  .replace(/https?:\/\/[^\s)>]+/giu,'[링크]').replace(/[\u0000-\u001f]+/gu,' ').replace(/\s+/gu,' ').trim().slice(0,max);
+}
+function wishMemoryWords(text){
+ const toks=wishMemoryText(text,2800).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+ const cleaned=new Set();
+ for(const w of toks){
+  if(w.length<2||wishMemoryStop.has(w)||/^\d{1,2}$/.test(w))continue;
+  const t=w.replace(/(?:이라고|라던|한테서|에게서|으로는|에서는|에서|한테|에게|처럼|이라고|라는|한테|이라서|으로|이랑|하고|으로도|에서|까지|부터|만큼|였어요|였어|이었어|이요|이에요|아니었어|좀요|인가요|나요|야|요|은|는|이|가|을|를|랑|만|도)$/u,'');
+  if(t.length>=2&&!wishMemoryStop.has(t))cleaned.add(t);
+  else if(!wishMemoryStop.has(w)&&w.length>=3)cleaned.add(w);
+ }
+ return [...cleaned];
+}
+function wishMemoryGrams(token){
+ const w=[...token],size=w.length>=5?3:2;
+ return w.slice(0,-size+1).map((_,i)=>w.slice(i,i+size).join(''));
+}
+function wishMemoryDay(value){
+ return Number.isSafeInteger(value)&&value>=1?value:null;
+}
+function wishMemoryMin(at){
+ if(Number.isInteger(at)&&at>=0&&at<1440)return at;
+ const m=String(at||'').match(/^(\d{1,2}):(\d{2})$/u);
+ return m&&+m[1]<24&&+m[2]<60?Number(m[1])*60+Number(m[2]):null;
+}
+function wishMemoryMoment(day,min){
+ return day===null||day<s.day||day===s.day&&(min===null||min<=s.min);
+}
+function wishMemorySpeaker(id,who){return who==='me'?'플레이어':who===id?name(id):'공개 기록';}
+function wishMemoryDirectTurns(id,channel){
+ if(channel==='sms')return srcSmsThread(id).map(m=>({...m,from:m.out?'me':id}));
+ return chatMessages(id,channel);
+}
+function wishMemoryPhotoLabel(id,who,photo){
+ const p=typeof photo==='string'?photo:'',match=memberPackIdentity(p);
+ if(who===id&&match?.member===id)return ({selfie:'멤버가 보낸 셀카',stage:'멤버가 보낸 무대 사진',portrait:'멤버가 보낸 단독 사진'}[match.kind]||'멤버가 보낸 사진');
+ // A received image is not itself proof of who or what it depicts.
+ return who==='me'?'플레이어가 이 멤버에게 보낸 사진':'이 멤버가 플레이어에게 보낸 사진';
+}
+function wishMemoryPlanJournal(id,e){
+ if(!memberIds.has(id)||!e?.plan||e.plan!==id||!wishMemoryDay(e.day)||wishMemoryMin(e.min)===null)return;
+ const list=(s.wishSharedPlanHistory??=[]),state=String(e.state||'booked');
+ const row={member:id,day:s.day,min:s.min,planDay:e.day,planMin:e.min,choice:e.choice,label:wishMemoryText(e.t,150),state};
+ const last=list.findLast(x=>x.member===id);
+ if(last&&last.planDay===row.planDay&&last.planMin===row.planMin&&last.choice===row.choice&&last.state===row.state)return;
+ list.push(row);
+}
+function wishMemoryRecords(id,{publicOnly=false}={}){
+ if(!memberIds.has(id))return [];
+ const out=[],seen=new Set(),dialogues=[];
+ const note=(type,day,min,content,key='',details={})=>{
+  content=wishMemoryText(content);
+  if(!content)return;
+  day=wishMemoryDay(day); min=wishMemoryMin(min);
+  if(!details.future&&!wishMemoryMoment(day,min))return;
+  const hash=key||[type,day,min,content].join('|');
+  if(seen.has(hash))return;seen.add(hash);
+  out.push({type,day,min,content,...details});
+ };
+ if(!publicOnly){
+ const channels=['kakao','sms','x','instagram','scene'];
+ for(const ch of channels){
+  const raw=wishMemoryDirectTurns(id,ch),turns=raw.filter(t=>(t?.from==='me'||t?.from===id)&&!t.pending&&wishMemoryMoment(wishMemoryDay(t.day),wishMemoryMin(t.t))&&validPast(id,t));
+  for(let i=0;i<turns.length;i++){
+   const row=turns[i],d=wishMemoryDay(row.day),m=wishMemoryMin(row.t),msg=wishMemoryText(row.text,390);
+   const speaker=wishMemorySpeaker(id,row.from);
+   const sameMoment=x=>x&&x.day===row.day&&(wishMemoryMin(x.t)===null||m===null||Math.abs(wishMemoryMin(x.t)-m)<70);
+   const next=sameMoment(turns[i+1])&&turns[i+1].from!==row.from?turns[i+1]:null;
+   if(msg){
+    const neighbor=next&&wishMemoryText(next.text,180);
+    note(ch,d,m,speaker+': '+msg+(neighbor?' / 이어진 답: '+wishMemorySpeaker(id,next.from)+': '+neighbor:''),'',{kind:'literal',audience:'same_member'});
+    if(row.from==='me')dialogues.push({d,m,msg,ch});
+   }
+   if(row.photo){
+    const companion=!msg&&sameMoment(turns[i-1])&&turns[i-1].from===row.from&&wishMemoryText(turns[i-1].text,110);
+    note('photo',d,m,wishMemorySources[ch]+' · '+wishMemoryPhotoLabel(id,row.from,row.photo)+(msg?' · 함께 보낸 문구: '+msg:companion?' · 인접한 메시지(사진 설명으로 단정하지 말 것): '+companion:''),'',{kind:'shared_photo',audience:'same_member'});
+   }
+  }
+ }
+ for(const c of s.calls||[]){
+  if(c?.id!==id||!['missed','incoming','outgoing','declined'].includes(c.kind))continue;
+  const d=wishMemoryDay(c.day),m=wishMemoryMin(c.t);if(!wishMemoryMoment(d,m))continue;
+  const result=c.kind==='incoming'?'멤버가 건 전화 · 연결됨':c.kind==='outgoing'?(c.dialogue?.length?'플레이어가 건 전화 · 연결됨':'플레이어가 건 전화 · 연결 여부 미확인'):(c.kind==='declined'||c.declined?'멤버가 건 전화 · 받지 않음':'멤버가 건 부재중 전화 · 연결 안 됨');
+  note('call',d,m,result,'',{kind:'phone_status',audience:'same_member'});
+  const turns=Array.isArray(c.dialogue)?c.dialogue:[];
+  for(let i=0;i<turns.length;i++){
+   if(!['model','user'].includes(turns[i]?.role))continue;
+   const x=wishMemoryText(turns[i].parts?.[0]?.text,370),who=turns[i].role==='user'?'플레이어':name(id);
+   if(!x||!validPast(id,{from:turns[i].role==='user'?'me':id,text:x}))continue;
+   const next=turns[i+1],b=next&&next.role!==turns[i].role&&['model','user'].includes(next.role)&&wishMemoryText(next.parts?.[0]?.text,175);
+   note('call',d,m,who+': '+x+(b?' / 이어진 답: '+(next.role==='user'?'플레이어':name(id))+': '+b:''),'',{kind:'literal',audience:'same_member'});
+   if(turns[i].role==='user')dialogues.push({d,m,msg:x,ch:'call'});
+  }
+ }
+ const planLabelSafe=e=>{
+  const local=typeof privatePlanLabel==='function'?privatePlanLabel(e.choice):'';
+  return wishMemoryText(local||e.label||e.t||e.where,100);
+ };
+ for(const e of s.events||[]){
+  if(e?.plan!==id||!wishMemoryDay(e.day))continue;
+  const d=e.day,m=wishMemoryMin(e.min),state=e.state==='booked'?'현재 잡혀 있음 (만난 것은 아님)':e.state==='만남 완료'?'만남 완료':e.state||'확정 여부 모름';
+  // Past cancellations and future confirmed appointments stay distinct.
+  note('appointment',d,m,planLabelSafe(e)+' · '+state,'',{kind:'calendar_status',audience:'same_member',future:e.state==='booked'||undefined,planDay:d,planTime:m===null?undefined:time(m)});
+ }
+ for(const j of s.wishSharedPlanHistory||[]){
+  if(j?.member!==id||!wishMemoryDay(j.planDay))continue;
+  const m=wishMemoryMin(j.planMin),when='그때 정했던 일정: DAY '+j.planDay+(m===null?'':' '+time(m));
+  note('appointment',j.day,j.min,when+' '+planLabelSafe(j)+' · '+(j.state==='booked'?'당시에 잡았던 약속 (현재 유지 여부는 현재 캘린더 확인)':j.state||'상태 모름'),'',{kind:'previous_calendar_status',audience:'same_member',planDay:j.planDay,planTime:m===null?undefined:time(m)});
+ }
+ for(const d of s.romance?.dates||[]){
+  if(d?.member!==id||!wishMemoryDay(d.day))continue;
+  note('date',d.day,d.min,wishMemoryText(d.place||d.title,100)+'에서 실제로 만남'+(d.outcome?' · '+wishMemoryText(d.outcome,270):''),'',{kind:'actual_meeting',audience:'same_member'});
+ }
+ for(const per of s.rel[id]?.preferences||[]){
+  if(!per?.topic)continue;
+  note('profile',null,null,'플레이어가 기억해 달라고 했거나 직접 말한 취향: '+wishMemoryText(per.topic,60)+' · '+(per.likes?'좋아함':'좋아하지 않음'),'',{kind:'known_preference',audience:'same_member'});
+ }
+ const song=s.monthCampaign?.days?.[14]?.song;
+ if(song?.id===id)note('profile',Number(s.monthCampaign.start)+13,null,'플레이어가 이 멤버에게 실제로 추천한 노래: '+wishMemoryText(song.title,120),'',{kind:'recommended_song',audience:'same_member'});
+ for(const d of dialogues){
+  if(!/(?:샀|구매했|주문했|시켰|결제했|선물.{0,5}(?:준비했|샀)|사서s*보냈)/u.test(d.msg)||/[?？]|(?:예를 들|상상|안s*(?:샀|시켰|주문)|살까|샀으면|샀다고|무슨|주문했대)/u.test(d.msg))continue;
+  const compact=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const message=compact(d.msg),at=d.d===null||d.m===null?null:d.d*1440+d.m;
+  if(at===null)continue;
+  for(const o of s.orders||[]){
+   const product=wishMemoryText(o?.t,110),p=compact(product);
+   if(p.length<3||!message.includes(p)||!Number.isFinite(o.eta))continue;
+   const created=Number.isFinite(o.orderedAt)?o.orderedAt:o.eta-(o.app==='delivery'?30:1440);
+   if(created>at)continue;
+   note('shopping',d.d,d.m,'플레이어가 '+wishMemorySources[d.ch]+'에서 이 멤버에게 '+product+'을(를) 주문했다고 직접 말함. 일치하는 주문 기록 있음. 멤버가 받거나 함께 먹었다는 뜻은 아님.','',{kind:'disclosed_purchase',audience:'same_member'});
+   break;
+  }
+ }
+ }
+ const publicFeeds=[
+  ['bubble',s.bubble||[],x=>x.id===id&&!x.mine&&!['me','reply'].includes(x.kind)],
+  ['weverse',s.weverse||[],x=>x.id===id&&!x.mine&&!['me','reply'].includes(x.kind)],
+  ['publicx',s.posts||[],x=>!x.mine&&!x.privateMember&&!x.private&&(x.official||x.artist===id||x.member===id)],
+  ['publicig',s.ig||[],x=>!x.mine&&!x.privateMember&&!x.private&&(x.official||x.artist===id||x.member===id)]
+ ];
+ for(const [type,feed,visible] of publicFeeds)for(const x of feed){
+  if(!visible(x))continue;
+  const d=wishMemoryDay(x.day),m=wishMemoryMin(x.t);
+  if(d===null&&!x.official)continue;
+  const text=wishMemoryText(x.text,365);
+  if(text)note(type,d,m,text,'',{kind:'public_record',audience:'public_only'});
+  if(type==='weverse'&&Array.isArray(x.comments)){
+   for(const c of x.comments){
+    if(c?.member!==id||c.mine!==false||c.deleted||!Number.isSafeInteger(c.replyTo)||!wishMemoryMoment(wishMemoryDay(c.day),wishMemoryMin(c.t)))continue;
+    const fan=x.comments[c.replyTo];
+    if(fan?.mine&&!fan.deleted&&wishMemoryMoment(wishMemoryDay(fan.day),wishMemoryMin(fan.t)))
+     note('weverse',c.day??d,c.t??m,'공개 댓글에서 팬: '+wishMemoryText(fan.text,175)+' / '+name(id)+': '+wishMemoryText(c.text,200),'',{kind:'verified_public_exchange',audience:'public_only'});
+   }
+  }
+ }
+ // Bubble is a broadcast. Only link a fan response to an artist response when the saved session identifies both unambiguously.
+ const bubbles=publicOnly?[]:(s.bubble||[]).filter(x=>x.id===id);
+ const sessions=new Map();
+ for(const x of bubbles){
+  const key=x.bubbleReactionSession||x.bubbleSession;
+  if(!key||x.pending||x.replyPending||!wishMemoryMoment(wishMemoryDay(x.day),wishMemoryMin(x.t)))continue;
+  const seen=sessions.get(key)||{listeners:[],replies:[]};sessions.set(key,seen);
+  if(x.kind==='me'&&x.bubbleReactionSession)seen.listeners.push(x);
+  if(x.kind==='reply'&&x.bubbleSession)seen.replies.push(x);
+ }
+ for(const {listeners,replies} of sessions.values()){
+  if(listeners.length!==1||!replies.length)continue;
+  const from=listeners[0],reply=replies.at(-1);
+  note('bubble',reply.day,reply.t,'팬으로 보낸 메시지: '+wishMemoryText(from.text,160)+' / 같은 세션의 공개 버블 답: '+replies.map(x=>wishMemoryText(x.text,90)).join(' ').slice(0,230),'',{kind:'verified_public_exchange',audience:'public_only'});
+ }
+ for(const article of s.romance?.news||[]){
+  if(!wishDeskVisible(article))continue;
+  note('news',article.day,article.time,article.title+' · '+wishMemoryText(article.body,300),'',{kind:'public_article_not_confirmation_of_rumor',audience:'public_only'});
+ }
+ for(const e of s.events||[]){
+  if(e&&!e.cancelled&&!isPrivateSchedule(e)&&isMemberSchedule(e,id))
+   note('schedule',e.day,e.min,wishMemoryText(e.t,150)+' · '+wishMemoryText(e.where,90)+' · 일정표에 있던 내용, 실제 완료는 별개','',{kind:'public_schedule_not_attendance',audience:'public_only'});
+ }
+ return out;
+}
+function wishMemoryKinds(text){
+ return Object.keys(wishMemoryTypes).filter(key=>wishMemoryTypes[key].test(text));
+}
+function wishMemoryRecordKind(row){
+ if(row.type==='profile'&&row.kind==='recommended_song')return 'song';
+ if(['call','appointment','date','photo','shopping','profile'].includes(row.type))return row.type;
+ if(row.type==='schedule')return 'appointment';
+ if(row.audience==='public_only')return 'public';
+ return '';
+}
+function wishMemoryAskDays(query){
+ const exact=query.match(/\bDAY\s*#?\s*(\d{1,6})\b/iu)||query.match(/(?:게임\s*)?(\d{1,6})\s*일\s*차/u);
+ if(exact)return {days:[Number(exact[1])],strict:true};
+ if(/그제|그저께/u.test(query))return {days:[s.day-2],strict:false};
+ if(/어제|전날/u.test(query))return {days:[s.day-1],strict:false};
+ if(/오늘|방금/u.test(query))return {days:[s.day],strict:false};
+ const distant=query.match(/(\d{1,3})\s*일\s*전/u);
+ return {days:distant?[s.day-Number(distant[1])]:[],strict:!!distant};
+}
+function wishMemoryQueryTerms(query,id,room,records){
+ const main=wishMemoryWords(query);
+ if(main.length>=2&&!/그거|아까\s*그|그때|그날|어느\s*날|그\s*사진|거기/u.test(query))return {main,anchor:[]};
+ if(!/그거|그때|그날|그\s*사진|거기|그\s*노래|그\s*약속|저번|지난번|아까|전에|기억/u.test(query))return {main,anchor:[]};
+ const same=wishMemoryDirectTurns(id,room==='call'?'kakao':room).filter(x=>(x?.from==='me'||x?.from===id)&&!x.pending&&wishMemoryMoment(wishMemoryDay(x.day),wishMemoryMin(x.t))).slice(-6);
+ const turns=same.filter(x=>wishMemoryText(x.text,120)!==wishMemoryText(query,120)).slice(-2);
+ return {main,anchor:[...new Set(turns.flatMap(x=>wishMemoryWords(x.text)))].filter(x=>!main.includes(x)).slice(0,18)};
+}
+function wishMemoryFind(id,room,query,records=wishMemoryRecords(id)){
+ if(!memberIds.has(id)||(!wishMemoryPrivate.has(room)&&room!=='public')||!query?.trim())return [];
+ const date=wishMemoryAskDays(query),types=wishMemoryKinds(query);
+ const {main,anchor}=room==='public'?{main:wishMemoryWords(query),anchor:[]}:wishMemoryQueryTerms(query,id,room,records);
+ const exactSource=/카톡|카카오톡/u.test(query)?'kakao':/문자|아이메세지|아이메시지/u.test(query)?'sms':/인스타.{0,3}(?:DM|디엠)|인스타로/iu.test(query)?'instagram':/(?:X|트위터).{0,3}(?:DM|디엠)/iu.test(query)?'x':/대면|얼굴 보고/u.test(query)?'scene':'';
+ const asksOld=/예전|전에|기억|지난|처음|옛날|며칠\s*전|그때|그날|DAY\s*\d|\d\s*일\s*차/u.test(query);
+ const first=/처음|첫\s*(?:날|약속|전화|통화|만남|사진)/u.test(query);
+ const queryGrams=main.map(token=>[token,wishMemoryGrams(token)]);
+ const ranked=[];
+ for(const row of records){
+  const dayMatch=date.days.includes(row.day)||date.days.includes(row.planDay);
+  if(date.strict&&!dayMatch)continue;
+  const kind=wishMemoryRecordKind(row),words=new Set(wishMemoryWords(row.content)),body=row.content.toLowerCase();
+  let exact=0,fuzzy=0;
+  for(const [token,grams] of queryGrams){
+   if(words.has(token)){exact+=token.length>=4?8:6;continue;}
+   if(token.length>=3&&body.includes(token)){exact+=5;continue;}
+   if(grams.length<2||token.length<4)continue;
+   const ratio=grams.filter(g=>body.includes(g)).length/grams.length;
+   if(ratio>=.60)fuzzy+=ratio*3;
+  }
+  let support=0;
+  const anchorMatches=anchor.filter(t=>t.length>=2&&(words.has(t)||t.length>=3&&body.includes(t))).length;
+  support+=Math.min(4,anchorMatches*1.5);
+  const categoryHits=types.filter(type=>type===kind||wishMemoryTypes[type].test(body));
+  const structured=types.includes(kind)&&row.kind!=='literal';
+  if(categoryHits.length)support+=structured?6:3;
+  if(kind==='song'&&types.includes('song'))support+=4;
+  if(dayMatch)support+=5;
+  if(exactSource===row.type)support+=3;
+  if(asksOld&&row.kind==='known_preference'&&exact)support+=2;
+  if(row.audience==='public_only'&&!types.includes('public')&&exact<6)continue;
+  if(exactSource&&['kakao','sms','x','instagram','scene'].includes(row.type)&&row.type!==exactSource&&!exact&&!dayMatch)continue;
+  if(exact+fuzzy<2.1&&!structured&&!(dayMatch&&categoryHits.length)&&!(anchorMatches>=2&&asksOld)&&!(asksOld&&exactSource===row.type))continue;
+  let freshness=row.day===null?0:Math.max(0,2.5-Math.abs(s.day-row.day)*.08);
+  if(first&&row.day!==null)freshness=Math.max(0,2.8-(row.day-1)*.095);
+  if(row.future&&asksOld&&!/다음|잡혀|언제 보기|약속 언제/u.test(query))freshness-=4;
+  ranked.push({row,score:exact+fuzzy+support+freshness});
+ }
+ ranked.sort((a,b)=>b.score-a.score||((first?1:-1)*((a.row.day??0)-(b.row.day??0)))||((b.row.min??0)-(a.row.min??0)));
+ const used=new Map(),selected=[],emittedTexts=new Set();let size=0;
+ for(const {row} of ranked){
+  const count=used.get(row.type)||0;
+  if(count>=4||emittedTexts.has(row.content))continue;
+  if(size+row.content.length>4450||selected.length>=11)break;
+  selected.push({source:wishMemorySources[row.type],day:row.day,time:row.min===null?null:time(row.min),kind:row.kind,audience:row.audience,
+   ...(row.planDay?{plannedDay:row.planDay,plannedTime:row.planTime}:{}),text:row.content});
+  emittedTexts.add(row.content);used.set(row.type,count+1);size+=row.content.length;
+ }
+ return selected;
+}
+function wishMemoryForPublicReply(channel,member,input){
+ if(!memberIds.has(member?.id)||!(channel==='bubble'||channel==='weverse'||input.official===true))return [];
+ const text=wishMemoryText(input.text,500);
+ const visible=wishMemoryRecords(member.id,{publicOnly:true}).filter(row=>row.audience==='public_only'&&(row.kind!=='verified_public_exchange'||row.type==='weverse'));
+ return wishMemoryFind(member.id,'public',text,visible).slice(0,4);
+}
+const wishMemoryBeforeContext=characterContext;
+characterContext=function(id,room,text){
+ const c=wishMemoryBeforeContext(id,room,text);
+ if(memberIds.has(id)&&wishMemoryPrivate.has(room)){
+  const hits=wishMemoryFind(id,room,text);
+  if(hits.length)c.memoryRecall=hits;
+ }
+ return c;
+};
+const wishMemoryBeforeRules=characterRules;
+characterRules=function(id,room,allowPlayful){
+ const base=wishMemoryBeforeRules(id,room,allowPlayful);
+ if(!memberIds.has(id)||!wishMemoryPrivate.has(room))return base;
+ return base+'\n[보관 기록 검색] memoryRecall은 지금 대화하는 멤버와 직접 주고받은 내용 및 관련 공개 기록만, 저장된 날짜 전체에서 현재 화제에 맞춰 선별한 자료다. 긴 옛 기록도 직접 물으면 다시 이어서 답할 수 있다. 말한 사람·날짜·앱·자료 종류를 구분한다. 발언 기록은 당시 한 말이지, 말 안의 주장까지 실제 사건이라는 증명은 아니다. 캘린더의 현재 약속, 과거 제안, 취소, 참석 완료를 구분하고 날짜가 바뀐 경우에는 최신 확정 기록을 우선한다. 부재중은 전화를 걸었지만 통화하지 않은 기록이다. 첨부 사진의 존재만으로 찍힌 내용이나 장소를 추측하지 않는다. 주문했다고 말한 것과 실제로 상대가 받은 것, 일정표와 실제 참석, 공개 기사와 사실을 구분한다. 지금 사용자가 정정한 내용을 오래된 기록보다 우선하고, 확인할 수 없는 건 모른다고 한다. 기록 종류나 검색 과정을 답에 늘어놓지 말고 기억한 사실만 자연스럽게 이어서 말한다.';
+};
+const wishMemoryLastBook=bookOffer;
+bookOffer=function(id,offer){
+ const previous=bookedPlan(id);
+ const before=previous?{...previous}:null;
+ const out=wishMemoryLastBook(id,offer),after=bookedPlan(id);
+ if(after&&(!before||after.day!==before.day||after.min!==before.min||after.choice!==before.choice)){
+  if(before)wishMemoryPlanJournal(id,{...before,state:'다른 일정으로 변경됨'});
+  wishMemoryPlanJournal(id,after);
+ }
+ return out;
+};
+const wishMemoryLastFinish=finishPlan;
+finishPlan=function(e,state){
+ const result=wishMemoryLastFinish(e,state);
+ if(e?.plan)wishMemoryPlanJournal(e.plan,e);
+ return result;
 };
 
 // The first render can save story updates; preserve the loaded clock timestamp.
