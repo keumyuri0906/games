@@ -5708,6 +5708,12 @@ function currentPlaceInvitation(id,line,channel,old){
  return plan.confirmation;
 }
 function planDialogue(id,text,channel){
+ // A question about a past appointment is not a request to change the current one.
+ const recalledPlan=/(?:지난번|지난주|지난달|예전|전에|어제|그저께|그때|그날|\bDAY\s*\d|\d+\s*일\s*(?:전|차))/iu.test(text)&&
+  /약속|(?:어디|몇\s*시|언제).{0,12}(?:만났|봤|보기로)|(?:만났|보기로).{0,12}(?:어디|몇\s*시|언제)/u.test(text)&&
+  /[?？]|(?:언제|어디|몇\s*시|기억|였|였던|었지|했었|했는데)/u.test(text)&&
+  !/(?:지금부터|앞으로|다음부터)|(?:미뤄|옮겨|바꿔|취소해|잡아|정해)\s*(?:줘|주|주세요|요|달라)/u.test(text);
+ if(recalledPlan)return '';
  const r=s.rel[id];
  if(!r||!s.met||!privateRoutes[id]||!privatePlanRooms.includes(channel))return '';
  const line=String(text||'').normalize('NFKC').trim(),clean=line.replace(/[.!~…ㅎㅋ\s]+$/u,'').trim();
