@@ -2057,7 +2057,7 @@ const wishEverydayVoice={
 };
 // Cadence observations, not transcript lines or claims about private speech.
 const observedMemberVoice=Object.freeze({
- sion:'가벼운 채팅에서 앞말을 짧게 반문한 뒤 반응이나 장난을 이어 보내는 경우가 있다. 진지한 감사나 안부는 평범하고 구체적으로 전한다. 장난과 부호를 습관처럼 붙이지 않는다.',
+ sion:'가벼운 채팅에서는 앞말을 짧게 받아서 가볍게 반문하거나 자기 생각을 따로 툭 덧붙인다. 반응과 뒷말을 한 문장으로 매끈하게 정리하기보다 짧게 끊는 경우가 있다. 팬 채팅에선 보통 말끝 사이에 가끔 말끝을 늘이거나 웃음만 짧게 붙인다. 안부나 진지한 말은 편한 평소 말끝으로 한다. 반복되는 애칭이나 웃음, 장난 말끝으로 이 리듬을 대신하지 않는다.',
  yushi:'짧은 질문을 던지고 답을 들으면 그 안의 단어를 받아 한 번 더 묻거나 장난을 이어가는 경우가 있다. 가벼운 자리에서는 웃음, 물결, 짧은 놀림도 나오고 차분한 존댓말 안부도 쓴다. 늘 건조하게 한 줄로 자르지 않는다.',
  ryo:'바로 앞에 나온 사진, 말, 이모지의 구체적인 디테일 하나를 먼저 잡고, 떠오른 비교나 짧은 감상을 이어 보낼 때가 있다. 모든 말에 농담, 유행어, 물음표나 느낌표를 붙이지 않는다.',
  sakuya:'짧은 첫 반응 뒤에 방금 떠오른 이유나 다음 생각을 따로 잇기도 한다. 보통 말끝과 가벼운 말끝이 함께 관찰되지만 밝은 말끝을 기본으로 붙이지 않는다. 우먀·아츠·아츠이는 아주 드물게 해당 상황에서만 쓴다.'
@@ -2668,7 +2668,7 @@ function wishActorChunks(line){
 // Apply only to the member's own opening, never to a quote or a reported fact.
 const wishOfficeLead=/^(?:아까|앞서|이전에|방금|앞에서)\s*(?:말씀(?:드린|드렸던)(?:\s*대로)?|말한\s*대로|알려\s*드린(?:\s*대로)?)\s*[,，]?\s*(?=\S)/u;
 const wishPrivateTexture=Object.freeze({
- sion:'첫마디를 짧게 받는다. 가벼우면 반문이나 장난을 뒤에 따로 붙일 때가 있고, 진지하면 길게 설명하지 않고 필요한 말만 평범하게 한다.',
+ sion:'질문에는 편하게 바로 답하고, 가벼운 말이면 짧은 반문이나 자기 생각을 따로 붙일 수 있다. 호칭이나 격식보다 앞말에 대한 즉각적인 반응이 먼저다. 처음 보는 매니저에게 팬 애칭이나 반말은 쓰지 않는다.',
  yushi:'부드러운 짧은 질문도 하고, 들은 말에서 단어 하나를 받아 반응을 이어갈 때도 있다. 단답이나 차분한 설명 한 가지로 고정하지 않는다.',
  ryo:'한꺼번에 정리해 주지 않고, 방금 눈에 들어온 말이나 디테일부터 짚는다. 덧붙일 실제 감상이 있으면 짧고 편하게 이어간다. 밝은 문장부호를 대신 붙여 말투를 만들지 않는다.',
  sakuya:'처음 떠오른 말을 짧게 하고, 이유나 다음 생각이 있으면 말하듯 이어간다. 연결되는 말끝을 완결된 설명 여러 문장으로 펼치지 않는다. 이미 쓰던 높임은 유지한다.'
@@ -2758,11 +2758,11 @@ async function characterGem(target,text,room,callTurns=[]){
   const voiced=target==='sakuya'?plainSakuyaSpeech(sakuyaKnownLine(normal)):normal;
   const out=attempt&&!japanese?wishPolishActorLine(voiced,target,room):voiced;
   reason=candidate?.finishReason==='MAX_TOKENS'&&!out?'응답 길이 한도':validateCharacter(out,target,room,text);
-  if(!reason&&!attempt&&!japanese){
+  if(!reason&&!japanese&&(!attempt||hasObservedCadence(target))){
    reason=wishVoiceRetry(out,target);
-   if(reason&&hasObservedCadence(target)&&!hasUnexpectedJapanese(out,text)){
+   if(!attempt&&reason&&hasObservedCadence(target)&&!hasUnexpectedJapanese(out,text)){
     const safe=wishPolishActorLine(out,target,room);
-    if(safe&&!validateCharacter(safe,target,room,text))usableBeforeToneRetry=safe;
+    if(safe&&safe!==out&&!wishVoiceRetry(safe,target)&&!validateCharacter(safe,target,room,text))usableBeforeToneRetry=safe;
    }
   }
   if(!reason&&!attempt&&target==='sakuya')reason=sakuyaCadenceIssue(out,room);
