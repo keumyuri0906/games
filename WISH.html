@@ -1829,7 +1829,7 @@ function bondTrace(r,key){
 }
 function recordBondTrace(r,signal){
  const changes={
-  space:{comfort:4,pressure:-5,awkward:-3},listen:{closeness:3,comfort:3,awkward:-2},
+  space:{comfort:4,pressure:-5,awkward:-3},listen:{closeness:3,comfort:3,awkward:-2},callExchange:{closeness:1,comfort:1},
   thanks:{affection:2,comfort:2},care:{affection:3,closeness:2,comfort:2,hurt:-2},
   curiosity:{closeness:2,excitement:2},play:{excitement:4,closeness:1},
   detail:{affection:3,closeness:3},affection:{affection:4,excitement:3},
@@ -2064,7 +2064,7 @@ function relation(id,text,delta=0,channel='kakao'){
  else if(confession||expressesMemberAffection(id,line)){intent='affection';feeling='warmth'}
  const history=(r.recentSignals||[]).filter(x=>now-x.at<1440&&now>=x.at);
  const repeated=history.some(x=>x.key===key||x.intent===intent&&now-x.at<60);
- if(intent&&(!negative||tooSoon)&&repeated){r.last=now;delete r.lastSignal;return}
+ if(intent&&(!negative||tooSoon)&&repeated){r.last=now;delete r.lastSignal;return intent}
  if(intent){history.push({key,intent,at:now});r.recentSignals=history.slice(-32)}
  let response;
  if(intent&&intent!=='boundary'&&(intent!=='apology'||upset)){
@@ -2087,6 +2087,21 @@ function relation(id,text,delta=0,channel='kakao'){
   r.memory.push(playerName()+'와(과) 연애 관계가 끝났다.');
  }
  if(intent||delta)recordRelationshipChange(id,before,intent==='boundary'?'내 생각과 거리를 전함':intent||'대화를 나눔',channel);
+ return intent;
+}
+function reflectCallExchange(c,userText,memberText,intent,scripted){
+ const r=s.rel[c.id];
+ if(!c.connected||!r||!privateRoutes[c.id]||!s.met||intent||scripted||r.lastCallRapportDay===s.day||memberNeedsSpace(c.id)||currentFeeling(r)==='mending')return;
+ const own=relationshipOwnUtterance(userText);
+ const readable=[...own.matchAll(/[\p{L}\p{N}]+/gu)].map(x=>x[0]).join('');
+ const answer=String(memberText||'').trim();
+ if(readable.length<7||!answer||reactionKey(answer)===reactionKey(userText))return;
+ if(c.turns.slice(0,-2).some(x=>x.role==='user'&&reactionKey(x.parts?.[0]?.text||'')===reactionKey(userText)))return;
+ const before=relationshipSnapshot(c.id);
+ // Ordinary conversation makes a member a little more familiar, without implying romance.
+ r.lastCallRapportDay=s.day;
+ recordBondTrace(r,'callExchange');
+ recordRelationshipChange(c.id,before,'통화로 이야기를 주고받음','call');
 }
 const stageNames=['첫 만남','친분','호감','썸','연애'];
 // Fictional in-game dialogue styles, not quotations from real people.
@@ -3558,7 +3573,7 @@ $('phone').addEventListener('click',e=>{
  input.setRangeText('@'+p.label+(input.value.charAt(draft.end)===' '?'':' '),draft.start,draft.end,'end');
  input.focus();refreshGroupMentions(input);
 },true);
-$('phone').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='chatForm'){let t=value('chatInput');send(selected,t)}else if(e.target.id==='sceneForm'){let t=value('sceneInput'),id=selected;if(!t||busy.has(id))return;if(!canTalkHere(id)){render();return}if(typedDateWrap(id,t))return;addChat(id,'me',t,undefined,'scene');relation(id,t,0,'scene');save();render();reply(id,t,'scene')}else if(e.target.id==='commentForm'){let p=s.posts.find(x=>String(x.id)===selected),t=value('commentInput');if(p&&t){p.comments.push({by:playerName(),text:t,mine:true});if(!s.profile.x?.private)p.comments.push({by:'위시로그',text:'그렇게 볼 수도 있겠네'});save();render()}}else if(e.target.id==='callForm'){let t=value('callInput'),c=activeCall;if(!t.trim()||!c||!c.connected||c.pending)return;const input=$('callInput');input.value='';sizeCallInput(input);const log=$('callLog');log.scrollTop=log.scrollHeight;c.pending=true;c.log+='\n'+playerName()+': '+t;c.turns.push({role:'user',parts:[{text:t}]});relation(c.id,t,0,'call');renderCall();try{const scripted=scriptedDialogue(c.id,t,'call');if(!scripted)needAI();let out=scripted||await callReply(c,t);if(activeCall!==c)return;c.turns.push({role:'model',parts:[{text:out}]});c.log+='\n'+name(c.id)+': '+out;if(s.rel[c.id]){s.rel[c.id].memory.push('통화: '+t+' / '+out);s.rel[c.id].memory=s.rel[c.id].memory.slice(-80)}save()}catch(e){if(activeCall===c){c.turns.pop();c.log+='\n[연결 오류] '+aiFailureMessage(e)}}finally{c.pending=false;if(activeCall===c)renderCall()}}});
+$('phone').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='chatForm'){let t=value('chatInput');send(selected,t)}else if(e.target.id==='sceneForm'){let t=value('sceneInput'),id=selected;if(!t||busy.has(id))return;if(!canTalkHere(id)){render();return}if(typedDateWrap(id,t))return;addChat(id,'me',t,undefined,'scene');relation(id,t,0,'scene');save();render();reply(id,t,'scene')}else if(e.target.id==='commentForm'){let p=s.posts.find(x=>String(x.id)===selected),t=value('commentInput');if(p&&t){p.comments.push({by:playerName(),text:t,mine:true});if(!s.profile.x?.private)p.comments.push({by:'위시로그',text:'그렇게 볼 수도 있겠네'});save();render()}}else if(e.target.id==='callForm'){let t=value('callInput'),c=activeCall;if(!t.trim()||!c||!c.connected||c.pending)return;const input=$('callInput');input.value='';sizeCallInput(input);const log=$('callLog');log.scrollTop=log.scrollHeight;c.pending=true;c.log+='\n'+playerName()+': '+t;c.turns.push({role:'user',parts:[{text:t}]});const intent=relation(c.id,t,0,'call');renderCall();try{const scripted=scriptedDialogue(c.id,t,'call');if(!scripted)needAI();let out=scripted||await callReply(c,t);if(activeCall!==c)return;c.turns.push({role:'model',parts:[{text:out}]});reflectCallExchange(c,t,out,intent,scripted);c.log+='\n'+name(c.id)+': '+out;if(s.rel[c.id]){s.rel[c.id].memory.push('통화: '+t+' / '+out);s.rel[c.id].memory=s.rel[c.id].memory.slice(-80)}save()}catch(e){if(activeCall===c){c.turns.pop();c.log+='\n[연결 오류] '+aiFailureMessage(e)}}finally{c.pending=false;if(activeCall===c)renderCall()}}});
 $('phone').addEventListener('input',e=>{if(e.target.id==='listSearch'&&!e.isComposing){let q=e.target.value;search=q;let pos=e.target.selectionStart;render();let el=$('listSearch');el?.focus();try{el?.setSelectionRange(pos,pos)}catch{}}if(e.target.id==='appSearch')$('appResults').innerHTML=Object.keys(AP).filter(a=>AP[a][0].toLowerCase().includes(e.target.value.toLowerCase())).map(a=>row(AP[a][0],'',`data-go="${a}"`)).join('')});
 
 /* Richer app surfaces; all content is fictional game data. */
@@ -7068,6 +7083,8 @@ function memberStatusDetail(m){
  const r=s.rel[m.id]||{},status=memberCondition(m),scores=memberScores(m,status);
  const phase=s.met?stageNames[r.stage||0]:'첫 만남 전';
  const lastDate=(s.romance?.dates||[]).filter(d=>d.member===m.id).at(-1);
+ const latestCall=wishCallHistoryFor(m.id).find(call=>call.status==='answered'&&call.day!==null);
+ const recentCall=latestCall?`<p class="bond-current">최근 통화 <strong>DAY ${latestCall.day}${latestCall.time?' · '+esc(latestCall.time):''}</strong></p>`:'';
  const moment=lastDate?`<section class="settings-kit-group member-condition"><div><small>최근 약속 · DAY ${Number(lastDate.day)}</small><strong>${esc(lastDate.place)}</strong><p>${esc(lastDate.outcome)}</p>${lastDate.day===s.day&&dateMoments[lastDate.choice]&&!lastDate.decision?btn('대화 열기',`data-act="date-moment" data-id="${m.id}" data-day="${s.day}"`,'secondary'):''}</div></section>`:'';
  const rows=labels=>`<dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl>`;
  const gauges=['호감도','애정','매력','신뢰'].map(label=>`<div>
@@ -7076,7 +7093,7 @@ function memberStatusDetail(m){
  </div>`).join('');
  return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>${esc(m.n)}</small><strong>${phase}</strong></div></div></section>
  <section class="settings-kit-group bond-group"><h2>관계</h2><dl class="bond-gauges">${gauges}</dl></section>
- <section class="settings-kit-group bond-group"><h2>지금 상태</h2><p class="bond-current">기분 <strong>${esc(status.mood.label)}</strong><br>몸 상태 <strong>${esc(status.body)}</strong></p></section>
+ <section class="settings-kit-group bond-group"><h2>지금 상태</h2><p class="bond-current">기분 <strong>${esc(status.mood.label)}</strong><br>몸 상태 <strong>${esc(status.body)}</strong></p>${recentCall}</section>
  <details class="settings-kit-group bond-group bond-details"><summary>상세 수치</summary>
   ${rows(['호기심','친밀감','편안함','데이트 만족도','설렘','그리움','의심','경계심','부담감','서운함','어색함','아쉬움','기분','몸 상태'])}
  </details>
