@@ -10563,10 +10563,30 @@ function everydayCallTimerSoon(state=s){
  const pulse={state};everydayCallPulse=pulse;
  setTimeout(()=>{if(everydayCallPulse===pulse)everydayCallPulse=null;if(s===state&&everydayCallReady())everydayCallsTick(true,false);},850);
 }
+
+let everydayCallInputWall=0;
+function everydayCallRetry(id,raw,channel,q,now) {
+ const line=relationshipOwnUtterance(String(raw||'')).trim().replace(/[\s.!?？~ㅋㅎㅠㅜ]+/gu,'');
+ if(!/^(?:(?:아니|아직|왜|근데|그럼|아|응))*?(?:(?:전화|통화|벨|배너)?(?:가|이)?(?:아직)?(?:안오|안왔|안울|안뜨|못받)(?:는데|는대|네|았어|았어요|는데요|는거야|어|아요|어요|어여|음|음요|잖아|나요|지|거든|는데왜)?|(?:전화|통화)?(?:다시|한번더|한번만더)(?:전화)?(?:(?:해|걸어|줘|주|해주|해줘|해줄래|걸어줘|걸어줄래|할래|해줘요|해주라|해주시겠어요|걸어주|걸어주세요|해)*)|(?:언제|아직)(?:전화)?(?:걸어|걸어요|걸건데|전화해|전화와))$/u.test(line))return false;
+ if(q.pending.some(x=>x.id===id&&x.at>=now-240)||q.lastRequest?.[id]>=now-240)return true;
+ if(activeCall?.id===id&&activeCall.everydayIncoming)return true;
+ const rows=channel==='sms'?srcSmsThread(id).map(m=>({...m,from:m.out?'me':id})):chatMessages(id,channel);
+ const latest=rows.slice(-10).reverse().filter(m=>Number.isInteger(m.day)&&/^\d\d:\d\d$/u.test(m.t||'')&&now-(m.day*1440+Number(m.t.slice(0,2))*60+Number(m.t.slice(3)))<=240);
+ for(const row of latest){
+  const t=String(row.text||'').replace(/\s/gu,'');
+  if(row.from==='me'&&t===String(raw||'').replace(/\s/gu,''))continue;
+  if(row.from==='me'&&everydayCallIntent(row.text)?.kind==='request')return true;
+  if(row.from===id&&/(?:전화|통화).{0,20}(?:걸게|걸까|할게|하기로|하자)|(?:지금|바로|다시).{0,10}걸(?:게|까)/u.test(t))return true;
+  if(/(?:어디|장소|숙소|대기실|도착|기다리는곳).{0,8}(?:가|와|있|만나)/u.test(t))break;
+ }
+ return false;
+}
+
 function everydayCallRequest(id,raw,channel){
  if(!everydayCallReady()||!memberIds.has(id)||!everydayCallChannels.includes(channel))return '';
  const q=everydayCallState(),now=everydayCallNow(),offer=q.offers[id];
- const intent=everydayCallIntent(raw);
+ const direct=everydayCallIntent(raw),retry=!direct&&everydayCallRetry(id,raw,channel,q,now);
+ const intent=direct||(retry?{kind:'request',text:'지금 전화해 줘'}:null);
  if(offer&&offer.channel===channel&&offer.at>=now&&now-offer.issued<=180){
   const short=relationshipOwnUtterance(String(raw||''));
   const previous=previousDialogueTurn(id,channel,raw,channel!=='sms');
@@ -10579,31 +10599,33 @@ function everydayCallRequest(id,raw,channel){
  }
  if(!intent)return '';
  const line=intent.text;
+ everydayCallInputWall=Date.now();
  if(intent.kind==='cancel'){
   if(!q.pending.some(x=>x.id===id)&&!(activeCall?.id===id&&activeCall?.everydayIncoming&&!activeCall.connected)&&!/하지\s*(?:마|말)|걸지\s*(?:마|말)/u.test(line))return '';
   q.pending=q.pending.filter(x=>x.id!==id);delete q.offers[id];q.quiet[id]=now+1440;
   if(activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected){clearTimeout(callTimer);clearIncomingGameCall();activeCall=null;}
   save();return everydayCallSpeak(id,'알겠어요. 안 걸게요.');
  }
+ (q.lastRequest??={})[id]=now;
  if(memberNeedsSpace(id))return everydayCallSpeak(id,'지금은 통화 말고 톡으로 얘기하고 싶어요. 조금 있다 해요.');
  const prior=q.pending.find(x=>x.id===id);
  const day=explicitPlanDay(line);
  if(Number.isNaN(day)||day!==null&&day<s.day)return everydayCallSpeak(id,'날짜 다시 한 번 알려줘요. 그때 시간 볼게요.');
  const specific=/\d{1,2}\s*(?:시|:\d{2})/u.test(line),wantsLater=/(?:이따|나중에|끝나고|끝나면|잠시\s*후|좀\s*있다)/u.test(line);
  const dayWord=/오늘|내일|모레|[일월화수목금토]요일/u.test(line);
- const dayPart=/(?:아침|오전|점심|저녁|오늘\s*밤|내일\s*밤)/u.test(line);
- const planned=specific||dayWord&&dayPart||day!==null&&day>s.day||wantsLater||dayWord&&s.day!==planDay(line,s.day);
+ const dayPart=/(?:아침|오전|오후|점심|저녁|밤)/u.test(line);
+ const planned=specific||dayPart||day!==null&&day>s.day||wantsLater||dayWord&&s.day!==planDay(line,s.day);
  let target=now;
- if(specific||dayWord&&dayPart||day!==null&&day>s.day||dayWord&&s.day!==planDay(line,s.day)){
+ if(specific||dayPart||day!==null&&day>s.day||dayWord&&s.day!==planDay(line,s.day)){
   const d=day??planDay(line,s.day);
-  const m=planMinute(line,s.min);
+  const m=!specific&&dayPart?(/오후/.test(line)?900:/밤/.test(line)?1200:planMinute(line,s.min)):planMinute(line,s.min);
   if(m<0)return everydayCallSpeak(id,'몇 시에 통화하면 돼요?');
   target=d*1440+m;
   if(target<now)return everydayCallSpeak(id,'그 시간은 지났어요. 다른 시간은 어때요?');
  }else if(wantsLater)target+=30;
  if(target>now+14*1440)return everydayCallSpeak(id,'그때 일정은 아직 몰라요. 날짜 가까워지면 얘기해요.');
- if(prior&&!planned)return everydayCallSpeak(id,prior.at<=now?'응, 지금 전화하려고요.':everydayCallStamp(prior.at)+'에 전화하기로 했어요.');
- if(activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&!planned)return everydayCallSpeak(id,'지금 전화 걸고 있어요.');
+ if(prior&&!planned&&!retry){if(prior.at<=now)everydayCallTimerSoon();return everydayCallSpeak(id,prior.at<=now?'응, 지금 전화하려고요.':everydayCallStamp(prior.at)+'에 전화하기로 했어요.');}
+ if(activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&!planned){if(!document.getElementById('gameIncomingCall'))showIncomingGameCall();return everydayCallSpeak(id,'전화 배너 다시 띄웠어요. 지금 받고 싶으면 받아요.');}
  if(activeCall&&target===now)target+=5;
  const at=everydayCallFindSlot(id,target,120);
  if(at===null)return everydayCallSpeak(id,'지금은 통화할 시간이 잘 안 나요. 다른 시간에 볼까요?');
@@ -10664,7 +10686,7 @@ function everydayCallMissed(item) {
 }
 function everydayCallsTick(live,spontaneous=true){
  if(!everydayCallReady())return;
- const q=everydayCallState(),now=everydayCallNow(),foreground=live&&!document.hidden;
+ const q=everydayCallState(),now=everydayCallNow(),foreground=live&&(!document.hidden||Date.now()-everydayCallInputWall<7000);
  let changed=false;
  const due=q.pending.filter(x=>memberIds.has(x.id)&&Number.isSafeInteger(x.at)&&x.at<=now).sort((a,b)=>a.at-b.at);
  for(const item of due){
@@ -10674,7 +10696,7 @@ function everydayCallsTick(live,spontaneous=true){
    else everydayCallMissed(item);
    q.pending=q.pending.filter(x=>x!==item);changed=true;continue;
   }
-  if(activeCall||busy.size||srcSmsBusy.size){if(now===item.at&&foreground)everydayCallTimerSoon();continue;}
+  if(activeCall)continue; // A parallel chat reply must not swallow an explicitly requested call.
   if(!everydayCallSlot(item.id,now)){if(!item.blocked){item.blocked=true;changed=true;}continue;}
   q.pending=q.pending.filter(x=>x!==item);
   everydayCallRing(item.id,'request');return;
@@ -10721,8 +10743,9 @@ endCall=function(){
  if(call?.everydayIncoming&&s.calls[0]?.id===call.id){
   s.calls[0].everydaySource=call.everydaySource;
   if(declined){s.calls[0].declined=true;everydayCallState().quiet[call.id]=everydayCallNow()+1440;}
-  save();if(everydayCallState().pending.some(x=>x.at<=everydayCallNow()))everydayCallTimerSoon();
+  save();
  }
+ if(everydayCallReady()&&s.everydayCalls?.pending?.some(x=>x.at<=everydayCallNow()))everydayCallTimerSoon();
 };
 $('phone').addEventListener('click',e=>{
  if(activeCall?.everydayIncoming&&!activeCall.connected&&e.target.closest('#gameIncomingCall [data-act="endcall"]'))activeCall.everydayDeclined=true;
@@ -10731,7 +10754,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)everydayCa
 const everydayBeforeRender=render;
 render=function(previous){
  const out=everydayBeforeRender(previous);
- if(everydayCallReady()&&!activeCall&&!busy.size&&!srcSmsBusy.size&&s.everydayCalls?.pending?.some(x=>x.at<=everydayCallNow()))everydayCallTimerSoon();
+ if(activeCall?.everydayIncoming&&!activeCall.connected&&!document.getElementById('gameIncomingCall'))showIncomingGameCall();
+ if(everydayCallReady()&&!activeCall&&s.everydayCalls?.pending?.some(x=>x.at<=everydayCallNow()))everydayCallTimerSoon();
  return out;
 };
 const everydayBeforeContext=characterContext;
