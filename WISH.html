@@ -2737,6 +2737,8 @@ function wishChatPriority(id,room){
   ' 짧게 받으면 충분한 말에는 인사·공감·조언을 끼워 넣지 않고 마침표만 덧붙이기 위해 문장을 만들지도 않는다. 첫마디와 말끝이 앞 답장이랑 겹치면 그대로 반복하지 않는다. 갑자기 높임이나 친밀도를 바꾸지 않는다. 질문이 구체적이면 그 내용에는 제대로 답한다.\n';
 }
 async function characterGem(target,text,room,callTurns=[]){
+ const rememberedPlan=wishPlanReadReply(target,room,text);
+ if(rememberedPlan)return rememberedPlan;
  const context=characterContext(target,room,text);
  const groundedPhone=groundedCallModelTurn(target,room,text), phoneState=s;
  context.activeHistoryKey=room==='kakao'?'chat':room==='call'?'currentCall':isDirectMessageApp(room)?'dm':room;
@@ -5724,12 +5726,7 @@ function currentPlaceInvitation(id,line,channel,old){
  return plan.confirmation;
 }
 function planDialogue(id,text,channel){
- // A question about a past appointment is not a request to change the current one.
- const recalledPlan=/(?:지난번|지난주|지난달|예전|전에|어제|그저께|그때|그날|\bDAY\s*\d|\d+\s*일\s*(?:전|차))/iu.test(text)&&
-  /약속|(?:어디|몇\s*시|언제).{0,12}(?:만났|봤|보기로)|(?:만났|보기로).{0,12}(?:어디|몇\s*시|언제)/u.test(text)&&
-  /[?？]|(?:언제|어디|몇\s*시|기억|였|였던|었지|했었|했는데)/u.test(text)&&
-  !/(?:지금부터|앞으로|다음부터)|(?:미뤄|옮겨|바꿔|취소해|잡아|정해)\s*(?:줘|주|주세요|요|달라)/u.test(text);
- if(recalledPlan)return '';
+ if(wishPlanReadQuery(text))return '';
  const r=s.rel[id];
  if(!r||!s.met||!privateRoutes[id]||!privatePlanRooms.includes(channel))return '';
  const line=String(text||'').normalize('NFKC').trim(),clean=line.replace(/[.!~…ㅎㅋ\s]+$/u,'').trim();
@@ -5804,7 +5801,8 @@ function planDialogue(id,text,channel){
  const namedVenue=venue&&((draft?.immediate&&/^(?:저|나|나는|저는)?\s*(?:숙소\s*(?:앞|입구)|카페|공원|식당)(?:이야|이에요|입니다|에\s*있(?:어|어요))$/u.test(clean))||/^(?:(?:숙소\s*(?:앞|입구|로비|근처)?|공원|카페|식당)(?:에서|으로|로|에)?\s*)(?:이요|요|어때요|괜찮아요)?[?？]?$/u.test(clean));
  const justDate=exactDay!==null&&!!(draft||offer)&&
   /^(?:(?:그럼|그러면)[,\s]*)?(?:\d{1,4}\s*(?:[-/.년월일]\s*)?){1,3}(?:일)?\s*(?:에|로|이요|요|어때요|괜찮아요)?[?？]?$/u.test(clean);
- const moveTime=old&&ref&&hasTime;
+ // A time written in a question or echoed from chat is not consent to move it.
+ const moveTime=old&&ref&&hasTime&&/(?:시(?:\s*(?:반|\d{1,2}\s*분))?|:\d{2})\s*(?:으)?로\s*(?:해(?:요|줘|주세요)?|하자|할까요|할까|할래요?|부탁해요?|요)?[?？.!~…\s]*$/u.test(line);
  if(!(invite&&anchor||change||moveTime||justDate||draftAnswer&&(shortSlot||namedVenue||periodAnswer||hasTime&&venue)||(seesOffer||ref&&offer)&&shortSlot))return '';
  if(/못\s*(?:가|만나)|안\s*(?:가|만나)|취소|말고\s*(?:만나지|보지)|만약|어디서\s*(?:먹|만나)/u.test(line))return '';
  if(cannotBook)return '지금은 둘이 약속 잡기 조금 어려워요.';
@@ -11127,12 +11125,76 @@ function wishMemoryRecordKind(row){
  if(row.audience==='public_only')return 'public';
  return '';
 }
+// Read-only appointment questions must not run any booking or story decision handler.
+function wishPlanReadQuery(input){
+ const q=String(input||'').normalize('NFKC').trim();
+ const topic=/약속|(?:언제|몇\s*시|어디).{0,26}(?:만났|봤|보기로|만나기로|뵀|보기로)|(?:만났|봤|보기로|만나기로|뵀).{0,26}(?:언제|몇\s*시|어디)/u.test(q);
+ if(!topic)return null;
+ const request=/(?:미루|미뤄|앞당기|앞당겨|바꾸|바꿔|옮기|옮겨|변경|취소|다시\s*잡|새로\s*잡|다시\s*정|조정)\s*(?:해\s*)?(?:줘|주세요|달라|줄래|주실래|자|하자|기로|할래|할까요|주세요|해요|요)?[?？.!~…\s]*$/u;
+ const asksRecall=/(?:였|었지|했었|했지|했나요|했어|했는지|였는지|맞았|기억|뭐였|이었|었던|맞지|맞죠|맞아요|아니었)/u.test(q);
+ if(!asksRecall&&(request.test(q)||/(?:만나자|만날래(?:요)?|약속\s*잡(?:자|을까(?:요)?|아줘|아주세요)|보기로\s*하자|보자|봐요|뵐까요|으로\s*해요|시로\s*할까(?:요)?)[?？.!~…\s]*$/u.test(q)))return null;
+ const date=wishMemoryAskDays(q);
+ const historical=/아까|방금|지난\s*(?:번|주|달)|저번|예전|전에|어제|그저께|그제|그날|그때|처음|옛날/u.test(q);
+ if(!asksRecall&&!/[?？]|언제|몇\s*시|어디|맞는지/u.test(q))return null;
+ if(!historical&&!date.days.length&&!date.strict&&!asksRecall)return null;
+ return {q,date,historical};
+}
+function wishPlanReadReply(id,room,text){
+ if(!memberIds.has(id)||!wishMemoryPrivate.has(room))return '';
+ const read=wishPlanReadQuery(text);
+ if(!read)return '';
+ const {q,date,historical}=read;
+ let days=date.days;
+ if(!days.length&&date.strict)return '어느 날짜 약속 말하는 거예요?';
+ if(!days.length&&/아까|방금/u.test(q))days=[s.day];
+ if(!days.length&&!historical){
+  // A normal confirmation question can use the current appointment without changing it.
+  const current=bookedPlan(id);
+  if(current)return spokenPlan(current)+'에서 보기로 했어요.';
+ }
+ const dated=(d,m)=>days.includes(d)&&(!(/아까|방금/u.test(q)&&d===s.day)||m<=s.min);
+ const choices=new Map(),matches=[];
+ for(const h of s.wishSharedPlanHistory||[]){
+  if(h.member!==id||!dated(h.planDay,h.planMin)||!wishMemoryMoment(wishMemoryDay(h.day),wishMemoryMin(h.min)))continue;
+  choices.set(h.planDay+':'+h.planMin,{day:h.planDay,min:h.planMin,choice:h.choice,state:h.state==='booked'?'이전에 잡았던 시간':h.state});
+ }
+ for(const e of s.events||[])if(e.plan===id&&dated(e.day,e.min))choices.set(e.day+':'+e.min,e);
+ for(const d of s.romance?.dates||[])if(d.member===id&&dated(d.day,d.min)&&Number.isInteger(d.min)){
+  const key=d.day+':'+d.min;
+  if(!choices.has(key))choices.set(key,{...d,state:'만남 완료'});
+ }
+ matches.push(...choices.values());
+ const current=matches.filter(e=>e.state==='booked'||e.state==='만남 완료');
+ const active=current.length?current:matches;
+ const candidate=active.length===1?active[0]:null;
+ if(candidate&&privatePlanLabel(candidate.choice)&&wishMemoryMin(candidate.min)!==null){
+  const e=candidate,d=cal27Date(e.day),venue=privatePlanLabel(e.choice);
+  const hour=Math.floor(e.min/60),minutes=e.min%60;
+  const stamp=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+(hour<12?'오전 ':'오후 ')+(hour%12||12)+'시'+(minutes===30?' 반':minutes?' '+minutes+'분':'');
+  if(e.state==='만남 완료')return stamp+'에 '+venue+'에서 만났어요.';
+  if(e.state==='booked')return stamp+'에 '+venue+'에서 보기로 했어요.';
+  if(e.state==='취소')return stamp+'에 '+venue+'에서 보기로 했는데 취소했어요.';
+  if(e.state==='지나감')return stamp+' 약속은 있었는데 만났다는 기록은 없어요.';
+  if(/변경|조율/u.test(e.state))return '원래 '+stamp+'였는데 그 시간은 바뀌었어요.';
+  return '그때 잡았던 시간은 '+stamp+'였어요.';
+ }
+ // Let the AI interpret less precise references with the matching archive, not mutate a booking.
+ const hits=wishMemoryFind(id,room,q);
+ if(hits.some(h=>h.audience==='same_member'&&(!days.length||days.includes(h.plannedDay??h.day))))return '';
+ return '그 약속은 잘 기억이 안 나요.';
+}
 function wishMemoryAskDays(query){
  const exact=query.match(/\bDAY\s*#?\s*(\d{1,6})\b/iu)||query.match(/(?:게임\s*)?(\d{1,6})\s*일\s*차/u);
  if(exact)return {days:[Number(exact[1])],strict:true};
+ if([...query.matchAll(planDateToken)].length){
+  const day=explicitPlanDay(query);
+  return {days:Number.isSafeInteger(day)?[day]:[],strict:true,calendar:true};
+ }
  if(/그제|그저께/u.test(query))return {days:[s.day-2],strict:false};
  if(/어제|전날/u.test(query))return {days:[s.day-1],strict:false};
  if(/오늘|방금/u.test(query))return {days:[s.day],strict:false};
+ if(/모레/u.test(query))return {days:[s.day+2],strict:false};
+ if(/내일/u.test(query))return {days:[s.day+1],strict:false};
  const distant=query.match(/(\d{1,3})\s*일\s*전/u);
  return {days:distant?[s.day-Number(distant[1])]:[],strict:!!distant};
 }
@@ -11146,7 +11208,9 @@ function wishMemoryQueryTerms(query,id,room,records){
 }
 function wishMemoryFind(id,room,query,records=wishMemoryRecords(id)){
  if(!memberIds.has(id)||(!wishMemoryPrivate.has(room)&&room!=='public')||!query?.trim())return [];
- const date=wishMemoryAskDays(query),types=wishMemoryKinds(query);
+ const read=wishPlanReadQuery(query),date=read?.date||wishMemoryAskDays(query),types=wishMemoryKinds(query);
+ if(read&&!date.days.length&&!date.strict&&/아까|방금/u.test(query))date.days=[s.day];
+ if(read&&date.days.length)date.strict=true;
  const {main,anchor}=room==='public'?{main:wishMemoryWords(query),anchor:[]}:wishMemoryQueryTerms(query,id,room,records);
  const exactSource=/카톡|카카오톡/u.test(query)?'kakao':/문자|아이메세지|아이메시지/u.test(query)?'sms':/인스타.{0,3}(?:DM|디엠)|인스타로/iu.test(query)?'instagram':/(?:X|트위터).{0,3}(?:DM|디엠)/iu.test(query)?'x':/대면|얼굴 보고/u.test(query)?'scene':'';
  const asksOld=/예전|전에|기억|지난|처음|옛날|며칠\s*전|그때|그날|DAY\s*\d|\d\s*일\s*차/u.test(query);
@@ -11154,8 +11218,11 @@ function wishMemoryFind(id,room,query,records=wishMemoryRecords(id)){
  const queryGrams=main.map(token=>[token,wishMemoryGrams(token)]);
  const ranked=[];
  for(const row of records){
-  const dayMatch=date.days.includes(row.day)||date.days.includes(row.planDay);
+  // Appointment rows carry both the day a change was recorded and the date of the appointment.
+  const dayMatch=read&&row.planDay?date.days.includes(row.planDay):date.days.includes(row.day)||date.days.includes(row.planDay);
+  if(read&&row.planDay&&(/아까|방금/u.test(query)&&row.planDay===s.day&&wishMemoryMin(row.planTime)>s.min||read.historical&&!date.days.length&&row.planDay>s.day))continue;
   if(date.strict&&!dayMatch)continue;
+  if(read&&row.kind==='literal'&&row.content==='플레이어: '+wishMemoryText(query,390))continue;
   const kind=wishMemoryRecordKind(row),words=new Set(wishMemoryWords(row.content)),body=row.content.toLowerCase();
   let exact=0,fuzzy=0;
   for(const [token,grams] of queryGrams){
@@ -11207,6 +11274,8 @@ characterContext=function(id,room,text){
  if(memberIds.has(id)&&wishMemoryPrivate.has(room)){
   const hits=wishMemoryFind(id,room,text);
   if(hits.length)c.memoryRecall=hits;
+  const planRead=wishPlanReadQuery(text);
+  if(planRead)c.appointmentRecall={readOnly:true,requestedGameDays:planRead.date.days,historical:planRead.historical};
  }
  return c;
 };
@@ -11214,7 +11283,12 @@ const wishMemoryBeforeRules=characterRules;
 characterRules=function(id,room,allowPlayful){
  const base=wishMemoryBeforeRules(id,room,allowPlayful);
  if(!memberIds.has(id)||!wishMemoryPrivate.has(room))return base;
- return base+'\n[보관 기록 검색] memoryRecall은 지금 대화하는 멤버와 직접 주고받은 내용 및 관련 공개 기록만, 저장된 날짜 전체에서 현재 화제에 맞춰 선별한 자료다. 긴 옛 기록도 직접 물으면 다시 이어서 답할 수 있다. 말한 사람·날짜·앱·자료 종류를 구분한다. 발언 기록은 당시 한 말이지, 말 안의 주장까지 실제 사건이라는 증명은 아니다. 캘린더의 현재 약속, 과거 제안, 취소, 참석 완료를 구분하고 날짜가 바뀐 경우에는 최신 확정 기록을 우선한다. 부재중은 전화를 걸었지만 통화하지 않은 기록이다. 첨부 사진의 존재만으로 찍힌 내용이나 장소를 추측하지 않는다. 주문했다고 말한 것과 실제로 상대가 받은 것, 일정표와 실제 참석, 공개 기사와 사실을 구분한다. 지금 사용자가 정정한 내용을 오래된 기록보다 우선하고, 확인할 수 없는 건 모른다고 한다. 기록 종류나 검색 과정을 답에 늘어놓지 말고 기억한 사실만 자연스럽게 이어서 말한다.';
+ return base+'\n[보관 기록 검색] memoryRecall은 지금 대화하는 멤버와 직접 주고받은 내용 및 관련 공개 기록만, 저장된 날짜 전체에서 현재 화제에 맞춰 선별한 자료다. 긴 옛 기록도 직접 물으면 다시 이어서 답할 수 있다. 말한 사람·날짜·앱·자료 종류를 구분한다. 발언 기록은 당시 한 말이지, 말 안의 주장까지 실제 사건이라는 증명은 아니다. 캘린더의 현재 약속, 과거 제안, 취소, 참석 완료를 구분한다. appointmentRecall이 있으면 단순 확인이므로 예약·변경을 약속하지 않는다. 질문한 날짜의 기록을 우선하고 일치하는 근거가 없으면 다른 날짜의 약속으로 대신 답하지 않는다. 부재중은 전화를 걸었지만 통화하지 않은 기록이다. 첨부 사진의 존재만으로 찍힌 내용이나 장소를 추측하지 않는다. 주문했다고 말한 것과 실제로 상대가 받은 것, 일정표와 실제 참석, 공개 기사와 사실을 구분한다. 지금 사용자가 정정한 내용을 오래된 기록보다 우선하고, 확인할 수 없는 건 모른다고 한다. 기록 종류나 검색 과정을 답에 늘어놓지 말고 기억한 사실만 자연스럽게 이어서 말한다.';
+};
+const wishMemoryBeforePlanRecall=scriptedDialogue;
+scriptedDialogue=function(id,text,room,currentIncluded=true){
+ if(memberIds.has(id)&&wishMemoryPrivate.has(room)&&wishPlanReadQuery(text))return wishPlanReadReply(id,room,text);
+ return wishMemoryBeforePlanRecall(id,text,room,currentIncluded);
 };
 const wishMemoryLastBook=bookOffer;
 bookOffer=function(id,offer){
