@@ -2553,7 +2553,17 @@ function refreshGroupMentions(input){
  box.hidden=!people.length;
  box.innerHTML=people.length?'<div style="display:flex;gap:6px;flex-wrap:wrap">'+people.map(p=>'<button type="button" data-group-mention="'+p.id+'" style="min-height:36px;padding:5px 9px;border:1px solid #b6c9d5;border-radius:10px;background:#fff;color:#172431;font:inherit">@'+esc(p.label)+'</button>').join('')+'</div>':'';
 }
+function asksPlayerLocationInScene(out){
+ const unquoted=wishActorChunks(out).filter((_,i)=>i%2===0).join(' ');
+ const where=/^(?:(?:네|어|응|그런데|근데|그럼|그래서|잠깐만|혹시|지금|아직|어느 쪽에)\s*[,，]?\s*)*(?:(?:매니저님|너|넌|너는)\s*[,，]?\s*(?:지금\s*)?)?(?:어디\s*(?:에\s*)?(?:계세(?:요)?|계셔(?:요)?|계신(?:지|가)|계시(?:나요|죠|는지)|있(?:어(?:요)?|어요|니|나요|는지|죠)|야(?=$|[.!?？！~\s])|예요|에요|갔(?:어|어요))|어딨어(?:요)?|어느\s*쪽에\s*(?:계세요|있어요))/u;
+ const player=new RegExp('^'+String(playerName()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:[이가은는]|\\s*님)?\\s*[,，]?\\s*','u');
+ return unquoted.split(/(?<=[.!?。？！])\s*|\n/u).some(clause=>{
+  const text=clause.trim().replace(player,'');
+  return where.test(text)&&!/(?:어디에\s*있(?:어도|어야)|계신지\s*(?:알고|봤|들었|기억)|있는지\s*(?:알고|봤|들었|기억)|라고\s*(?:했|하|물었)|어디\s*갔(?:던|었))/u.test(text);
+ });
+}
 function validateCharacter(out,target,room,text){if(memberIds.has(target)&&privatePlanRooms.includes(room)){
+  if(room==='scene'&&asksPlayerLocationInScene(out))return '지금 서로 마주 보고 있으니 플레이어가 어디에 있는지 묻지 않고, 방금 한 말에 직접 답하기';
   const conflict=privateLocationConflict(target,out);if(conflict)return conflict;
  const arrivalOrder=/(?:벌써|이미|먼저|아까).{0,32}(?:도착한\s*거|도착했|와\s*(?:있|계)|왔(?:어|어요|나요))[^\n]{0,70}(?:저(?:가|는|도)|제(?:가|일)|나(?:는|도)|내가).{0,12}먼저.{0,16}(?:도착|갈|가겠)/u;
  if(arrivalOrder.test(out))return '상대가 벌써 도착했다고 한 뒤 자신이 먼저 도착한다고 말하지 않기. 불확실한 상대 위치는 지어내지 않기';
@@ -2683,6 +2693,7 @@ function wishChatPriority(id,room){
 }
 async function characterGem(target,text,room,callTurns=[]){
  const context=characterContext(target,room,text);
+ if(room==='scene')context.currentEncounter={mode:'face_to_face',samePlace:true,place:s.loc};
  if(memberIds.has(target)&&privatePlanRooms.includes(room)){
   context.currentMemberLocation=privateLocationFact(target);
   context.currentPlayerLocation=s.loc;
@@ -2715,7 +2726,8 @@ async function characterGem(target,text,room,callTurns=[]){
  for(let attempt=0;attempt<2;attempt++){
   const remaining=deadline-Date.now();
   if(remaining<2000)throw aiError('TIMEOUT','AI 응답 시간 초과');
-  const instruction=rules+voiceLast+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
+  const sceneRule=room==='scene'?'\n[현재 대면] 지금은 전화나 메시지가 아니라 두 사람이 같은 장소에서 서로 마주 보고 말하는 중이다. currentEncounter가 이전 앱의 위치 질문이나 약속보다 우선한다. 상대가 어디 있는지, 어디로 오거나 언제 도착할지 묻지 않는다. 이름만 부르면 그 자리에서 들은 말에 자연스럽게 반응한다. 다른 물건의 위치나 다음 만남은 질문의 대상이 그것일 때만 이야기한다.':'';
+  const instruction=rules+voiceLast+sceneRule+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
   const j=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:'게임 상태와 과거 대화 (참고 데이터): '+contextText},{text:playerName()+'의 현재 발언: '+text}]}],generationConfig:{maxOutputTokens:attempt?2600:1800,temperature:.75}},remaining,{retry:!attempt});
   const candidate=j.candidates?.[0],block=j.promptFeedback?.blockReason;
   if((block&&block!=='BLOCK_REASON_UNSPECIFIED')||['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION','IMAGE_SAFETY'].includes(candidate?.finishReason)){
