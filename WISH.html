@@ -641,6 +641,16 @@ ul.member-map-list{padding:0;list-style:none}
 .bond-group dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:8px 0;border-top:1px solid #edeef0;font-size:14px}
 .bond-group dt{word-break:keep-all}.bond-group dd{margin:0;white-space:nowrap;font-weight:650;font-variant-numeric:tabular-nums}
 .bond-group dd small{font-weight:400;color:#64656d;font-size:11px}
+.bond-group .bond-gauges{display:block}
+.bond-group .bond-gauges>div{display:grid;grid-template-columns:3.1em minmax(0,1fr);align-items:center;gap:10px}
+.bond-gauge{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:10px;text-align:right}
+.bond-gauge-bar{display:block;height:4px;overflow:hidden;border-radius:6px;background:#e9e7ee}
+.bond-gauge-bar i{display:block;height:100%;border-radius:inherit;background:#7767a8}
+.bond-gauge>span:last-child{min-width:4.7em}
+.bond-current{margin:6px 0 1px;color:#64656d;font-size:14px;line-height:1.65}
+.bond-current strong{font-weight:600;color:#202127;margin-left:5px}
+.bond-details summary{cursor:pointer;font-size:15px;font-weight:650;padding:3px 0}
+.bond-details[open] summary{margin-bottom:8px}
 .bond-history{padding:14px var(--kit-inset);color:#202127}
 .bond-history h2{font-size:15px;margin:0 0 5px}
 .bond-history>p{font-size:12px;line-height:1.4;color:#75757d;margin:0 0 8px}
@@ -1750,7 +1760,9 @@ function shiftBond(r,changes){
 function bondTrace(r,key){
  const trace=r?.bondTrace;if(!trace)return 0;
  const elapsed=Math.max(0,s.day*1440+s.min-(Number(trace.at)||0));
- return (Number(trace.values?.[key])||0)*Math.pow(.92,elapsed/1440);
+ const value=Number(trace.values?.[key])||0;
+ // Affection is part of the relationship, not a passing reaction.
+ return key==='affection'?value:value*Math.pow(.92,elapsed/1440);
 }
 function recordBondTrace(r,signal){
  const changes={
@@ -1778,7 +1790,7 @@ function memberScores(member,status=memberCondition(member)){
  const pressure=bondScore(35*moment('pressure')+18*moment('awkward')+bondTrace(r,'pressure'));
  const hurt=bondScore(35*moment('hurt')+62*moment('breakup')+14*moment('mending')+bondTrace(r,'hurt'));
  const closeness=bondScore(Math.max(0,trust)*.55+stage*7+shared+bondTrace(r,'closeness'));
- const affection=bondScore(interest*.5+stage*6+shared+10*moment('warmth')-hurt*.25+bondTrace(r,'affection'));
+ const affection=bondScore(interest*.5+stage*6+shared+bondTrace(r,'affection'));
  const contact=Math.max(r.last||0,last?last.day*1440+(last.min||0):0);
  const daysApart=contact?Math.max(0,(s.day*1440+s.min-contact)/1440):0;
  let satisfaction=50;
@@ -6594,21 +6606,24 @@ function relationshipChangeHistory(r){
  };
  const recent=entries.slice(0,3).map(format).join('');
  const older=entries.slice(3).map(format).join('');
- return `<section class="settings-kit-group bond-history"><h2>최근 관계 변화</h2><p>선택 직후의 변화예요. 시간이 흐르거나 상황이 바뀌면 현재 수치는 달라질 수 있어요.</p>${recent||(entries.length?'':'<p>아직 기록이 없어요.</p>')}${older?`<details><summary>이전 변화 더 보기</summary>${older}</details>`:''}</section>`;
+ return `<section class="settings-kit-group bond-history"><h2>최근 관계 변화</h2><p>대화나 행동 직후에 바뀐 수치예요. 이전 기록은 당시 표시를 그대로 남겨 두었어요.</p>${recent||(entries.length?'':'<p>아직 기록이 없어요.</p>')}${older?`<details><summary>이전 변화 더 보기</summary>${older}</details>`:''}</section>`;
 }
 function memberStatusDetail(m){
- const r=s.rel[m.id]||{},scores=memberScores(m);
+ const r=s.rel[m.id]||{},status=memberCondition(m),scores=memberScores(m,status);
  const phase=s.met?stageNames[r.stage||0]:'첫 만남 전';
  const lastDate=(s.romance?.dates||[]).filter(d=>d.member===m.id).at(-1);
  const moment=lastDate?`<section class="settings-kit-group member-condition"><div><small>최근 약속 · DAY ${Number(lastDate.day)}</small><strong>${esc(lastDate.place)}</strong><p>${esc(lastDate.outcome)}</p>${lastDate.day===s.day&&dateMoments[lastDate.choice]&&!lastDate.decision?btn('대화 열기',`data-act="date-moment" data-id="${m.id}" data-day="${s.day}"`,'secondary'):''}</div></section>`:'';
- const groups=[
-  ['끌림',['호감도','애정','매력','호기심','설렘','그리움']],
-  ['둘 사이',['신뢰','친밀감','편안함','데이트 만족도']],
-  ['불편한 감정',['의심','경계심','부담감','서운함','어색함','아쉬움']],
-  ['컨디션',['기분','몸 상태']]
- ];
- const rows=groups.map(([title,labels])=>`<section class="settings-kit-group bond-group"><h2>${title}</h2><dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl></section>`).join('');
- return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>나와의 관계</small><strong>${phase}</strong></div></div></section>${rows}
+ const rows=labels=>`<dl>${labels.map(label=>`<div><dt>${label}</dt><dd>${scores[label]} <small>/ 100</small></dd></div>`).join('')}</dl>`;
+ const gauges=['호감도','애정','매력','신뢰'].map(label=>`<div>
+  <dt>${label}</dt>
+  <dd class="bond-gauge"><span class="bond-gauge-bar" aria-hidden="true"><i style="width:${bondScore(scores[label])}%"></i></span><span>${scores[label]} <small>/ 100</small></span></dd>
+ </div>`).join('');
+ return `<section class="settings-kit-group member-heart"><div class="member-status-identity">${av(m.id,'kakao',true)}<div><small>${esc(m.n)}</small><strong>${phase}</strong></div></div></section>
+ <section class="settings-kit-group bond-group"><h2>관계</h2><dl class="bond-gauges">${gauges}</dl></section>
+ <section class="settings-kit-group bond-group"><h2>지금 상태</h2><p class="bond-current">기분 <strong>${esc(status.mood.label)}</strong><br>몸 상태 <strong>${esc(status.body)}</strong></p></section>
+ <details class="settings-kit-group bond-group bond-details"><summary>상세 수치</summary>
+  ${rows(['호기심','친밀감','편안함','데이트 만족도','설렘','그리움','의심','경계심','부담감','서운함','어색함','아쉬움','기분','몸 상태'])}
+ </details>
  ${moment}${relationshipChangeHistory(r)}`;
 }
 function settingsKitRow(r){const d=r.detail?String(r.detail()||''):'';return `<button class="settings-kit-row" ${r.action} ${r.toggle?`role="switch" aria-checked="${!!s.settings.notifications}"`:''} data-settings-name="${esc(r.label+' '+d)}"><span class="settings-kit-icon" style="background:${r.color}">${uiSystemIcon(r.glyph)}</span><span class="settings-kit-text"><span class="settings-kit-name">${esc(r.label)}</span>${r.toggle?`<span aria-hidden="true" class="kit-switch ${s.settings.notifications?'on':''}"><i></i></span>`:`${d?`<span class="settings-kit-value" title="${esc(d)}">${esc(d)}</span>`:''}<span class="settings-kit-arrow">${uiSystemIcon('chevronright')}</span>`}</span></button>`}
