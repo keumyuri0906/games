@@ -1191,8 +1191,9 @@ function notificationArtwork(n){const a=AP[n.app]?n.app:'messages',src=notificat
 function notify(a,t,id,sender){const n={app:a,t,id,sender,at:time()};s.notifs.unshift(n);s.notifs=s.notifs.slice(0,80);toast('알림: '+t,n)}
 function addChat(id,from,text,photo,channel='kakao',quickReplies){
  text=memberAddressText(text,from);
- const open=isOpenChat(id,channel),unread=channel==='kakao'&&from!=='me'&&!open;
- if(unread)restoreKakaoUnread();
+ const open=isOpenChat(id,channel),incoming=from!=='me'&&!open;
+ const unread=incoming&&(channel==='kakao'||isDirectMessageApp(channel));
+ if(unread){if(channel==='kakao')restoreKakaoUnread();else restoreSocialDmUnread();}
  const seq=channel==='kakao'?(s.flags.kakaoDeliverySeq=(Number(s.flags.kakaoDeliverySeq)||0)+1):0;
  chatMessages(id,channel,true).push({from,text,t:time(),day:s.day,...(seq?{kakaoSeq:seq}:{}),...(photo?{photo}:{}),...(quickReplies?.length?{quickReplies}:{}),...(unread?{unread:true}:{})});
  if(channel==='kakao'&&app==='kakao'&&!view)queueKakaoInboxRefresh();
@@ -1224,13 +1225,58 @@ function av(id,kind='kakao',lg=false){const src=imageFor(id,kind);return src?`<i
 function head(title,right='',back=true){return `<div class="nav">${back?'<button class="back" data-back>‹</button>':'<span style="width:29px"></span>'}<b>${esc(title)}</b><span class="right">${right}</span></div>`}
 const content=(h,cl='')=>`<div class="content ${cl}">${h}</div>`;const row=(h,sub='',action='',left='')=>`<button class="row" ${action}>${left}<span class="grow"><strong>${esc(h)}</strong>${sub?`<div class="small">${esc(sub)}</div>`:''}</span><span class="chev">›</span></button>`;const panel=h=>`<div class="panel">${h}</div>`;const section=t=>`<div class="section">${esc(t)}</div>`;const btn=(t,act,cls='')=>`<button class="btn ${cls}" ${act}>${esc(t)}</button>`;const empty=t=>`<div class="empty">${esc(t)}</div>`;const field=(label,html)=>`<div class="field"><label>${esc(label)}</label>${html}</div>`;
 function tabs(items){return '<div class="tabs">'+items.map(([v,t,i])=>`<button class="tab ${view===v?'sel':''}" data-view="${v}">${svg(i)}${t}</button>`).join('')+'</div>'}
+function isSocialDmNotification(app,id){
+ return isDirectMessageApp(app)&&memberIds.has(String(id));
+}
+function restoreSocialDmUnread(){
+ if(s.flags.socialDmUnreadReady)return false;
+ for(const note of s.notifs){
+  if(!isSocialDmNotification(note.app,note.id))continue;
+  const id=String(note.id), prefix=String(note.t||'').indexOf(' · ');
+  const preview=prefix<0?String(note.t||''):String(note.t).slice(prefix+3);
+  const turn=chatMessages(id,note.app).findLast(item=>item.from===id&&(!note.at||item.t===note.at)&&(item.text||'사진')===preview);
+  if(turn)turn.unread=true;
+ }
+ s.flags.socialDmUnreadReady=true;
+ return true;
+}
+function socialDmRoomUnread(app,id){
+ return unreadMessageCount(chatMessages(id,app));
+}
+function socialAppBadgeCount(app,notes){
+ restoreSocialDmUnread();
+ const messages=M.reduce((sum,m)=>sum+socialDmRoomUnread(app,m.id),0);
+ const publicNotes=notes.filter(note=>!isSocialDmNotification(app,note.id)&&(!note.id||(app==='x'&&s.posts.some(post=>String(post.id)===String(note.id)&&!post.deleted))));
+ return messages+publicNotes.length;
+}
+function clearNotificationCenter(){
+ // Clearing banners does not mark their underlying messages read.
+ restoreKakaoUnread();restoreSmsUnread();readBubbleNotifications('', '');restoreSocialDmUnread();
+ s.notifs=[];save();render();iosLock(app==='lock');
+}
+function openGameNotification(note){
+ const a=note.app;
+ if(a==='messages')restoreSmsUnread();
+ const id=a==='bubble'?bubbleNoteMember(note):note.id;
+ iosUI.mode='';closeSheet();
+ if(a==='kakao'&&id)go(a,'chat',id);
+ else if(a==='bubble'&&id)go(a,'member',id);
+ else if(a==='messages'&&id)go(a,'thread',id);
+ else if(isSocialDmNotification(a,id)&&chatMessages(String(id),a).length)go(a,'dm-thread',String(id));
+ else if(a==='x'&&id&&visibleXPost(String(id)))go(a,'thread',String(id));
+ else if(AP[a])go(a);
+ else go('home');
+}
 function markAppNotificationsRead(a,v,id){
  if(a==='home'||a==='lock')return false;
  if(a==='bubble')return readBubbleNotifications(v,id);
  if(a==='kakao')return readKakaoNotifications(v,id);
  if(a==='messages')return readSmsNotifications(v,id);
- const remaining=s.notifs.filter(n=>n.app!==a||(isDirectMessageApp(a)&&n.id&&(v!=='dm-thread'||n.id!==id)));
- if(remaining.length===s.notifs.length)return false;
+ const social=isDirectMessageApp(a);
+ let changed=social&&restoreSocialDmUnread();
+ if(social&&v==='dm-thread'&&memberIds.has(id))changed=!!takeFirstUnread(chatMessages(id,a))||changed;
+ const remaining=s.notifs.filter(n=>n.app!==a||(isSocialDmNotification(a,n.id)&&socialDmRoomUnread(a,String(n.id))>0));
+ if(remaining.length===s.notifs.length)return changed;
  s.notifs=remaining;
  return true;
 }
@@ -3687,7 +3733,7 @@ async function action(b){let a=b.dataset.act,id=b.dataset.id,t=b.dataset.text;sw
  case 'disconnect-sync':stopSharedSave();closeSheet();render();break;
  case 'sync-now':closeSheet();if(!sharedSaveMode())break;if(cloudReady){cloudDirty=true;await cloudFlush()}else await cloudStart();break;
  case 'reset':openSheet(`<h2>게임 초기화</h2><p>모든 진행 기록, 내 프로필, 사진첩 데이터가 지워집니다.</p>${btn('초기화 확인','data-act="resetok"','danger')}`);break;case 'resetok':s=initial();save();closeSheet();go('home');break;case 'dating':{let r=s.rel[id];if(r){r.stage=4;r.coupleDay=s.day;r.memory.push('서로 연애에 동의했다. 이 사실은 다른 멤버에게 알려지지 않았다.');addChat(id,id,'우리 둘만 아는 거로 하자.');s.events.push({day:s.day,min:s.min,t:'연애 시작 · '+name(id),where:'개인 비밀 일정'});save();closeSheet();render()}break}default:toast('아직 구현되지 않은 동작')} }
-$('phone').addEventListener('click',e=>{let b=e.target.closest('button,[data-act]');if(!b){if(e.target.classList.contains('overlay'))closeSheet();return}if(b.id==='homeGesture'){closeSheet();if(activeCall)endCall();go('home');history=[];return}if(b.hasAttribute('data-close')){closeSheet();return}if(b.hasAttribute('data-back')){back();return}if(b.dataset.notif){let a=b.dataset.notif,id=b.dataset.id;closeSheet();if(a==='kakao'&&id)go(a,'chat',id);else if(a==='bubble'&&id)go(a,'member',id);else if(a==='messages'&&id)go(a,'thread',id);else if(isDirectMessageApp(a)&&id)go(a,'dm-thread',id);else go(a);return}if(b.dataset.go){closeSheet();go(b.dataset.go);return}if(b.dataset.chat){closeSheet();go('kakao','chat',b.dataset.chat);return}if(b.dataset.sub!==undefined){sub(b.dataset.sub,b.dataset.id||'');return}if(b.dataset.view!==undefined){sub(b.dataset.view);return}if(b.dataset.act)Promise.resolve(action(b)).catch(e=>toast('동작 오류: '+e.message))});
+$('phone').addEventListener('click',e=>{let b=e.target.closest('button,[data-act]');if(!b){if(e.target.classList.contains('overlay'))closeSheet();return}if(b.id==='homeGesture'){closeSheet();if(activeCall)endCall();go('home');history=[];return}if(b.hasAttribute('data-close')){closeSheet();return}if(b.hasAttribute('data-back')){back();return}if(b.dataset.notif){const a=b.dataset.notif,id=b.dataset.id;iosOpenNotification(s.notifs.find(note=>note.app===a&&String(note.id||'')===String(id||''))||{app:a,id});return}if(b.dataset.go){closeSheet();go(b.dataset.go);return}if(b.dataset.chat){closeSheet();go('kakao','chat',b.dataset.chat);return}if(b.dataset.sub!==undefined){sub(b.dataset.sub,b.dataset.id||'');return}if(b.dataset.view!==undefined){sub(b.dataset.view);return}if(b.dataset.act)Promise.resolve(action(b)).catch(e=>toast('동작 오류: '+e.message))});
 $('phone').addEventListener('input',e=>{if(e.target.id==='chatInput'&&!e.isComposing)refreshGroupMentions(e.target)});
 $('phone').addEventListener('compositionend',e=>{if(e.target.id==='chatInput')refreshGroupMentions(e.target)});
 $('phone').addEventListener('keydown',e=>{if(e.target.id==='chatInput'&&e.key==='Escape'&&$('groupMentionList'))$('groupMentionList').hidden=true});
@@ -3742,7 +3788,7 @@ function appArtwork(a){
 
 icon=function(a){
  const notes=s.notifs.filter(n=>n.app===a);
- let count=notes.length;
+ let count=isDirectMessageApp(a)?socialAppBadgeCount(a,notes):notes.length;
  if(a==='bubble')count=bubbleUnreadCount()+(s.flags.bubbleUnreadReady?0:notes.filter(n=>!n.id).length);
  if(a==='kakao'&&s.flags.kakaoUnreadReady)count=kakaoUnreadCount();
  if(a==='messages'&&s.flags.smsUnreadReady)count=unreadMessageCount(srcSmsRows());
@@ -4848,7 +4894,7 @@ function iosLock(locked=app==='lock'){iosUI.returnMode=locked?'lock':'notificati
 function iosPin(){iosUI.digits='';iosUI.wrong=false;iosLayer('pin',`<div class="ios-wallpaper"></div>${iosStatus(true)}<div class="ios-pin-island">${iosSvg('lock')}<span style="color:#91e9a0">${iosSvg('face')}</span></div><div class="ios-pin-title" id="iosPinTitle">암호 입력</div><div class="ios-dots" id="iosPinDots">${'<i></i>'.repeat(4)}</div><div class="ios-keypad">${'123456789'.split('').map((n,i)=>`<button class="ios-key" data-ios="pin-digit" data-digit="${n}"><b>${n}</b>${['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ'][i]?`<small>${['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ'][i]}</small>`:''}</button>`).join('')}<span></span><button class="ios-key" data-ios="pin-digit" data-digit="0"><b>0</b></button><span></span></div><div class="ios-pin-bottom"><button data-ios="emergency">긴급 상황</button><button id="iosPinCancel" data-ios="pin-cancel">취소</button></div>`)}
 function iosPinPaint(){const title=$('iosPinTitle'),dots=$('iosPinDots');if(!dots)return;title.textContent=iosUI.wrong?'암호가 올바르지 않습니다':'암호 입력';[...dots.children].forEach((x,i)=>x.classList.toggle('filled',i<iosUI.digits.length));$('iosPinCancel').textContent=iosUI.digits?'삭제':'취소'}
 function iosClose(){iosUI.mode='';iosUI.digits='';iosUI.pending=null;closeSheet();if(app==='lock')iosLock(true)}
-function iosOpenNotification(n){const a=n.app;if(a==='messages')restoreSmsUnread();const id=a==='bubble'?bubbleNoteMember(n):n.id;iosUI.mode='';closeSheet();if(a==='kakao'&&id)go(a,'chat',id);else if(a==='bubble'&&id)go(a,'member',id);else if(a==='messages'&&id)go(a,'thread',id);else if(isDirectMessageApp(a)&&id)go(a,'dm-thread',id);else if(AP[a])go(a);else go('home')}
+function iosOpenNotification(n){openGameNotification(n)}
 function iosFinishPin(){const pending=iosUI.pending;if(pending)suspendedScreen=null;iosUI.pending=null;iosUI.mode='';iosUI.digits='';closeSheet();if(pending?.notification)iosOpenNotification(pending.notification);else if(pending?.app)go(pending.app);else if(resumeHardwareScreen())return;else go('home');history=[]}
 function iosCircle(key,g,col,r,extra=''){return `<button class="ios-glass ios-cc-circle ${iosUI.flags[key]?'on':''} ${extra}" ${col?`style="grid-column:${col};grid-row:${r}"`:''} data-ios="cc-toggle" data-key="${key}" aria-label="${key}">${iosSvg(g)}</button>`}
 function iosLinkCircle(key,g,col,r,extra=''){return `<button class="ios-glass ios-cc-circle ${extra}" style="grid-column:${col};grid-row:${r}" data-ios="cc-link" data-key="${key}" aria-label="${key}">${iosSvg(g)}</button>`}
@@ -4874,7 +4920,7 @@ const iosOldRender=render;render=function(){iosOldRender();$('phone').classList.
 // Intercept only the new phone surfaces; original app events continue unchanged.
 $('phone').addEventListener('click',e=>{const b=e.target.closest('[data-ios]');if(!b){if(app==='lock'&&e.target.closest('#homeGesture')){e.preventDefault();e.stopImmediatePropagation();iosPin()}return}e.preventDefault();e.stopImmediatePropagation();const k=b.dataset.ios, key=b.dataset.key;
  if(k==='capture'){iosClose();capturePhone();return}if(k==='unlock'){iosPin();return}if(k==='close'){iosClose();return}if(k==='pin-digit'){if(iosUI.digits.length>=4)return;iosUI.wrong=false;iosUI.digits+=b.dataset.digit;iosPinPaint();if(iosUI.digits.length===4){if(iosUI.digits===iosPIN()){iosFinishPin()}else{iosUI.wrong=true;iosUI.digits='';iosPinPaint()}}return}if(k==='pin-cancel'){if(iosUI.digits){iosUI.digits=iosUI.digits.slice(0,-1);iosPinPaint()}else {iosUI.pending=null;iosLock(app==='lock')}return}if(k==='emergency'){toast('게임 화면입니다. 실제 긴급 통화는 휴대폰에서 이용하세요.');return}
- if(k==='notification'){const n=s.notifs[Number(b.dataset.index)];if(n){if(app==='lock'){iosUI.pending={notification:n};iosPin()}else iosOpenNotification(n)}return}if(k==='clear-notifs'){s.notifs=[];save();iosLock(app==='lock');return}if(k==='camera'){if(app==='lock'){iosUI.pending={app:'camera'};iosPin()}else{iosUI.mode='';closeSheet();go('camera')}return}if(k==='flash'){iosFlash();return}if(k==='flash-off'){b.closest('.ios-flash')?.remove();return}if(k==='media'){toast('재생 중인 게임 미디어가 없어요.');return}if(k==='calc-digit'){iosCalcPress(key);return}
+ if(k==='notification'){const n=s.notifs[Number(b.dataset.index)];if(n){if(app==='lock'){iosUI.pending={notification:n};iosPin()}else iosOpenNotification(n)}return}if(k==='clear-notifs'){clearNotificationCenter();return}if(k==='camera'){if(app==='lock'){iosUI.pending={app:'camera'};iosPin()}else{iosUI.mode='';closeSheet();go('camera')}return}if(k==='flash'){iosFlash();return}if(k==='flash-off'){b.closest('.ios-flash')?.remove();return}if(k==='media'){toast('재생 중인 게임 미디어가 없어요.');return}if(k==='calc-digit'){iosCalcPress(key);return}
  if(k==='cc-toggle'){iosUI.flags[key]=!iosUI.flags[key];if(key==='focus'){s.settings.notifications=!iosUI.flags.focus;save()}if(key==='airplane'&&iosUI.flags.airplane){iosUI.flags.wifi=false;iosUI.flags.cellular=false}iosControl();return}
  if(k==='cc-link'){if(key==='flash'){iosFlash();return}if(key==='calc'){if(app==='lock'){iosUI.pending=null;iosPin();return}calcLeft=null;calcOp='';calcFresh=true;iosCalc();return}if(['shazam','waveform'].includes(key)){toast('게임 내 미디어 연결 기능은 제공되지 않아요.');return}if(key==='lock'){iosUI.mode='';closeSheet();go('lock');return}if(app==='lock'){iosUI.pending={app:key==='profile'?'settings':key==='appsearch'?'home':key};iosPin();return}iosUI.mode='';closeSheet();if(key==='appsearch'){action({dataset:{act:'appsearch'}});return}go(key==='profile'?'settings':key);return}
 },true);
@@ -7530,7 +7576,7 @@ function renderDirectInbox(channel){
   .filter(({member,last})=>last||followsMember(channel,member.id))
   .sort((a,b)=>(b.last?.day||0)-(a.last?.day||0)||(b.last?.t||'').localeCompare(a.last?.t||'')):[];
  const items=threads.map(({member,last})=>{
-  const unread=s.notifs.some(n=>n.app===channel&&n.id===member.id);
+  const unread=socialDmRoomUnread(channel,member.id)>0;
   const preview=last?(last.from==='me'?'나 · ':'')+(last.text||'사진'):'메시지 보내기';
   const stamp=last?(last.day===s.day?last.t:`${last.day}일차`):'';
   const label=privateMemberAccount(channel,member.id).name;
