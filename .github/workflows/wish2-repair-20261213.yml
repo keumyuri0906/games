@@ -1,0 +1,149 @@
+name: WISH2 verified repair (2026-12-13)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wish2-repair-20261213.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Verify original and apply previously prepared patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object WISH2.html)" = cc497ae6344571a00c7d13a1080d37fc0bd73846
+          cat > "$RUNNER_TEMP/patch-wish2.cjs" <<'WISH2_PATCH_EOF'
+          const fs=require('node:fs');
+          const crypto=require('node:crypto');
+          const path=process.argv[2]||'WISH2.html';
+          const src=fs.readFileSync(path,'utf8');let p=src;
+          function swap(a,b){if(p.split(a).length!==2)throw Error('nonunique: '+a.slice(0,110));p=p.replace(a,()=>b)}
+          function extract(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);if(i<0||j<0)throw Error(a);return s.slice(i,j)}
+          function edit(a,b,fn){const old=extract(p,a,b);swap(old,fn(old))}
+          edit('function wishCallRecordQuery(raw){','function wishCallHistoryAnswer(',x=>x.replace('return {previous:/어제|전날/u.test(line),', 'const day=/그제|그저께/u.test(line)?s.day-2:/어제|전날/u.test(line)?s.day-1:/오늘|아까|방금/u.test(line)?s.day:null;\n return {day,previous:day!==null&&day<s.day,recent:/아까|방금/u.test(line),').replace('missed:/부재중|못\\s*받/u.test(line)}', 'missed:/부재중|못\\s*받/u.test(line),answered:!/부재중|못\\s*받/u.test(line)&&/통화.{0,5}(?:했|한|하셨)/u.test(line)}'));
+          edit('function wishCallHistoryAnswer(','function groundedCallSafeReply(',()=>String.raw`function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
+           if(!memberIds.has(id)||!everydayCallChannels.includes(room))return '';
+           const q=wishCallRecordQuery(raw);
+           if(!q&&!operation)return '';
+           const rows=wishCallHistoryFor(id),now=everydayCallNow();
+           const active=activeCall?.id===id?activeCall:null;
+           const speaker=line=>groundedPhoneRegister(id,room,line);
+           const direction=q?.outgoing?'player_to_member':'member_to_player';
+           const liveMatches=active&&(!q||!q.missed&&!q.previous&&!q.recent&&(!q.outgoing||!active.incoming));
+           if(liveMatches&&active.connected)return speaker('응, 지금 통화 중이에요.');
+           if(liveMatches&&active.incoming&&!active.connected&&document.getElementById('gameIncomingCall'))return speaker('응, 지금 전화 걸었어요. 위에 뜬 화면에서 받으면 돼요.');
+           const matched=rows.filter(c=>c.direction===direction&&(q?.day==null||c.day===q.day)&&(!q?.missed||c.status==='missed'||c.status==='declined')&&(!q?.answered||c.status==='answered'));
+           const newest=matched[0];
+           if(newest){
+            const when=newest.day===s.day?'오늘':newest.day===s.day-1?'어제':newest.day===s.day-2?'그저께':newest.day!==null?(s.day-newest.day)+'일 전':'전에';
+            if(newest.direction==='player_to_member')return speaker(newest.status==='answered'?'응, '+when+' 통화했어요.':'응, '+when+' 저한테 걸었던 기록은 있어요. 통화 연결은 확인이 안 돼요.');
+            const reason=q?.why&&newest.source==='request'?' 전화해 달라고 해서':' 제가';
+            if(newest.status==='answered')return speaker('응, '+when+reason+' 걸었어요. 잠깐 통화했잖아요.');
+            return speaker('응, '+when+reason+' 걸었는데 통화는 안 됐어요.');
+           }
+           const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
+           if(queued&&!q?.previous&&!q?.missed&&!q?.answered&&q?.day==null&&queued.at>=now)return speaker(everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 안 걸었어요.');
+           if(operation)return '';
+           const when=q?.day===s.day?'오늘':q?.day===s.day-1?'어제':q?.day===s.day-2?'그저께':'최근';
+           return speaker(when+' '+(q?.missed?'부재중 전화':q?.answered?'연결된 통화':'전화')+' 기록은 없어요.');
+          }
+          
+          `);
+          swap(' }).slice(0,8);\n}\nfunction wishCallRecordQuery',' }).sort((a,b)=>(b.day??-1)-(a.day??-1)||String(b.time||\'\').localeCompare(String(a.time||\'\'))).slice(0,8);\n}\nfunction wishCallRecordQuery');
+          edit('function wishPlanReadQuery(input){','function wishPlanReadReply(',x=>x.replace('뵀).{0,26}(?:언제|몇\\s*시|어디)/u','뵀).{0,26}(?:언제|몇\\s*시|어디)|(?:보기로|만나기로)\\s*(?:했|한|정했)/u').replace('if(!asksRecall&&(request.test(q)||','if(request.test(q)||').replace(']*$/u.test(q)))return null;',']*$/u.test(q))return null;').replace('if(!asksRecall&&!/[?？]|언제|몇\\s*시|어디|맞는지/u.test(q))return null;\n if(!historical&&!date.days.length&&!date.strict&&!asksRecall)return null;','if(!asksRecall&&!/[?？]|언제|몇\\s*시|어디|맞는지|잡혀\\s*있|있(?:어|나요|니|죠|지)|맞(?:아|나|니|죠|지)|정해졌|확인/u.test(q))return null;'));
+          swap("  if(current)return spokenPlan(current)+'에서 보기로 했어요.';\n }","  if(current)return spokenPlan(current)+'에서 보기로 했어요.';\n  return '지금 잡혀 있는 약속은 없어요.';\n }");
+          swap(" if(a.kind==='affection'){\n  const member=",String.raw` if(a.kind==='affection'){
+            // Questions about preferences and third-party feelings never count as a confession.
+            const proposal=/^(?:(?:우리\s*(?:둘이\s*)?|너랑\s*|나랑\s*|저랑\s*)?(?:사귈래(?:요)?|사귀고\s*싶(?:어(?:요)?|다)|연애하고\s*싶(?:어(?:요)?|다)))[?？.!~…\s]*$/u.test(line);
+            if(!proposal&&(/[?？]/u.test(line)||asksMemberPreference(line)||/(?:좋아하|사랑하|보고\s*싶)(?:니|냐|나요|세요|는지)|(?:좋아|사랑|보고\s*싶)(?:해|어|다)?\s*(?:요)?\s*(?:맞아|맞죠|맞니|맞나요)/u.test(line)))return null;
+            const member=`);
+          swap('  const feeling=/좋아|사랑|보고\\s*싶|마음|설레|두근|끌려|끌리|그립|그리워|빠졌|사귀|연애|데이트|연인|남자\\s*친구/u.test(evidence);',String.raw`  const feeling=/좋아|사랑|보고\s*싶|마음|설레|두근|끌려|끌리|그립|그리워|빠졌|사귀|사귈|연애|데이트|연인|남자\s*친구/u.test(evidence);
+            if(!proposal&&!expressesMemberAffection(id,line)&&!/(?:(?:너|널|네가|니가|당신|우리\s*둘|우리\s*사이).{0,14}(?:사귀고\s*싶|사랑해|보고\s*싶|마음이\s*있|설레|두근|끌려|그리워)|^(?:(?:정말|진짜|많이)\s*)*(?:좋아해(?:요)?|사랑해(?:요)?|보고\s*싶(?:어(?:요)?|다)))[.!~…\s]*$/u.test(line))return null;`);
+          swap('  if(!referent&&!/사귀|연인|데이트|^','  if(!proposal&&!referent&&!/사귀|연인|데이트|^');
+          const ui=extract(src,'function renderCall(','function ');if(!p.includes(ui)||src.split('\n')[2006]!==p.split('\n')[2006])throw Error('Protected call UI changed');
+          const tests=[];function check(label,actual,expected){if(actual!==expected)throw Error('Regression: '+label);tests.push(label)}
+          const call=new Function('s','activeCall','rows',`const memberIds=new Set(['m']),everydayCallChannels=['kakao'];const relationshipOwnUtterance=x=>x,groundedPhoneRegister=(i,r,x)=>x,wishCallHistoryFor=()=>rows,everydayCallNow=()=>s.day*1440+600,document={getElementById:()=>true},everydayCallStamp=()=>'';${extract(p,'function wishCallRecordQuery(raw){','function groundedCallSafeReply(')}return wishCallHistoryAnswer('m','kakao',s.raw);`);
+          const row=(status,day)=>({direction:'member_to_player',status,day,source:'request'});
+          for(const [raw,active,rows,pattern] of [['부재중 전화 왔던데',null,[row('answered',10),row('missed',10)],/통화는 안 됐/],['어제 전화했어?',null,[row('answered',9)],/어제/],['오늘 전화했어?',null,[row('answered',9)],/기록.*없/],['부재중 전화 왔어',{id:'m',connected:true},[row('missed',10)],/통화는 안 됐/]])check(raw,pattern.test(call({day:10,raw},active,rows)),true);
+          const plan=new Function('q',`const wishMemoryAskDays=()=>({days:[],strict:false});${extract(p,'function wishPlanReadQuery(input){','function wishPlanReadReply(')}return !!wishPlanReadQuery(q);`);
+          for(const [q,e] of [['우리 약속 언제야?',true],['약속 몇 시야',true],['우리 만나기로 했지?',true],['약속 있었는데 취소해줘',false],['약속 새로 잡자',false],['약속 몇 시로 할까요?',false]])check(q,plan(q),e);
+          const affection=new Function('line',`const M=[{id:'m',n:'사쿠야'}],wishScoreLabels=new Set(['affection']),relationshipOwnUtterance=x=>x;${extract(p,'function asksMemberPreference(line){','// Keep the spoken words')}${extract(p,'function wishValidatedAssessment(raw,text,id){','function wishApplyConversationAssessment(')}return !!wishValidatedAssessment(JSON.stringify({relationship:{kind:'affection',target:'member',confidence:'high',evidence:line}}),line,'m');`);
+          for(const [q,e] of [['사쿠야는 뭐 좋아해?',false],['너는 무슨 노래 좋아해',false],['사쿠야가 좋아해요',false],['너 좋아해',true],['좋아해',true],['우리 사귈래?',true]])check(q,affection(q),e);
+          let scripts=0;for(const m of p.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(!/\bsrc\s*=|type\s*=\s*["'](?:application\/json|importmap)/i.test(m[1])){new Function(m[2]);scripts++}
+          if(scripts!==3)throw Error('Unexpected script count');
+          if(process.argv.includes('--apply'))fs.writeFileSync(path,p,'utf8');
+          console.log(JSON.stringify({applied:process.argv.includes('--apply'),tests:tests.length,scripts,protectedCallUI:true,sha256:crypto.createHash('sha256').update(p).digest('hex')},null,2));
+          WISH2_PATCH_EOF
+          node "$RUNNER_TEMP/patch-wish2.cjs" WISH2.html
+          node "$RUNNER_TEMP/patch-wish2.cjs" WISH2.html --apply
+          git diff --check
+          test "$(git diff --name-only)" = WISH2.html
+          git diff --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- WISH2.html
+          git commit -m 'Fix WISH2 call history, appointment recall and affection assessment'
+          git push origin HEAD:main
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Stage and verify unmodified static files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp -a WISH.html WISH2.html assets vendor _site/
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import re
+          source = Path(".")
+          target = Path("_site")
+          paths = [Path("WISH.html"), Path("WISH2.html")]
+          paths += [p for d in ("assets", "vendor") for p in Path(d).rglob("*") if p.is_file()]
+          assert len(paths) > 2, "Required static assets missing"
+          for p in paths:
+              assert not p.is_symlink(), f"Unexpected symlink: {p}"
+              assert (target / p).is_file(), f"Missing deployed file: {p}"
+              assert hashlib.sha256(p.read_bytes()).digest() == hashlib.sha256((target / p).read_bytes()).digest(), f"File changed: {p}"
+          for page in ("WISH.html", "WISH2.html"):
+              content = (target / page).read_text(encoding="utf-8")
+              assert "<html" in content.lower(), f"Invalid HTML: {page}"
+              for ref in re.findall(r'(?:src|href)\s*=\s*["\'](\./(?:assets|vendor)/[^"\']+)["\']', content):
+                  assert (target / ref).is_file(), f"Missing local dependency in {page}: {ref}"
+          print(f"PASS: {len(paths)} files copied without changes; both games and local dependencies present")
+          PY
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy static HTML
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify live game URLs and exact HTML
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for page in WISH.html WISH2.html; do
+            curl --fail --location --silent --show-error --retry 4 --retry-all-errors --max-time 30 \
+              -H 'Cache-Control: no-cache' "${PAGE_URL%/}/$page?v=$(git rev-parse HEAD)" -o "$RUNNER_TEMP/$page"
+            cmp "_site/$page" "$RUNNER_TEMP/$page"
+            echo "PASS: ${PAGE_URL%/}/$page matches deployed source"
+          done
