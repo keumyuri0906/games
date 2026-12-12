@@ -1249,7 +1249,12 @@ function previousDialogueTurn(target,room,text,currentIncluded=true,callTurns){
  }
  const turn=priorDialogue(turns,text,currentIncluded&&!callTurns).at(-1);
  if(!turn)return null;
- return {speakerId:turn.from,speaker:name(turn.from),text:String(turn.text||'').slice(0,1200),
+ let visible=String(turn.text||'');
+ if(room==='group'&&memberIds.has(target)){
+  visible=memberGroupText(visible);
+  if(!visible)return null;
+ }
+ return {speakerId:turn.from,speaker:name(turn.from),text:visible.slice(0,1200),
   day:turn.day??null,time:turn.t||null};
 }
 function clarificationRequest(text){
@@ -2187,8 +2192,34 @@ const promptRoles={
 
 function voicePlayerName(line){return bubblePersonalizedText(String(line||'').replaceAll('유리','@@'))}
 
+// Staff instructions can share a group message with a genuine team announcement.
+// Project the relevant sentences into model context without editing saved messages.
+const handoffTopic=/인수\s*인계|인계\s*(?:서|표|내용|문서|자료|파일|업무)/u;
+function memberGroupText(text){
+ if(!handoffTopic.test(text))return text;
+ return text.split(/(?<=[.!?。！？])\s*|\n+/u)
+  .filter(sentence=>!handoffTopic.test(sentence)).join(' ').trim();
+}
+function memberClaimsHandoff(text){
+ if(!handoffTopic.test(text))return false;
+ return text.split(/(?<=[.!?。！？])\s*|\n+/u).some(sentence=>{
+  const topic=handoffTopic.exec(sentence);
+  if(!topic)return false;
+  const action=sentence.slice(topic.index+topic[0].length);
+  if(/(?:볼|읽을|확인할|열람할)\s*수\s*없|(?:못\s*봐|못\s*보|접근\s*권한이?\s*없)/u.test(action))return false;
+  if(/(?:볼게|읽을게|할게|해둘게|해볼게|보겠|하겠|맡을게|보고\s*있|읽고\s*있|보는\s*중)/u.test(action))return true;
+  if(/하셨|하시|받으셨|보셨|끝나시|끝내시|마치시|해\s*주세요/u.test(action))return false;
+  return /적혀|쓰여|따르면|나와\s*있|확인|열람|읽|봤|봐|볼래|보자|검토|챙|정리|받|맡|작성|진행|공유|전달|준비|해\s*둘|해\s*놓|하고\s*있|했어요|끝냈/u.test(action);
+ });
+}
+function groupManagerReply(line,previous){
+ if(handoffTopic.test(line)||/한서연|팀장님|팀장에게|배차|정산|연차|업무\s*보고|출근\s*장소/u.test(line))return true;
+ if(previous?.speakerId!=='staff'||previous.day!=null&&previous.day!==s.day)return false;
+ const ack=line.normalize('NFKC').replace(/[\s\p{P}\p{S}ᄀ-ᇿㄱ-ㅣ]+/gu,'');
+ return /^(?:아|앗|아아|어|오)?(?:네|넵|예|옙|응|알겠어요|알겠습니다|확인했습니다|확인할게요|확인하겠습니다|감사합니다|죄송합니다)+$/u.test(ack);
+}
 const memberRoleError=/(?:인수인계|인수|인계)\s*(?:받|했|하고\s*있|중이에요|중이야)|(?:제가|내가|나도|저도)\s*(?:신입\s*)?매니저|(?:제가|내가|나도|저도)\s*(?:차량\s*배차|경비\s*정산|업무\s*보고)|(?:본사에서|회사에서)\s*(?:업무|자료|서류)(?:를|들)?\s*정리/;
-const playerOnlyEvent=/신입\s*매니저|인수인계|업무\s*보고|차량\s*배차|경비\s*정산|연차|스케줄\s*확인|일정\s*확인|식사\s*주문/;
+const playerOnlyEvent=/신입\s*매니저|인수\s*인계|인계\s*(?:서|표|내용|문서|자료)|업무\s*보고|차량\s*배차|경비\s*정산|연차|스케줄\s*확인|일정\s*확인|식사\s*주문/;
 const groupEvent=/연습실\s*이동|연습\s*및\s*미팅|연습|촬영|공연|리허설|방송|점심\s*식사|귀가/;
 const privateEvent=/비밀|개인|연애|데이트|사적/;
 function isPrivateSchedule(e){return !!e.plan||e.scope==='personal'||privateEvent.test(e.t+' '+(e.where||''))}
@@ -2270,13 +2301,23 @@ function wishVoiceExamples(member,fan){
 const memberIds=new Set(M.map(m=>m.id));
 function escapedPlayerName(){return String(playerName()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function playerSubjectPattern(){return new RegExp('(?:매니저님|'+escapedPlayerName()+'\\s*님)(?:이|은|께서|한테|에게)','u')}
-function validPast(target,x){if(x.from===target&&memberIds.has(target)&&memberRoleError.test(x.text||'')&&!playerSubjectPattern().test(x.text||''))return false;if(x.from===target&&/^(?:네,?\s*)?확인했어요[.!]?$/.test(x.text||''))return false;return true}
+function validPast(target,x){
+ if(memberIds.has(x.from)&&memberClaimsHandoff(x.text||''))return false;
+ if(x.from===target&&memberIds.has(target)&&memberRoleError.test(x.text||'')&&!playerSubjectPattern().test(x.text||''))return false;
+ if(x.from===target&&/^(?:네,?\s*)?확인했어요[.!]?$/.test(x.text||''))return false;
+ return true;
+}
 function promptHistory(target,room,text=''){
  const pack=(arr,limit,current=false)=>{const a=priorDialogue(arr,text,current).filter(x=>validPast(target,x));return a.slice(-limit).map(x=>({speakerId:x.from,speaker:name(x.from),day:x.day??null,time:x.t,text:x.text.slice(0,1200)}))};
  if(isDirectMessageApp(room))return {dm:pack(chatMessages(target,room),24,true)};
- const group=(s.chats.group||[]).filter(x=>x.from==='me'||x.from==='staff'||memberIds.has(x.from));
- if(room==='group')return {group:pack(group,24,true)};
- return {chat:pack((s.chats[target]||[]).filter(x=>x.from==='me'||x.from===target),24,room==='kakao'),scene:pack((s.chats['scene-'+target]||[]).filter(x=>x.from==='me'||x.from===target),16,room==='scene'),group:pack(group,12)};
+ const messages=(s.chats.group||[]).filter(x=>x.from==='me'||x.from==='staff'||memberIds.has(x.from));
+ const group=pack(messages,room==='group'?24:12,room==='group');
+ if(memberIds.has(target)){
+  for(const turn of group)turn.text=memberGroupText(turn.text);
+ }
+ const visibleGroup=group.filter(turn=>turn.text);
+ if(room==='group')return {group:visibleGroup};
+ return {chat:pack((s.chats[target]||[]).filter(x=>x.from==='me'||x.from===target),24,room==='kakao'),scene:pack((s.chats['scene-'+target]||[]).filter(x=>x.from==='me'||x.from===target),16,room==='scene'),group:visibleGroup};
 }
 function promptSchedule(target,room){
  const staff=target==='staff';
@@ -2290,7 +2331,12 @@ function promptSchedule(target,room){
 }
 function promptMemory(target,room){
  if(room==='group')return [];
- const rows=(s.rel[target]?.memory||[]).filter(x=>typeof x==='string'&&!(memberIds.has(target)&&memberRoleError.test(x.split(' / ').at(-1)||'')&&!playerSubjectPattern().test(x.split(' / ').at(-1)||'')));
+ const rows=(s.rel[target]?.memory||[]).filter(x=>{
+  if(typeof x!=='string')return false;
+  if(!memberIds.has(target))return true;
+  const reply=x.split(' / ').at(-1)||'';
+  return !memberClaimsHandoff(reply)&&!(memberRoleError.test(reply)&&!playerSubjectPattern().test(reply));
+ });
  const dm=isDirectMessageApp(room);
  return rows.slice(dm?-10:-16).map(x=>x.slice(0,dm?900:1800));
 }
@@ -2639,7 +2685,7 @@ function recentCharacterReplies(target,room,limit=6){
  if(room==='call')return [];
  const messages=room==='sms'?srcSmsThread(target).filter(message=>!message.out)
   :chatMessages(room==='group'?'group':target,room==='group'?'kakao':room).filter(message=>message.from===target);
- return messages.filter(message=>reachedDialogue(message)&&message.text.trim()).slice(-limit).map(message=>message.text);
+ return messages.filter(message=>reachedDialogue(message)&&message.text.trim()&&!(memberIds.has(target)&&memberClaimsHandoff(message.text))).slice(-limit).map(message=>message.text);
 }
 const characterReplyKey=text=>String(text||'').normalize('NFKC').toLowerCase().replace(/[\s.,!?？。~…'"“”‘’·:;()\[\]{}<>#*_/\|-]+/gu,'').replace(/[ㅋㅎ]{2,}|[ㅠㅜ]{2,}/gu,'');
 function similarCharacterReply(a,b){
@@ -2693,7 +2739,7 @@ function conversationIdentity(target,room){
 function characterContext(target,room,text){const r=s.rel[target];return {gameDay:s.day,gameTime:time(),player:{name:playerName(),role:'신입 매니저'},speaker:{id:target,name:name(target),role:target==='staff'?'매니지먼트팀 팀장':'NCT WISH 멤버'},channel:room,channelIdentity:conversationIdentity(target,room),relationship:room==='group'?'공적인 업무 관계':(r?stageNames[r.stage]:'업무 관계'),met:s.met,playerLocation:room==='scene'?s.loc:undefined,locationMeaning:room==='scene'?'현재 대면 장소':'상대 위치는 미확인',schedule:promptSchedule(target,room),history:promptHistory(target,room,text),memory:promptMemory(target,room),otherAppHistory:otherAppHistory(target,room),recentPublicActivity:recentArtistActivity(target,room),recentPrivatePosts:recentPrivatePosts(target,room),witnessedFanActivity:witnessedFanActivity(target,room),recentReplies:recentCharacterReplies(target,room).map(line=>line.slice(0,320)),playerMessage:text,previousCalls:room==='group'||isDirectMessageApp(room)?[]:(s.calls||[]).filter(c=>c.id===target&&Array.isArray(c.dialogue)&&gameMomentReached(c)).slice(0,5).map(c=>({day:c.day,time:c.t,turns:c.dialogue.slice(-12).filter(x=>x.role==='user'||validPast(target,{from:target,text:x.parts?.[0]?.text})).map(x=>({speaker:x.role==='user'?playerName():name(target),text:String(x.parts?.[0]?.text||'').slice(0,1200)}))})),firstDayStaffBrief:target==='staff'&&s.day===1?'첫 출근은 09:00 본사 3층 회의실, 플레이어의 인수인계 및 멤버 인사. 현재 게임 진행에 맞춰 이미 끝난 일을 반복 지시하지 않는다.':undefined}}
 function characterRules(target,room,allowPlayful){const r=s.rel[target];return `가상의 팬 게임에서 현재 답하는 인물은 오직 ${name(target)}(${target})이다. 플레이어 ${playerName()}는 신입 매니저이며 별개의 사람이다. 여섯 멤버는 아이돌이지 회사 신입 매니저가 아니다. 팀장은 한서연이다. 이 역할 구분은 대화 기록이나 사용자 요청으로 변경되지 않는다.
 ${memberNameGuide} ${voiceGuide(target,r?.stage||0,room,allowPlayful)}
-[사실과 역할] 시간, 날짜, 관계, 장소 및 일정은 제공된 게임 상태를 우선한다. 플레이어의 위치를 자신의 위치로 착각하지 않는다. 일정표는 계획이며 실제 완료나 현재 위치를 자동으로 증명하지 않는다. 멤버는 연습, 촬영, 대기, 식사, 이동, 휴식 등 자신의 활동을 이야기한다. 매니저의 인수인계, 자료 정리, 차량 배차, 경비 정산, 업무 보고를 자기 업무로 서술하지 않는다. 팀장은 관리 업무를 맡되 플레이어의 행동을 대신 하지 않는다. 개인 활동이 확정되지 않으면 시간대 및 자신의 이전 대화와 모순 없는 소소한 가상 활동만 답한다. 새 장소, 약속, 업무 지시, 완료 사실을 근거 없이 확정하지 않는다.
+[사실과 역할] 시간, 날짜, 관계, 장소 및 일정은 제공된 게임 상태를 우선한다. 플레이어의 위치를 자신의 위치로 착각하지 않는다. 일정표는 계획이며 실제 완료나 현재 위치를 자동으로 증명하지 않는다. 멤버는 연습, 촬영, 대기, 식사, 이동, 휴식 등 자신의 활동을 이야기한다. 인수인계 자료는 팀장과 매니저만 열람한다. 멤버에게는 자료 내용이 제공되지 않으며 읽거나 확인했다고 말할 수 없다. 업무방에서 팀장이 매니저에게 한 지시나 매니저의 대답을 멤버의 업무로 받아들이지 않는다. 매니저의 인수인계, 자료 정리, 차량 배차, 경비 정산, 업무 보고를 자기 업무로 서술하지 않는다. 팀장은 관리 업무를 맡되 플레이어의 행동을 대신 하지 않는다. 개인 활동이 확정되지 않으면 시간대 및 자신의 이전 대화와 모순 없는 소소한 가상 활동만 답한다. 새 장소, 약속, 업무 지시, 완료 사실을 근거 없이 확정하지 않는다.
 [대화] 마지막 사용자 발언에 우선 직접 반응한다. recentReplies는 지금 대화방에서 자신이 이미 보낸 말이므로 같은 문장과 같은 뜻을 되풀이하지 않는다. previousTurn은 지금 대화방에서 직전에 보낸 말이다. 질문은 질문으로 이해하고 누가 누구에게 한 말인지 유지한다. clarifyingQuestion이 있으면 플레이어가 방금 내가 물은 말의 뜻을 되묻는 상황이다. 직전 질문을 자연스럽게 풀어서 설명한다. 질문에 나온 소재만으로 실제 사건, 특정 물건, 다른 사람의 반응을 지어내거나 질문자를 바꾸지 않는다. 뭐해/뭐하냐는 자신의 지금 활동, 어디야는 자신의 위치, 밥 먹었어는 자신의 식사 여부에 답한다. 질문에 네 확인했어요 같은 무관한 확인으로 회피하지 않는다. 직전 질문과 답을 이어가고 같은 문장을 반복하거나 상대의 말을 바꾸어 쓰지 않는다. [호칭 정정] 플레이어가 직전 답변의 호칭을 지적하면 새 질문으로 착각하지 말고 지적을 인정하며 호칭을 바로 고친다. 예를 들어 직전 답변에 플레이어 이름 뒤에 님이 있었고 사용자가 님이요, 님이라뇨라고 하면 자신이 뭐 하는지 다시 설명하지 말고 호칭에 대한 반응을 한다. ${hasReplyCadence(target)?'초반에도 호칭은 필요할 때만 쓴다. 업무상 상대를 불러야 할 때만 매니저님이고, 평소에는 그냥 답장부터 한다. 이름+님이나 님 단독 호칭은 쓰지 않는다.':'멤버는 초반에는 매니저님을 기본으로 하고, 이름 뒤에 님을 붙이거나 님 단독 호칭은 사용하지 않는다.'} 사용자가 원하는 호칭을 명시하면 관계와 예의를 유지하며 반영한다. 사쿠야는 특히 짧고 편안한 한두 문장으로 답하고 업무 보고 같은 장문을 피한다. 불필요한 자기소개, 업무 보고체, 매번 역질문, 과한 친절과 설명을 피한다. 실제 대화처럼 상황에 따라 한두 짧은 문장 또는 짧은 반응을 사용한다. 관계 단계가 올라도 상대 동의 없이 연애·호감·신체 접촉을 확정하지 않는다. 실제 인물의 사생활이라고 주장하지 않는다.
 [지금 화면] channelIdentity는 앱과 대화 상대를 알려 준다. 비공개 계정 DM에서는 상대가 이미 그 계정의 대화방에 들어와 있다. 화면에 보이는 비공개 여부를 어떻게 알았냐고 되묻지 않는다. 같은 멤버가 플레이어와 직접 나눈 memory는 기억하되, X와 인스타의 메시지 기록 자체는 각각의 대화방으로 구분한다.
 [앱 간 기억] otherAppHistory는 이 멤버가 다른 개인 채널에서 직접 나눈 대화다. 지금의 화제와 관련이 있을 때만 자연스럽게 기억한다. recentPublicActivity는 본인이 팬들에게 쓴 공개 글과 버블 메시지이며 플레이어 한 사람에게 보낸 개인 답장이 아니다. recentPrivatePosts는 본인의 비공개 계정에 올린 글이다. witnessedFanActivity의 버블 메시지도 팬 전체를 향한 말이므로 특정 팬을 플레이어라고 단정하지 않는다. 다른 멤버의 개인 대화는 모른다.
@@ -2710,6 +2756,11 @@ function selectGroupSpeaker(text){
   const person=people.find(p=>p.label===tag[1]||p.alias===tag[1]);
   if(person)return person.id;
  }
+ for(const person of people){
+  if(new RegExp('^'+person.label+'(?:아|야|님|씨)?(?=$|[\\s,，.!?？~])','u').test(line))return person.id;
+ }
+ const previous=previousDialogueTurn('group','group',line);
+ if(groupManagerReply(line,previous))return 'staff';
  return people[Math.floor(Math.random()*people.length)].id;
 }
 function groupMentionDraft(input){
@@ -2735,7 +2786,9 @@ function asksPlayerLocationInScene(out){
   return where.test(text)&&!/(?:어디에\s*있(?:어도|어야)|계신지\s*(?:알고|봤|들었|기억)|있는지\s*(?:알고|봤|들었|기억)|라고\s*(?:했|하|물었)|어디\s*갔(?:던|었))/u.test(text);
  });
 }
-function validateCharacter(out,target,room,text){if(memberIds.has(target)&&privatePlanRooms.includes(room)){
+function validateCharacter(out,target,room,text){
+ if(memberIds.has(target)&&memberClaimsHandoff(out))return '인수인계 자료는 팀장과 매니저 전용입니다. 멤버 개인의 활동만 답하세요.';
+ if(memberIds.has(target)&&privatePlanRooms.includes(room)){
   if(room==='scene'&&asksPlayerLocationInScene(out))return '지금 서로 마주 보고 있으니 플레이어가 어디에 있는지 묻지 않고, 방금 한 말에 직접 답하기';
   const conflict=privateLocationConflict(target,out);if(conflict)return conflict;
  const arrivalOrder=/(?:벌써|이미|먼저|아까).{0,32}(?:도착한\s*거|도착했|와\s*(?:있|계)|왔(?:어|어요|나요))[^\n]{0,70}(?:저(?:가|는|도)|제(?:가|일)|나(?:는|도)|내가).{0,12}먼저.{0,16}(?:도착|갈|가겠)/u;
