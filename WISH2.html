@@ -2505,11 +2505,15 @@ function wishValidatedAssessment(raw,text,id){
  // Extra guard for the higher-impact romantic category; the evidence must
  // show direct emotion or a relationship intention, not just being together.
  if(a.kind==='affection'){
+  // Questions about preferences and third-party feelings never count as a confession.
+  const proposal=/^(?:(?:우리\s*(?:둘이\s*)?|너랑\s*|나랑\s*|저랑\s*)?(?:사귈래(?:요)?|사귀고\s*싶(?:어(?:요)?|다)|연애하고\s*싶(?:어(?:요)?|다)))[?？.!~…\s]*$/u.test(line);
+  if(!proposal&&(/[?？]/u.test(line)||asksMemberPreference(line)||/(?:좋아하|사랑하|보고\s*싶)(?:니|냐|나요|세요|는지)|(?:좋아|사랑|보고\s*싶)(?:해|어|다)?\s*(?:요)?\s*(?:맞아|맞죠|맞니|맞나요)/u.test(line)))return null;
   const member=M.find(m=>m.id===id)?.n||'';
   const referent=line.includes(member)||/(?:^|\s)(?:너|널|네가|니가|너한테|당신|우리\s*둘|우리\s*사이)(?:\s|[가를은는이한랑와도]|$)/u.test(line);
-  const feeling=/좋아|사랑|보고\s*싶|마음|설레|두근|끌려|끌리|그립|그리워|빠졌|사귀|연애|데이트|연인|남자\s*친구/u.test(evidence);
+  const feeling=/좋아|사랑|보고\s*싶|마음|설레|두근|끌려|끌리|그립|그리워|빠졌|사귀|사귈|연애|데이트|연인|남자\s*친구/u.test(evidence);
+  if(!proposal&&!expressesMemberAffection(id,line)&&!/(?:(?:너|널|네가|니가|당신|우리\s*둘|우리\s*사이).{0,14}(?:사귀고\s*싶|사랑해|보고\s*싶|마음이\s*있|설레|두근|끌려|그리워)|^(?:(?:정말|진짜|많이)\s*)*(?:좋아해(?:요)?|사랑해(?:요)?|보고\s*싶(?:어(?:요)?|다)))[.!~…\s]*$/u.test(line))return null;
   if(!feeling||/(?:안\s*좋아|안\s*설레|좋아하지\s*않|사랑하지\s*않|관심\s*없|말이\s*되|라고|한다면|라고\s*해도|그냥\s*친구)/u.test(line))return null;
-  if(!referent&&!/사귀|연인|데이트|^(?:(?:정말|진짜|많이)\s*)*(?:좋아해(?:요)?|사랑해(?:요)?|보고\s*싶(?:어(?:요)?|다))(?=[.!~…\s]*$)/u.test(line))return null;
+  if(!proposal&&!referent&&!/사귀|연인|데이트|^(?:(?:정말|진짜|많이)\s*)*(?:좋아해(?:요)?|사랑해(?:요)?|보고\s*싶(?:어(?:요)?|다))(?=[.!~…\s]*$)/u.test(line))return null;
  }
  return {kind:a.kind};
 }
@@ -11411,7 +11415,7 @@ function wishCallHistoryFor(id){
   if(day!==null&&day>s.day||day===s.day&&Number.isFinite(min)&&day*1440+min>now)return [];
   const status=c.kind==='incoming'?'answered':c.kind==='outgoing'?(c.dialogue?.length?'answered':'outgoing_unknown'):(c.declined||c.kind==='declined'?'declined':'missed');
   return [{direction:c.kind==='outgoing'?'player_to_member':'member_to_player',status,day,time:Number.isFinite(min)?c.t:null,source:['request','spontaneous'].includes(c.everydaySource)?c.everydaySource:null}];
- }).slice(0,8);
+ }).sort((a,b)=>(b.day??-1)-(a.day??-1)||String(b.time||'').localeCompare(String(a.time||''))).slice(0,8);
 }
 function wishCallRecordQuery(raw){
  const line=relationshipOwnUtterance(String(raw||'')).trim();
@@ -11423,7 +11427,8 @@ function wishCallRecordQuery(raw){
  /^(?:어|오|아|응|엇|헉)*(?:전화|통화)(?:왔|했|걸었|못받았|했네)/u.test(txt)||
  /(?:왜|언제).{0,8}(?:전화했|전화걸었|전화왔)/u.test(txt));
  if(!query)return null;
- return {previous:/어제|전날/u.test(line),outgoing:/(?:내가|제가|저쪽에서|내쪽에서).{0,8}(?:전화|통화)/u.test(line),why:/왜|무슨\s*일/u.test(line),missed:/부재중|못\s*받/u.test(line)};
+ const day=/그제|그저께/u.test(line)?s.day-2:/어제|전날/u.test(line)?s.day-1:/오늘|아까|방금/u.test(line)?s.day:null;
+ return {day,previous:day!==null&&day<s.day,recent:/아까|방금/u.test(line),outgoing:/(?:내가|제가|저쪽에서|내쪽에서).{0,8}(?:전화|통화)/u.test(line),why:/왜|무슨\s*일/u.test(line),missed:/부재중|못\s*받/u.test(line),answered:!/부재중|못\s*받/u.test(line)&&/통화.{0,5}(?:했|한|하셨)/u.test(line)};
 }
 function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  if(!memberIds.has(id)||!everydayCallChannels.includes(room))return '';
@@ -11432,21 +11437,24 @@ function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  const rows=wishCallHistoryFor(id),now=everydayCallNow();
  const active=activeCall?.id===id?activeCall:null;
  const speaker=line=>groundedPhoneRegister(id,room,line);
- if(active&&active.connected&&!q?.previous)return speaker('응, 지금 통화 중이에요.');
- if(active&&active.incoming&&!active.connected&&!q?.previous&&document.getElementById('gameIncomingCall'))return speaker('응, 지금 전화 걸었어요. 위에 뜬 화면에서 받으면 돼요.');
  const direction=q?.outgoing?'player_to_member':'member_to_player';
- const matched=rows.filter(c=>c.direction===direction&&(q?.previous?c.day===s.day-1:c.day===null||c.day===s.day||c.day===s.day-1&&rows.find(z=>z.direction===direction)===c));
+ const liveMatches=active&&(!q||!q.missed&&!q.previous&&!q.recent&&(!q.outgoing||!active.incoming));
+ if(liveMatches&&active.connected)return speaker('응, 지금 통화 중이에요.');
+ if(liveMatches&&active.incoming&&!active.connected&&document.getElementById('gameIncomingCall'))return speaker('응, 지금 전화 걸었어요. 위에 뜬 화면에서 받으면 돼요.');
+ const matched=rows.filter(c=>c.direction===direction&&(q?.day==null||c.day===q.day)&&(!q?.missed||c.status==='missed'||c.status==='declined')&&(!q?.answered||c.status==='answered'));
  const newest=matched[0];
  if(newest){
-  if(newest.direction==='player_to_member')return speaker(newest.status==='answered'?'응, 아까 통화했어요.':'응, 저한테 걸었던 기록은 있어요. 통화 연결은 확인이 안 돼요.');
-  if(newest.status==='declined')return speaker('응, 아까 걸었어요. 통화는 연결 안 됐어요.');
-  if(newest.status==='answered')return speaker(q?.why&&newest.source==='request'?'응, 아까 전화해 달라고 해서 걸었어요. 우리 잠깐 통화했잖아요.':'응, 아까 제가 걸었어요. 잠깐 통화했잖아요.');
-  if(q?.why&&newest.source==='request')return speaker('응, 아까 전화해 달라고 해서 걸었어요. 통화는 안 됐어요.');
-  return speaker(q?.previous||newest.day===s.day-1?'응, 어제 걸었는데 통화는 안 됐어요.':'응, 아까 제가 걸었는데 통화가 안 됐어요.');
+  const when=newest.day===s.day?'오늘':newest.day===s.day-1?'어제':newest.day===s.day-2?'그저께':newest.day!==null?(s.day-newest.day)+'일 전':'전에';
+  if(newest.direction==='player_to_member')return speaker(newest.status==='answered'?'응, '+when+' 통화했어요.':'응, '+when+' 저한테 걸었던 기록은 있어요. 통화 연결은 확인이 안 돼요.');
+  const reason=q?.why&&newest.source==='request'?' 전화해 달라고 해서':' 제가';
+  if(newest.status==='answered')return speaker('응, '+when+reason+' 걸었어요. 잠깐 통화했잖아요.');
+  return speaker('응, '+when+reason+' 걸었는데 통화는 안 됐어요.');
  }
  const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
- if(queued&&!q?.previous&&queued.at>=now)return speaker(everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 안 걸었어요.');
- return operation?'':speaker('이 대화 상대랑은 '+(q?.previous?'어제':'최근')+' 전화 기록을 못 찾겠어요.');
+ if(queued&&!q?.previous&&!q?.missed&&!q?.answered&&q?.day==null&&queued.at>=now)return speaker(everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 안 걸었어요.');
+ if(operation)return '';
+ const when=q?.day===s.day?'오늘':q?.day===s.day-1?'어제':q?.day===s.day-2?'그저께':'최근';
+ return speaker(when+' '+(q?.missed?'부재중 전화':q?.answered?'연결된 통화':'전화')+' 기록은 없어요.');
 }
 
 function groundedCallSafeReply(result,id,room,turn){
@@ -11879,15 +11887,14 @@ function wishMemoryRecordKind(row){
 // Read-only appointment questions must not run any booking or story decision handler.
 function wishPlanReadQuery(input){
  const q=String(input||'').normalize('NFKC').trim();
- const topic=/약속|(?:언제|몇\s*시|어디).{0,26}(?:만났|봤|보기로|만나기로|뵀|보기로)|(?:만났|봤|보기로|만나기로|뵀).{0,26}(?:언제|몇\s*시|어디)/u.test(q);
+ const topic=/약속|(?:언제|몇\s*시|어디).{0,26}(?:만났|봤|보기로|만나기로|뵀|보기로)|(?:만났|봤|보기로|만나기로|뵀).{0,26}(?:언제|몇\s*시|어디)|(?:보기로|만나기로)\s*(?:했|한|정했)/u.test(q);
  if(!topic)return null;
  const request=/(?:미루|미뤄|앞당기|앞당겨|바꾸|바꿔|옮기|옮겨|변경|취소|다시\s*잡|새로\s*잡|다시\s*정|조정)\s*(?:해\s*)?(?:줘|주세요|달라|줄래|주실래|자|하자|기로|할래|할까요|주세요|해요|요)?[?？.!~…\s]*$/u;
  const asksRecall=/(?:였|었지|했었|했지|했나요|했어|했는지|였는지|맞았|기억|뭐였|이었|었던|맞지|맞죠|맞아요|아니었)/u.test(q);
- if(!asksRecall&&(request.test(q)||/(?:만나자|만날래(?:요)?|약속\s*잡(?:자|을까(?:요)?|아줘|아주세요)|보기로\s*하자|보자|봐요|뵐까요|으로\s*해요|시로\s*할까(?:요)?)[?？.!~…\s]*$/u.test(q)))return null;
+ if(request.test(q)||/(?:만나자|만날래(?:요)?|약속\s*잡(?:자|을까(?:요)?|아줘|아주세요)|보기로\s*하자|보자|봐요|뵐까요|으로\s*해요|시로\s*할까(?:요)?)[?？.!~…\s]*$/u.test(q))return null;
  const date=wishMemoryAskDays(q);
  const historical=/아까|방금|지난\s*(?:번|주|달)|저번|예전|전에|어제|그저께|그제|그날|그때|처음|옛날/u.test(q);
- if(!asksRecall&&!/[?？]|언제|몇\s*시|어디|맞는지/u.test(q))return null;
- if(!historical&&!date.days.length&&!date.strict&&!asksRecall)return null;
+ if(!asksRecall&&!/[?？]|언제|몇\s*시|어디|맞는지|잡혀\s*있|있(?:어|나요|니|죠|지)|맞(?:아|나|니|죠|지)|정해졌|확인/u.test(q))return null;
  return {q,date,historical};
 }
 function wishPlanReadReply(id,room,text){
@@ -11902,6 +11909,7 @@ function wishPlanReadReply(id,room,text){
   // A normal confirmation question can use the current appointment without changing it.
   const current=bookedPlan(id);
   if(current)return spokenPlan(current)+'에서 보기로 했어요.';
+  return '지금 잡혀 있는 약속은 없어요.';
  }
  const dated=(d,m)=>days.includes(d)&&(!(/아까|방금/u.test(q)&&d===s.day)||m<=s.min);
  const choices=new Map(),matches=[];
