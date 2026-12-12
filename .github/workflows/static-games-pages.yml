@@ -1,0 +1,82 @@
+name: Deploy static WISH games
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'WISH.html'
+      - 'WISH2.html'
+      - 'assets/**'
+      - 'vendor/**'
+      - '.github/workflows/static-games-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Stage and verify unmodified static files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp -a WISH.html WISH2.html assets vendor _site/
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import re
+          source = Path(".")
+          target = Path("_site")
+          paths = [Path("WISH.html"), Path("WISH2.html")]
+          paths += [p for d in ("assets", "vendor") for p in Path(d).rglob("*") if p.is_file()]
+          assert len(paths) > 2, "Required static assets missing"
+          for p in paths:
+              assert not p.is_symlink(), f"Unexpected symlink: {p}"
+              assert (target / p).is_file(), f"Missing deployed file: {p}"
+              assert hashlib.sha256(p.read_bytes()).digest() == hashlib.sha256((target / p).read_bytes()).digest(), f"File changed: {p}"
+          for page in ("WISH.html", "WISH2.html"):
+              content = (target / page).read_text(encoding="utf-8")
+              assert "<html" in content.lower(), f"Invalid HTML: {page}"
+              for ref in re.findall(r'(?:src|href)\s*=\s*["\'](\./(?:assets|vendor)/[^"\']+)["\']', content):
+                  assert (target / ref).is_file(), f"Missing local dependency in {page}: {ref}"
+          print(f"PASS: {len(paths)} files copied without changes; both games and local dependencies present")
+          PY
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy static HTML
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify live game URLs and exact HTML
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for page in WISH.html WISH2.html; do
+            curl --fail --location --silent --show-error --retry 4 --retry-all-errors --max-time 30 \
+              -H 'Cache-Control: no-cache' "${PAGE_URL%/}/$page?v=$GITHUB_SHA" -o "$RUNNER_TEMP/$page"
+            cmp "_site/$page" "$RUNNER_TEMP/$page"
+            echo "PASS: ${PAGE_URL%/}/$page matches deployed source"
+          done
