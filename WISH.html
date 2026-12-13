@@ -792,7 +792,7 @@ const memberPhotoPosts={
   instagram:{photo:'ryo-4',text:'밖에 나오니까 공기 좋았어! 🌿',t:'16:05'}
  },
  sakuya:{
-  x:{photo:'sakuya-6',text:'후드 쓰고 찍은 사진 다 이 표정임',t:'23:03'},
+  x:{photo:'sakuya-6',text:'후드만 쓰면 왜 맨날 똑같은 표정이지',t:'23:03'},
   instagram:{photo:'sakuya-2',text:'헤드폰 끼면 못 들은 척하기 편함',t:'19:44'}
  }
 };
@@ -1830,7 +1830,7 @@ function refreshPublishedXPosts(){
   &&!document.activeElement?.matches('input,textarea,select'))renderWhenScrollSettles();
 }
 function xPickUnusedActivityText(post,preferred,used){
- const alternatives=post.photo?[]:post.privateMember?(memberPrivateXExtras[post.privateMember]||[])
+ const alternatives=post.photo?[]:post.privateMember?privateXLines(post.privateMember)
   :post.official?officialActivityCopy.일상:[];
  for(const text of [...preferred,...alternatives]){
   if(!String(text??'').trim())continue;
@@ -3979,7 +3979,6 @@ const memberActivityCopy={
    '좋아하는 노래 한 곡 있으면 계속 듣게 되잖아요. 그러다 다른 노래가 낯설어짐',
    '시즈니 오늘 기억나는 일 하나만 얘기해 줘요. 사소한 것도 좋아요.'
   ],
-  privateX:['플리 바꾸려고 열었는데 결국 어제 듣던 거 틀었소','집 가는 길에 생각난 건데 아까 물 놓고 왔다'],
   publicPhotos:[[3,'가만히 찍으려고 했는데 팔부터 올라갔어요'],[10,'오늘 사진은 이 표정이 제일 마음에 들어요'],[8,'찍고 확인하다가 결국 이 컷으로 골랐어요']],
   privatePhotos:[[2,'카메라 너무 가까운 거 알면서 그냥 찍었소'],[6,'머리 정리하다 말고 찍음'],[9,'이거 찍고 표정 그대로 굳어 있었음']]
  },
@@ -3993,7 +3992,6 @@ const memberActivityCopy={
    '시즈니는 뭐 하나 찾을 때 손에 들고 있는 거부터 확인해요? 저는 이제 할 거예요',
    '오늘 하루 중에 제일 재밌었던 일 하나만 알려줘용'
   ],
-  privateX:['이어폰 귀에 낀 채로 찾았어 또','한 입만 했는데 왜 내 손에 빈 봉지만 있음 ㅋㅋ'],
   publicPhotos:[[3,'단체 사진 찍을 때는 누가 먼저 웃나 꼭 보게 돼요 ㅎ'],[6,'파란색 옷 입은 날〜 이 사진도 좋아요'],[7,'빛 들어오는 쪽 보고 한 컷 찍었어용']],
   privatePhotos:[[1,'끝까지 안 웃으려고 했는데 살짝 웃음'],[2,'머리 아까는 괜찮았는데 사진 찍으니까 저러네'],[10,'이 표정으로 찍고 한참 웃었어요 ㅎ']]
  },
@@ -4007,7 +4005,6 @@ const memberActivityCopy={
    '생각이 많을 때는 그냥 가만히 있는 것도 좋아요',
    '오늘은 어떤 하루였어요? 저는 시즈니 얘기 듣고 싶어요'
   ],
-  privateX:['좀 졸려요','이 곡 또 듣는 중'],
   publicPhotos:[[4,'분홍 배경에서 윙크한 거예요'],[6,'여기 색이 예뻤어'],[9,'이 사진 마음에 들어요']],
   privatePhotos:[[2,'팔 올리고 찍었어요'],[5,'그냥 여기 누워 있었어'],[8,'이 사진 있었네']]
  },
@@ -4021,7 +4018,6 @@ const memberActivityCopy={
    '방금 머릿속에서 노래가 계속 반복돼요. 다음 부분까지 생각나야 멈출 것 같은데',
    '시즈니 요즘 맛있게 먹은 거 있어요? 메뉴 고를 때 참고할래요!'
   ],
-  privateX:['잠깐 흥얼거릴 생각이었는데 다음 곡까지 넘어갔어여','이어폰 한쪽 끼고 왜 소리 작은가 했네ㅎㅎ'],
   publicPhotos:[[1,'브이 하고 나니까 그나마 표정이 편해졌어여ㅎㅎ'],[4,'옷 반짝이는 거 보이죠? 사진 찍고 나서도 계속 보게 됐어요'],[7,'옷 색이 예쁘게 나왔어여 (사진 보고 알았음)']],
   privatePhotos:[[2,'턱 괴고 뭐 찍힌지 이제 봤어요'],[5,'브이 손가락만 제대로 나왔네요'],[8,'거울 든 채로 사진까지 찍어버림ㅎㅎ']]
  },
@@ -4035,7 +4031,6 @@ const memberActivityCopy={
    '노래 듣다가 평소에 못 들었던 소리 찾으면 괜히 기분 좋아져요',
    '시즈니 오늘의 소소한 발견 하나만 알려주세요!'
   ],
-  privateX:['가방 앞에 두고 가방만 안 들고 나갔어요ㅋㅋ','밖에 나왔는데 생각보다 바람 좋아서 조금 더 걷는 중'],
   publicPhotos:[[5,'이 모자 재미있죠!! 거울 보자마자 마음에 들었어요'],[8,'흰 옷 입은 날 사진도 가져왔어요!'],[9,'옷 색 괜찮죠? 사진 고르다가 또 봤어요']],
   privatePhotos:[[2,'위에서 찍으면 이렇게 나오는구나ㅋㅋ'],[3,'브이 옆에 얼굴 겨우 들어갔어요'],[7,'사진 찍을 때 손이 먼저 나왔어ㅋㅋ']]
  },
@@ -4049,50 +4044,144 @@ const memberActivityCopy={
    '게임 한 판만 더 하려 했는데 시간이 이렇게 됐어요',
    '오늘 남은 할 일 하나. 시즈니 얘기 읽기'
   ],
-  privateX:['빵 두 개 샀는데 사진엔 왜 하나지','이어폰 꼈는데 노래는 안 틀음. 조용하다'],
   publicPhotos:[[1,'오늘은 회색 옷. 잠깐 찍었어요'],[7,'이 옷 입고 사진 찍었어요. 머리색도 보인다'],[8,'손이 많이 나왔어요. 세어 봄']],
   privatePhotos:[[3,'볼 또 이러고 있음'],[4,'누운 채로 찍으면 안 일어나도 돼요'],[9,'어두워서 화면 가까이 봤어요']]
  }
 };
-// Extra private-account drafts let each member post without repeating a two-line loop.
-const memberPrivateXExtras={
- sion:['물 가지러 갔다가 다른 것만 들고 왔네','할 일 적어뒀는데 적어둔 걸 어디 뒀지',
-  '조금 쉬려고 앉았는데 그대로 한참 있었어요','아까 하려던 말이 이제 생각났다',
-  '오늘은 따뜻한 게 당기네','가방 다 챙겨놓고 문 앞에서 다시 확인 중',
-  '생각보다 시간이 빨리 갔어요','아까부터 같은 부분만 계속 보고 있네',
-  '정리하려고 꺼냈다가 더 어질렀다','뭘 고르든 처음 본 걸로 돌아오네',
-  '알람보다 먼저 깨서 시간부터 확인했네','잠깐 앉으려던 건데 벌써 이렇게 됐어'],
- riku:['방금 분명 손에 있었는데 어디 감','잠깐 쉰다는 게 생각보다 길어졌네 ㅋㅋ',
-  '뭐 먹을지 고르다가 배만 더 고파짐','하나만 보려고 했는데 또 다음 거 봄',
-  '이거 누구 거야 했는데 내 거였어','아까 말하려던 게 있었는데 까먹었다',
-  '가방 정리하다가 찾던 거 나왔어요 ㅎ','왜 오늘은 눈 뜨자마자 졸리지',
-  '방금 웃었는데 이유는 비밀 ㅋㅋ','고민하다 처음에 고른 걸로 돌아옴',
-  '나가기 전에 거울 한 번 더 보는 중','알람 끄고 다시 잔 거 들켰나'],
- yushi:['조금 더 쉬고 싶다','따뜻한 거 마시는 중',
-  '오늘은 조용하네','생각나서 다시 봤어',
-  '뭐 먹을지 아직 고민 중','이거 좋다',
-  '잠깐만 앉아 있을게요','창밖 보고 있었어',
-  '가방 안에서 찾았어요','오늘 바람 좋다',
-  '아까는 생각 안 났는데','그냥 한 번 더 봤어'],
- jaehee:['분명 한 번만 볼 생각이었는데여 ㅋㅋ','가방에 넣어뒀던 거 이제 찾았어여',
-  '메뉴 보다가 배가 더 고파졌어요','아까 생각난 거 적어둘걸 그랬네요',
-  '잠깐 쉬려고 앉았는데 시간이 훅 갔어여','오늘은 따뜻한 게 좋을 것 같아요 ㅎㅎ',
-  '정리하다가 다른 것만 구경 중이에여','생각보다 일찍 눈 떠졌어여',
-  '이거 고르느라 한참 걸렸어요 ㅋㅋ','가만히 있다가 혼자 웃어버림',
-  '어디 뒀나 했는데 바로 앞에 있었네요','조금만 더 있다가 움직일게요 ㅎㅎ'],
- ryo:['가방 다 챙겼는데 물을 안 넣었어요ㅋㅋ','오늘 바람 진짜 시원하다!',
-  '이거 고르는데 생각보다 오래 걸렸어요','아까부터 뭐가 생각날 듯 말 듯해',
-  '잠깐만 앉으려고 했는데 편해요 ㅋㅋ','배고파서 메뉴 계속 보는 중',
-  '생각보다 일찍 일어났어요!','이거 보다가 혼자 웃었어요',
-  '주머니에 넣어둔 걸 이제 찾았어ㅋㅋ','한 번 더 보고 움직일게요!',
-  '오늘은 뭘 마실지 고민 중이에요','밖에 나오니까 기분이 달라졌어요'],
- sakuya:['잠깐 앉았는데 일어나기 싫어졌어요','아까도 주머니 봤는데 또 확인했어요',
-  '간식 고르는 중. 하나만 고를 수 있나','이거 어디 뒀지 했는데 가방 안에 있었어요',
-  '게임 한 판만 하려고 켰어요','조금 더 누워 있을래요',
-  '방금 생각났는데 다시 까먹었어요','물 마시러 왔다가 과자 보고 있음',
-  '나가기 전에 한 번 더 확인했어요','불 껐는데 폰이 너무 밝다',
-  '오늘은 뭐부터 먹지','이거 재밌어서 조금만 더 할게요']
+// Each standalone text draft has a concrete subject for optional AI rewrites.
+// The last column identifies an old automatic line that lacked its subject.
+const privateXDrafts={
+ sion:[
+  ['플리','새 플리 만든다고 한 시간 썼는데 첫 곡이 어제랑 똑같네'],
+  ['물병','오늘도 연습실에 물병 두고 왔다 어제 거랑 두 개네'],
+  ['수박','냉장고에 수박 썰어 놨는데 자꾸 한 조각씩 꺼내 먹게 되네'],
+  ['메모','할 일 적어 둔 종이 찾다가 메모 앱에 똑같이 적어 놓은 거 발견ㅋㅋ'],
+  ['벤치','집 앞 벤치에 앉아서 한 곡만 듣고 가려고 했는데 벌써 앨범 끝났네'],
+  ['우산','비 올 때 쓰라고 차에 넣어 둔 우산이 세 개다. 집엔 하나도 없고'],
+  ['국물','오늘은 뜨끈한 국물에 밥 말아 먹고 싶다'],
+  ['가방','내일 아침에 가방 안 열어 보기. 충전기 이미 넣었다'],
+  ['놀이기구','놀이기구 타는 영상인데 왜 내가 손에 땀이 나지'],
+  ['안무','안무 영상 뒤에 거울로 장난치는 거 다 보인다 ㅋㅋ','아까부터 같은 부분만 계속 보고 있네'],
+  ['서랍','서랍 정리하다가 옛날 연습 노트 찾았어 글씨가 지금보다 낫네'],
+  ['운동화','운동화 색깔 한참 골라놓고 결국 또 흰색','뭘 고르든 처음 본 걸로 돌아오네'],
+  ['알람','알람 울리기 1분 전에 눈 뜨면 좀 억울해'],
+  ['붕어빵','붕어빵은 꼬리부터 먹어야 마지막에 팥이 많이 남거든']
+ ],
+ riku:[
+  ['이어폰','이어폰 한쪽 어디 갔냐고 물어봤는데 끼고 있대 나 진짜ㅋㅋ'],
+  ['과자','과자 한 입만 달라니까 봉지째 주길래 봤더니 한 조각 남아 있네'],
+  ['리모컨','방금까지 손에 있던 리모컨이 왜 냉장고 위에 있냐','방금 분명 손에 있었는데 어디 감'],
+  ['타이머','딱 5분 쉰다고 타이머 켰는데 시작 안 눌렀잖아 ㅋㅋ'],
+  ['야식','야식 메뉴 고르기 전에 간식 좀 먹어야겠는데 배고파서 못 고르겠어'],
+  ['드라마','드라마 한 편만 보려는데 다음 화 자동 재생 누가 켰어','하나만 보려고 했는데 또 다음 거 봄'],
+  ['모자','모자 누구 거냐고 단톡에 물어봤는데 어제 내가 쓰고 왔대ㅋㅋ','이거 누구 거야 했는데 내 거였어'],
+  ['아이스크림','아이스크림 하나 먹으려고 나갔다가 2+1에 졌어'],
+  ['가방','가방에서 동전 나왔어 뭔가 돈 번 기분 ㅎ','가방 정리하다가 찾던 거 나왔어요 ㅎ'],
+  ['낮잠','낮잠 자고 일어났는데 자기 전보다 더 졸려 왜지'],
+  ['공포 영화','공포 영화 다 보고 나니까 옆에서 팝콘 먹던 소리가 제일 컸어'],
+  ['폰 케이스','폰 케이스 두 시간 고르고 원래 쓰던 거 또 샀다 ㅋㅋ','고민하다 처음에 고른 걸로 돌아옴'],
+  ['앞머리','앞머리 오늘 딱 좋은데 씻어야 돼 아깝다'],
+  ['알람','알람 소리 바꿨더니 내 거 아닌 줄 알고 계속 잤어']
+ ],
+ yushi:[
+  ['베개','베개 뒤집으면 시원해'],
+  ['피아노','비 올 때 피아노 소리 좋다','이 곡 또 듣는 중'],
+  ['밤공기','밤공기 좋네'],
+  ['코코아','코코아는 좀 진하게'],
+  ['복도','오늘 복도 조용하다'],
+  ['영화','어제 본 영화 마지막 장면 또 봤어','생각나서 다시 봤어'],
+  ['카레','내일은 카레 먹고 싶다'],
+  ['베이스','헤드폰으로 들으니까 베이스가 좋네','이거 좋다'],
+  ['고양이','주차장 고양이 오늘은 안 도망가'],
+  ['달','창문에 달이 두 개야'],
+  ['반지','반지 찾았어 가방 옆주머니','가방 안에서 찾았어요'],
+  ['바람','바람 불어서 걷기 좋다'],
+  ['노래 제목','이제 노래 제목 생각났는데 졸려','아까는 생각 안 났는데'],
+  ['골','추가 시간에 넣은 골 벌써 다섯 번 봤어','그냥 한 번 더 봤어']
+ ],
+ jaehee:[
+  ['화음','멜로디 부르다가 자꾸 화음 쪽으로 넘어가네 ㅎㅎ'],
+  ['이어폰','이어폰 소리가 왜 작나 했더니 한쪽만 끼고 있었어ㅋㅋ'],
+  ['뮤지컬','뮤지컬 커튼콜 영상만 한 시간째 보는 중 ㅠㅠ','분명 한 번만 볼 생각이었는데여 ㅋㅋ'],
+  ['초콜릿','가방 안에 초콜릿 넣어 둔 거 이제야 생각났다… 이미 녹았겠지','가방에 넣어뒀던 거 이제 찾았어여'],
+  ['김치찌개','옆집에서 김치찌개 냄새 나서 나도 밥부터 안쳤어 ㅎㅎ'],
+  ['멜로디','씻으면서 생각난 멜로디 수건 두르고 바로 녹음했는데 물소리밖에 안 들려 ㅠㅠ'],
+  ['코러스','딱 한 파트만 더 녹음하려고 했는데 코러스 쌓는 게 너무 재밌어'],
+  ['생강차','목 생각해서 생강차 마시는데 꿀을 너무 넣었나 거의 꿀차네 ㅎㅎ'],
+  ['녹음','옛날 녹음 파일에 노래 끝나고 다 같이 웃는 소리까지 들어있어 ㅋㅋ','정리하다가 다른 것만 구경 중이에여'],
+  ['달걀','달걀 두 개 깼는데 노른자가 세 개야 오늘 운 좋다!!'],
+  ['마이크','마이크 색 고르는데 왜 이렇게 진심이지 나 ㅋㅋ','이거 고르느라 한참 걸렸어요 ㅋㅋ'],
+  ['가사','가사 틀린 부분만 또렷하게 발음한 게 너무 웃겨 ㅠㅠ'],
+  ['악보','악보 찾느라 한참 뒤졌는데 보면대에 그대로 있었어','어디 뒀나 했는데 바로 앞에 있었네요'],
+  ['노래방','노래방 가면 마지막 곡만 세 번 부르는 사람 나뿐인가 ㅎㅎ']
+ ],
+ ryo:[
+  ['물','가방 다 챙겼는데 물만 안 챙긴 날 꼭 목마름 ㅋㅋ'],
+  ['바람','바람 시원해서 버스 한 정거장 먼저 내렸어!'],
+  ['키링','가방보다 키링 고르는 데 더 오래 걸린 거 실화야','이거 고르는데 생각보다 오래 걸렸어요'],
+  ['짤','딱 맞는 짤 찾았는데 이미 단톡 주제가 세 번 바뀜 ㅠ','아까부터 뭐가 생각날 듯 말 듯해'],
+  ['소파','소파에 앉았는데 충전기가 딱 손 닿는 데 있어 오늘 여기까지다'],
+  ['떡볶이','떡볶이 맵기 고르는 칸에서 갑자기 자신감 생기는 거 조심해야 돼'],
+  ['알람','눈 뜨자마자 알람 껐는데 계산기였어 ㅋㅋㅋ'],
+  ['강아지','강아지가 자기 꼬리 잡고 놀라는 영상에서 못 나가겠어ㅋㅋ','이거 보다가 혼자 웃었어요'],
+  ['스티커','주머니에서 스티커 나왔는데 세탁기 돌리기 전에 찾아서 다행이다','주머니에 넣어둔 걸 이제 찾았어ㅋㅋ'],
+  ['엔딩','엔딩 포즈 연습하는 영상 뒤에서 다 따라 하는 거 봐버렸어ㅋㅋ','한 번 더 보고 움직일게요!'],
+  ['초코우유','초코우유 얼렸다가 살짝 녹여 먹는 거 진짜 추천!!'],
+  ['자전거','자전거 탈 때 내리막은 왜 맨날 짧지'],
+  ['탁구','탁구 이길 때까지 하자고 한 사람 누구야 나 집에 가고 싶어ㅋㅋ'],
+  ['이어폰','이어폰 한쪽 빼니까 옆 사람도 똑같은 노래 부르고 있었어!!']
+ ],
+ sakuya:[
+  ['소금빵','소금빵 두 개 사야 집에 하나 가져갈 수 있어 오는 길에 하나 먹으니까'],
+  ['이어폰','이어폰 꼈는데 노래 안 틀고 있었어 조용하더라'],
+  ['의자','의자에서 일어나기 귀찮아서 발로 불 끄는 연습 중'],
+  ['주머니','주머니에서 사탕 나왔다 반대쪽도 한번 볼까','아까도 주머니 봤는데 또 확인했어요'],
+  ['도넛','도넛 하나만 고르라면 반씩 두 개는 안 되나'],
+  ['게임기','게임기 찾았다 가방 안쪽에 주머니가 하나 더 있었네','이거 어디 뒀지 했는데 가방 안에 있었어요'],
+  ['게임','게임 한 판만 하려고 켰는데 업데이트가 40분이래'],
+  ['이불','이불 밖에 충전기 있는데 배터리 3퍼 남았어'],
+  ['냉장고','냉장고 세 번 열고 나서야 생각났어 아이스크림은 냉동실에 있지','방금 생각났는데 다시 까먹었어요'],
+  ['과자','물 마시러 왔다가 과자 뜯었어 이제 진짜 목말라'],
+  ['열쇠','나가기 전에 열쇠 확인했는데 문을 안 잠갔어','나가기 전에 한 번 더 확인했어요'],
+  ['화면','불 껐는데 폰 화면이 해보다 밝아'],
+  ['딸기','케이크 위에 딸기 아껴 놨다가 같이 먹는 거 까먹었어'],
+  ['퍼즐','퍼즐 마지막 한 조각 찾았다 팔꿈치 밑에 있었어','이거 재밌어서 조금만 더 할게요']
+ ]
 };
+const privateXPhotoLines={
+ sion:{2:'카메라 가까운 거 아는데 그냥 찍었어ㅋㅋ',6:'머리 정리하다 말고 한 장',9:'이거 찍고도 한참 저 표정이었어'},
+ riku:{1:'안 웃으려고 했는데 티 나냐 ㅋㅋ',2:'사진 찍기 전까진 머리 괜찮았는데',10:'표정 보고 내가 더 웃었어 ㅎ'},
+ yushi:{2:'팔 올리고 한 장',5:'그냥 누워 있었어',8:'이 사진 있었네'},
+ jaehee:{2:'턱 괴고 있다가 찍힌 거 이제 봤어 ㅋㅋ',5:'브이가 제일 선명하네 ㅎㅎ',8:'거울 들고 사진까지 찍어버렸어ㅋㅋ'},
+ ryo:{2:'위에서 찍으면 이렇게 나오는구나ㅋㅋ',3:'브이 옆에 얼굴 겨우 들어갔어',7:'사진 찍을 때 손이 먼저 나가ㅋㅋ'},
+ sakuya:{3:'볼 누르면 표정도 같이 바뀌네',4:'누워서 찍는 게 제일 편해',9:'어두워서 나도 화면 가까이 봤어'}
+};
+const privateXLines=id=>(privateXDrafts[id]||[]).map(([,text])=>text);
+function privateXRewriteFits(post,text){
+ const draft=privateXDrafts[post.privateMember]?.find(([,line])=>line===post.text);
+ if(!draft||!text||text.length>Math.max(24,post.text.length+14))return false;
+ if(!searchKey(text).includes(searchKey(draft[0])))return false;
+ if(/사진|셀카|영상\s*봐|첨부|시즈니|매니저|팔로워|@@|(?:^|\s)(?:이거|그거|저거|요거|이걸|그걸|저걸|이게|그게|저게)|(?:해요|어요|아요|예요|네요|여요|습니다|세요|함|(?<!게)임)(?:$|[\s.!?ㅋㅎㅠㅜ])/u.test(text))return false;
+ return !M.some(m=>text.includes(m.n)&&!post.text.includes(m.n));
+}
+// Only repair exact built-in templates on generated X records. Never re-roll
+// a post on render, edit user content, or invalidate the original reply thread.
+function repairPrivateXDrafts(){
+ if(s.flags.privateXContextV1||cloudConflict||(sharedSaveMode()&&!cloudReady))return;
+ for(const post of [...s.posts,...(s.pendingXPosts||[])]){
+  const id=post.privateMember;
+  if(!memberIds.has(id)||post.mine||post.official||post.quote||post.comments?.length)continue;
+  let replacement;
+  if(!post.photo&&/^member-activity-\d+-5$/u.test(post.activityId)&&post.id===post.activityId){
+   replacement=privateXDrafts[id].find(([,line,old])=>old&&old===post.text)?.[1];
+  }else if(post.id==='member-photo-x-sakuya'&&id==='sakuya'&&post.photo==='sakuya-6'&&post.text==='후드 쓰고 찍은 사진 다 이 표정임'){
+   replacement=memberPhotoPosts.sakuya.x.text;
+  }
+  if(replacement){post.xVoiceOriginal??=post.text;post.text=replacement}
+ }
+ s.flags.privateXContextV1=true;
+ save();
+}
 // Simulated posting windows rotate each member through every app.
 const memberActivityWindows=[
  ['bubble',555,108,0],
@@ -4226,6 +4315,7 @@ function photoCaptionCopy(post,member){
 }
 function scheduledPhotoCaption(channel,post,member=memberInPhoto(post)){
  if(post.mine||!post.activityId||!member)return;
+ if(channel==='x'&&post.privateMember===member.id&&post.activityPhotoCaption)return post.activityPhotoCaption;
  if(memberPackIdentity(post.photo)&&post.activityPhotoCaption)return post.activityPhotoCaption;
  if(post.official){
   if(channel==='x'&&post.activityPhotoCaption)return post.activityPhotoCaption;
@@ -4298,6 +4388,12 @@ function publishMemberActivity(previous,onlyWindows){
   const photo=needsPhoto?(packed||member.id+'-'+number):'';
   const packedCaption=packed?memberPackCaption(member,memberPackIdentity(packed).kind,official):'';
   let text=packedCaption||caption,activityPhotoCaption=packedCaption||undefined;
+  if(channel==='x'&&privateAccount&&photo){
+   // Private X photos keep their own caption. Imported pack images have
+   // no verified pose, food or clothing details.
+   text=packed?({sion:'올릴까 말까 하다 그냥 올린다',riku:'이거 한 장만 올리고 도망갈게 ㅋㅋ',yushi:'한 장만',jaehee:'사진 고르다 보니 시간 다 갔네 ㅎㅎ',ryo:'오늘은 이 사진으로 결정!',sakuya:'사진 고르기 끝 이제 잘래'})[member.id]:privateXPhotoLines[member.id][number];
+   activityPhotoCaption=text;
+  }
   if(photo&&official&&!packed){
    text=channel==='x'?officialXPhotoCaption(member,day,index,photo,list):officialMemberPhotoCaption(member,day,index);
    if(channel==='x')activityPhotoCaption=text;
@@ -4307,8 +4403,7 @@ function publishMemberActivity(previous,onlyWindows){
    text=bubbleContinuationLine(member,first.text,part);
   }else if(!photo&&!official){
    const lines=channel==='bubble'?bubbleFallbackLines[member.id]
-    :privateAccount&&channel==='x'?[...copy.privateX,...memberPrivateXExtras[member.id]]
-    :privateAccount?copy.privateX:copy.weverse;
+    :privateAccount&&channel==='x'?privateXLines(member.id):copy.weverse;
    const indexInCopy=(sequence+index)%lines.length;
    if(channel==='weverse'){
     text=Array.from({length:lines.length},(_,offset)=>lines[(indexInCopy+offset)%lines.length])
@@ -4393,7 +4488,7 @@ function queueMemberActivityNotifications(entries){
 // Background writing may finish while a player is reading or replying to the first version.
 const displayedMemberActivity=new WeakSet();
 async function generateMemberActivity(entries,publishX){
- // Keep the asset's reviewed caption for scheduled public photo posts.
+ // Keep the asset's reviewed caption for scheduled photo posts.
  entries=entries.filter(({post,channel})=>!scheduledPhotoCaption(channel,post));
  if(!entries.length||!aiReady()){publishX?.();return}
  const currentState=s;
@@ -4408,7 +4503,8 @@ async function generateMemberActivity(entries,publishX){
  const input=entries.map(({post,channel,member,scene,privateAccount,photoCaption,recent,continuation})=>({
   id:post.activityId, author:post.official?'회사 공식 계정':'아티스트', member:member.n,
   voice:post.official?'짧은 공지나 멤버 사진 소개':memberVoiceGuide(member,member.id==='sion'&&canUseSionEnding(recent),channel), channel,
-  style:channel==='bubble'&&continuation?'바로 앞에 스스로 보낸 메시지의 생각을 이어 팬 전체에게 짧게 보낸다. 팬 한 사람의 답장에 반응하는 대화처럼 쓰지 않는다. '+bubbleAudienceGuide:channelStyles[channel],
+  ...(channel==='x'&&privateAccount?{draft:post.text}:{}),
+  style:channel==='x'&&privateAccount?'지인만 보는 혼잣말이다. draft의 구체적인 대상과 상황을 그대로 살려 짧은 반말로 쓴다. 앞 글이나 사진 없이도 이해되어야 한다. 이거, 그거, 사진 언급, 팬 인사, ~함, ~임은 피한다.':channel==='bubble'&&continuation?'바로 앞에 스스로 보낸 메시지의 생각을 이어 팬 전체에게 짧게 보낸다. 팬 한 사람의 답장에 반응하는 대화처럼 쓰지 않는다. '+bubbleAudienceGuide:channelStyles[channel],
   audience:privateAccount?'친한 팔로워':'팬',day:post.day,time:post.t,scene,continuation,
   photo:photoCaption,hasPhoto:!!(channel==='weverse'?weversePostPhoto(post):socialPostPhoto(post)),recent
  }));
@@ -4427,7 +4523,7 @@ async function generateMemberActivity(entries,publishX){
    const author=post.official?'':member.id;
    const playful=author==='sion'&&canUseSionEnding(recent);
    let text=channel==='bubble'?normalizeBubbleSpeech(line,author,playful):normalizeMemberSpeech(normalizeFanName(line),author,playful);
-   if(channel==='x'&&!post.official)text=xNaturalFanText(text);
+   if(channel==='x'&&post.privateMember&&!privateXRewriteFits(post,text))continue;
    const list=channel==='x'?s.pendingXPosts:channel==='instagram'?s.ig:s[channel];
    if(!text||text.length>180||recent.includes(text)||usedTexts.has(text)||!list?.includes(post)||displayedMemberActivity.has(post))continue;
    if(hasUnexpectedJapanese(text)||(channel==='weverse'&&!weversePostPhoto(post)&&refersToAttachedPhoto(text)))continue;
@@ -8091,6 +8187,7 @@ function xRedundantSavedQuote(post){
  return !post.mine&&post.quote&&(post.xAutoQuote||/^user_[0-9]+$/u.test(post.handle))&&xQuoteRepeatsSource(post,xQuoteSource(post.quote));
 }
 function xPostTimeLabel(post){
+ if(post?.day==null&&post?.privateMember&&!post.mine&&post.id==='member-photo-x-'+post.privateMember)return '이전 글';
  const day=Number(post?.day);
  if(post?.day!=null&&Number.isInteger(day)&&Number.isFinite(s.day)&&day<s.day){
   const elapsed=s.day-day;
@@ -8801,7 +8898,7 @@ function xAccountProfile(id,official=false){
   ${!official&&following?`<button class="social-pill" ${directMessageLink(id)}>메시지</button>`:''}
  </div>${posts}`)+xTabs();
 }
-renderX=function(){migrateSavedXFanVoice();restoreXPostDrafts();if(view==='followers'||view==='following')return socialFollowList('x',selected,view);if(view==='profile')return xProfile();if(view==='editprofile')return socialEdit('x');if(view==='compose')return xCompose();
+renderX=function(){migrateSavedXFanVoice();repairPrivateXDrafts();restoreXPostDrafts();if(view==='followers'||view==='following')return socialFollowList('x',selected,view);if(view==='profile')return xProfile();if(view==='editprofile')return socialEdit('x');if(view==='compose')return xCompose();
 if(view==='member'||view==='official')return xAccountProfile(selected,view==='official');
 if(view==='thread'){
  const post=visibleXPost(selected);
