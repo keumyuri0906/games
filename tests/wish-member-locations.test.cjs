@@ -41,8 +41,13 @@ const root=path.resolve(__dirname,'..');
    const dayOne=[510,520,540,630,650,820,840,1080,1100,1439].map(m=>place(m));
    s.min=540;const beforeMeeting=canTalkHere('riku');s.met=true;const afterMeeting=canTalkHere('riku');
    s.day=2;s.events=[{day:2,min:1170,plan:'riku',choice:'walk',state:'booked'}];
-   const date=[1120,1150,1170,1210,1230].map(m=>place(m));
+   // A booked visit needs a qualifying relationship and a real arrival before the return trip.
+   s.rel.riku.stage=1;
+   const date=[1120,1150,1170].map(m=>place(m));
    s.events[0].state='취소';const cancelled=place(1170);
+   s.events[0].state='booked';s.loc='공원';
+   attendDate('riku',dateChoices.find(d=>d.id==='walk'),s.events[0]);
+   date.push(place(1210),place(1230));
    s.events=[{day:2,min:1420,member:'riku',where:'촬영장',t:'야간 촬영',duration:30}];
    s.day=3;const overnight=[0,10,29,30].map(m=>place(m));
    let missing=0;

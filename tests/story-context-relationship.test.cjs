@@ -3,6 +3,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
+const games=['WISH.html','WISH2.html'];
+const target=process.argv[2];
+if(target)assert.ok(games.includes(target),'Expected WISH.html or WISH2.html');
 async function check(browser,file){
  const html=fs.readFileSync(path.join(root,file),'utf8'),url=`http://127.0.0.1:3272/${file}`;
  const asset=html.match(/<script src="\.\/(assets\/wish-photos-[^"]+\.js)"/)[1],photos=fs.readFileSync(path.join(root,asset)),assetUrl=new URL(asset,url).href;
@@ -28,13 +31,13 @@ async function check(browser,file){
   save();
   reset();s.chats[id]=[{from:id,text:'간식은 어떻게 할까요?',t:'14:58',day:s.day}];send(id,'나중에 먹어요');await Promise.resolve();
   const tangent={steps:[...s.afterhoursFlow.steps],player:s.chats[id].some(m=>m.from==='me'&&m.text==='나중에 먹어요')};
-  reset();s.chats[id]=[{from:id,text:'다른 대화가 이어졌어요.',t:'14:58',day:s.day}];const resume=ahChoices(ahPromptFor(id)).find(([index])=>index===0)[1];send(id,resume);
+  reset();tagged(id,0);s.chats[id].push({from:id,text:'다른 대화가 이어졌어요.',t:'14:59',day:s.day});const resume=ahChoices(ahPromptFor(id)).find(([index])=>index===0)[1];send(id,resume);
   const exactResume={steps:[...s.afterhoursFlow.steps],changes:s.rel[id].relationshipChanges?.length||0};
   const matrix=[];
   for(let episode=0;episode<ahStories.length;episode++)for(let index=0;index<ahStories[episode].choices.length;index++){
    reset(Array(episode).fill(0));s.afterhoursFlow.seen=3;
-   const ids=ahContext(s.afterhoursFlow,episode).ids,target=ids[index===1?1:0],prompt=ahPromptFor(target);
-   tagged(target,episode);const choice=ahChoices(prompt).find(([choice])=>choice===index);
+   const ids=ahContext(s.afterhoursFlow,episode).ids,target=ids[index===1?1:0];
+   tagged(target,episode);const choice=ahChoices(ahPromptFor(target)).find(([choice])=>choice===index);
    if(!choice){matrix.push({episode,index,error:'choice unavailable'});continue}
    const before=s.rel[target].trust;send(target,choice[1]);
    matrix.push({episode,index,target,steps:[...s.afterhoursFlow.steps],before,after:s.rel[target].trust,
@@ -69,7 +72,7 @@ async function check(browser,file){
  }
  assert.equal(result.completed.closed,true);assert.deepEqual(result.completed.steps,[0,0,2,0,0,0]);assert.equal(result.completed.progress.length,6);
  assert.ok(result.completed.progress.every(row=>!row.error&&row.steps.length===row.episode+1));assert.ok(result.completed.notes>=6);
- assert.deepEqual(result.rejected.steps,[0,0,0,0,0,3]);assert.equal(result.rejected.trust,result.prior.trust);assert.equal(result.rejected.interest,result.prior.interest);assert.equal(result.rejected.stage,result.prior.stage);assert.match(result.rejected.memory,/연애하지는 않겠다고/);assert.equal(result.rejected.feeling,'lingering');assert.equal(result.rejected.change.reason,'연애는 원하지 않는다고 말함');
+ assert.deepEqual(result.rejected.steps,[0,0,0,0,0,3]);assert.equal(result.rejected.trust,result.prior.trust);assert.equal(result.rejected.interest,result.prior.interest);assert.equal(result.rejected.stage,result.prior.stage);assert.match(result.rejected.memory,/연애(?:하지는|로 이어가진) 않겠다고/);assert.equal(result.rejected.feeling,'lingering');assert.equal(result.rejected.change.reason,'연애는 원하지 않는다고 말함');
  await page.reload();await page.waitForFunction(()=>typeof ahPromptFor==='function');
  const restored=await page.evaluate(id=>({steps:s.afterhoursFlow.steps,memory:s.rel[id].storyMemories?.at(-1)?.note,interest:s.rel[id].interest}),result.finalId);
  assert.deepEqual(restored.steps,result.rejected.steps);assert.equal(restored.memory,result.rejected.memory);assert.equal(restored.interest,result.rejected.interest);
@@ -93,7 +96,7 @@ async function actualTouchFlow(browser,file){
  assert.match(await page.locator('.bond-history-entry').first().innerText(),/카카오톡/);
  assert.equal(await page.locator('[data-act="romance-person"]').count(),0);
  await page.evaluate(()=>go('life'));
- await page.getByRole('button',{name:file==='WISH.html'?'멤버 만나기':'멤버 관계',exact:true}).tap();
+ await page.getByRole('button',{name:'멤버 관계',exact:true}).tap();
  assert.equal(await page.locator('[data-act="romance-person"]').count(),6);
  await page.locator('[data-act="romance-person"][data-id="sakuya"]').tap();
  await page.getByText('대화 기록',{exact:true}).waitFor();
@@ -104,4 +107,4 @@ async function actualTouchFlow(browser,file){
  assert.deepEqual(saved.steps,[0]);assert.equal(saved.changes.length,1);assert.equal(saved.memories.at(-1).note,note);
  assert.deepEqual(errors,[]);await page.close();console.log(`${file}: touch choice, member status, accessible memory and reload passed.`);
 }
-(async()=>{const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};const browser=await chromium.launch(options);try{for(const file of ['WISH.html','WISH2.html']){await check(browser,file);await actualTouchFlow(browser,file)}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});
+(async()=>{const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};const browser=await chromium.launch(options);try{for(const file of target?[target]:games){await check(browser,file);await actualTouchFlow(browser,file)}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});
