@@ -16,7 +16,7 @@ async function run(browser,file){
   await unlock();
   const old='이거 어디 뒀지 했는데 가방 안에 있었어요';
   const result=await p.evaluate(old=>{
-   s=initial();s.playerName='루아';s.met=true;s.settings.notifications=false;s.min=1268;s.mode='manual';
+   s=initial();s.calendarEpoch=Date.UTC(2026,0,1);s.playerName='루아';s.met=true;s.settings.notifications=false;s.min=1268;s.mode='manual';
    s.flags.xFirstDayPosts=true;s.flags.xFanDay=1;s.flags.xFanVoiceV2=true;
    s.socialFollows={x:{sakuya:true}};s.posts=[];cloudToken='';cloudReady=false;
    seedSocialPostHistory('x');
@@ -31,7 +31,7 @@ async function run(browser,file){
   },old);
   assert.match(result.post.text,/게임기.*가방/);assert.equal(result.post.xVoiceOriginal,old);
   assert.ok(result.post.bookmarked);assert.deepEqual(result.protected,[old,old]);
-  assert.equal(result.label,'이전 글');assert.match(result.seed,/후드.*표정이지/);
+  assert.equal(result.label,'12월 31일');assert.match(result.seed,/후드.*표정이지/);
   assert.ok(await p.getByText(result.post.text,{exact:true}).isVisible());
   await p.evaluate(()=>{s.posts=s.posts.filter(x=>x.id!=='member-activity-7-5');save();render()});
   if(process.env.WISH_SNAP)await p.waitForTimeout(4500);

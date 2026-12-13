@@ -80,7 +80,7 @@ async function timeline(browser){
  assert.deepEqual(stamps.midnight.map(p=>[p.day,p.t]),[[2,'00:03'],[1,'23:56'],[1,'23:47']]);
  assert.ok(stamps.issue.length>=1);assert.ok(stamps.issue.every(p=>p.day===2&&p.t==='00:05'));
  assert.equal(stamps.yesterday,'어제');assert.equal(stamps.today,'08:25');
- const officialMeta=page.locator('.x-entry').filter({hasText:'NCT WISH의 활동 소식과 비하인드'}).locator('.x-entry-meta');
+ const officialMeta=page.locator('.x-entry').filter({hasText:'시온 | 머리 위로 크게 그린 반쪽 하트'}).locator('.x-entry-meta');
  await officialMeta.waitFor();assert.match(await officialMeta.innerText(),/어제/);
  await page.close();console.log('Daily fan posts have varied times, including midnight and newly opened issues; earlier posts show their day.');
 }
