@@ -13,6 +13,8 @@ async function check(browser,file){
  await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.request().url()===assetUrl?route.fulfill({body:photos,contentType:'application/javascript'}):route.abort());
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  const result=await page.evaluate(async()=>{
+  // This matrix deliberately exercises the retained After Hours route, not the 30-day route.
+  if(typeof monthCanRun==='function')monthCanRun=()=>false;
   const reset=(steps=[])=>{
    s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=4;s.min=900;s.events=[];s.notifs=[];s.settings.notifications=false;s.flags.richDay=s.day;
    s.afterhoursFlow={version:2,steps:[...steps],lens:0,publicMoves:{},history:[],seen:0,arrived:steps.length,posted:steps.length,opened:true,closed:false,nextAt:0};
@@ -85,6 +87,7 @@ async function actualTouchFlow(browser,file){
  await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.request().url()===assetUrl?route.fulfill({body:photos,contentType:'application/javascript; charset=utf-8'}):route.abort());
  await page.goto(url);await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
  const option=await page.evaluate(()=>{
+  if(typeof monthCanRun==='function')monthCanRun=()=>false;
   s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=4;s.min=900;s.events=[];s.notifs=[];s.settings.notifications=false;s.flags.richDay=s.day;
   s.afterhoursFlow={version:2,steps:[],lens:0,publicMoves:{},history:[],seen:0,arrived:-1,posted:-1,opened:true,closed:false,nextAt:0};
   s.rel.sakuya.trust=20;s.rel.sakuya.interest=10;s.rel.sakuya.stage=1;s.chats.sakuya=[];cloudToken='';cloudReady=false;
@@ -107,4 +110,34 @@ async function actualTouchFlow(browser,file){
  assert.deepEqual(saved.steps,[0]);assert.equal(saved.changes.length,1);assert.equal(saved.memories.at(-1).note,note);
  assert.deepEqual(errors,[]);await page.close();console.log(`${file}: touch choice, member status, accessible memory and reload passed.`);
 }
-(async()=>{const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};const browser=await chromium.launch(options);try{for(const file of target?[target]:games){await check(browser,file);await actualTouchFlow(browser,file)}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});
+async function activeMonthlyRoute(browser){
+ const file='WISH2.html',html=fs.readFileSync(path.join(root,file),'utf8'),url='http://127.0.0.1:3274/'+file;
+ const asset=html.match(/<script src="\.\/(assets\/wish-photos-[^"]+\.js)"/)[1];
+ const photos=fs.readFileSync(path.join(root,asset)),assetUrl=new URL(asset,url).href;
+ const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',err=>errors.push(err.message));
+ await page.route('**/*',route=>route.request().url()===url?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.request().url()===assetUrl?route.fulfill({body:photos,contentType:'application/javascript; charset=utf-8'}):route.abort());
+ await page.goto(url);
+ await page.locator('#playerNameInput').fill('루아');await page.locator('#playerNameInput').press('Enter');
+ await page.locator('[data-ios="unlock"]').tap();for(let i=0;i<4;i++)await page.locator('[data-ios="pin-digit"][data-digit="0"]').tap();
+ const initialState=await page.evaluate(()=>{
+  s=initial(); s.playerName='루아'; s.met=true;s.day=1;s.min=1170;s.mode='manual';s.events=[];s.notifs=[];s.settings.notifications=false;
+  const f=monthState();s.day=15;
+  s.afterhoursFlow={version:2,steps:[],arrived:0,opened:true,closed:false};
+  s.rel.sakuya.stage=2;s.rel.sakuya.trust=35;s.rel.sakuya.interest=25;
+  s.romance={dates:[{member:'sakuya',day:14,min:1000}],incidents:[],news:[],lastTick:0};
+  monthTick();save();go('kakao','chat','sakuya');
+  return {active:monthCanRun(),legacyHidden:ahPromptFor('sakuya')===null,prompt:f.prompts.sakuya?.type,stage:s.rel.sakuya.stage,riku:JSON.stringify(s.rel.riku)};
+ });
+ assert.deepEqual([initialState.active,initialState.legacyHidden,initialState.prompt,initialState.stage],[true,true,'relationship',2]);
+ await page.locator('#chatInput').fill('아직은 그냥 동료로 지내고 싶어요.');await page.locator('#chatInput').press('Enter');
+ await page.waitForFunction(()=>monthState().pace.sakuya==='colleagues');
+ const verify=()=>page.evaluate(()=>({stage:s.rel.sakuya.stage,pace:monthState().pace.sakuya,legacy:s.afterhoursFlow.steps,riku:JSON.stringify(s.rel.riku)}));
+ const declined=await verify();
+ assert.deepEqual(declined,{stage:2,pace:'colleagues',legacy:[],riku:initialState.riku});
+ await page.reload();await page.waitForFunction(()=>typeof monthState==='function');
+ assert.deepEqual(await verify(),declined);
+ assert.deepEqual(errors,[]);await page.close();
+ console.log('WISH2.html: active monthly story, private refusal, member isolation and reload passed.');
+}
+(async()=>{const options={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:fs.existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']};const browser=await chromium.launch(options);try{for(const file of target?[target]:games){await check(browser,file);await actualTouchFlow(browser,file);if(file==='WISH2.html')await activeMonthlyRoute(browser)}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});

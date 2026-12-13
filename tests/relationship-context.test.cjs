@@ -40,10 +40,15 @@ async function mechanics(browser,file){
   reset();const rel=s.rel.yushi;rel.trust=40;rel.interest=25;rel.stage=2;
   const date={member:'yushi',day:s.day,min:s.min,title:'저녁 산책',place:'공원',choice:'walk',needsRest:true};
   s.romance={dates:[date],incidents:[],news:[],lastTick:0};const dateBefore=memberScores(member('yushi'));
-  resolveDateMoment(date,'stay');const dateAfter=memberScores(member('yushi')),dateEvent=rel.relationshipChanges.at(-1);
+  s.events.push({plan:'yushi',state:'booked',day:s.day,min:s.min,choice:'walk'});
+  s.loc='집';resolveDateMoment(date,'stay');
+  const remoteIgnored=!date.decision&&!rel.relationshipChanges?.length;
+  s.loc=date.place;
+  const samePlace=canTalkHere(date.member);
+  resolveDateMoment(date,'stay');const dateAfter=memberScores(member('yushi')),dateEvent=rel.relationshipChanges?.at(-1);
   closeSheet();reset();rememberMediaChoice({member:'riku',id:'public-issue'},'privacy');const mediaEvent=s.rel.riku.relationshipChanges?.at(-1);
   reset();chooseShift(s.day,'rest');const field=Object.values(s.rel).flatMap(item=>item.relationshipChanges||[]).find(e=>e.source==='현장 업무');
-  return {before,after,event,intent,othersBefore,othersAfter,count,repeatCount,profiles,negativeQuestion,confession,insult,pressures,repeatedPressure,prolonged,singleFades,decay,dateBefore,dateAfter,dateEvent,mediaEvent,field};
+  return {before,after,event,intent,othersBefore,othersAfter,count,repeatCount,profiles,negativeQuestion,confession,insult,pressures,repeatedPressure,prolonged,singleFades,decay,remoteIgnored,samePlace,dateBefore,dateAfter,dateEvent,mediaEvent,field};
  });
  assert.equal(result.intent,'curiosity');assert.equal(result.event.source,'카카오톡');assert.equal(result.event.reason,'취향이나 생각에 관심을 보임');
  assert.equal(result.count,result.repeatCount,'repeating a message does not add an extra relationship event');assert.equal(result.othersBefore,result.othersAfter,'one member’s message does not change other members');
@@ -55,6 +60,9 @@ async function mechanics(browser,file){
  assert.ok(result.repeatedPressure>result.pressures.riku&&result.prolonged,'repeated pressure has a lasting consequence');
  assert.ok(result.singleFades<result.pressures.sion,'a single incident eases with time');
  assert.ok(Math.abs(result.decay.pressure-result.decay.expected)<1e-8,'small impressions continue fading even when new interactions occur');
+ assert.ok(result.remoteIgnored,'a remote date choice changes nothing');
+ assert.ok(result.samePlace,'the booked date puts both people at the same venue');
+ assert.ok(result.dateEvent,'a choice made together writes a relationship event');
  assert.equal(result.dateEvent.source,'약속');assert.equal(result.dateEvent.reason,'함께하는 시간을 늘림');
  assert.deepEqual(Object.fromEntries(result.dateEvent.changes),Object.fromEntries(Object.entries(result.dateAfter).filter(([key,value])=>Number.isFinite(result.dateBefore[key])&&value!==result.dateBefore[key]).map(([key,value])=>[key,value-result.dateBefore[key]])));
  assert.equal(result.mediaEvent.source,'공개 이슈');assert.equal(result.mediaEvent.reason,'사생활 추측 자제 요청');assert.equal(result.field.source,'현장 업무');assert.ok(result.field.changes.length);
@@ -62,7 +70,9 @@ async function mechanics(browser,file){
 }
 async function ui(browser,file,width,height){
  const {page,errors}=await setup(browser,file,width,height);
- await page.evaluate(()=>{s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=3;s.min=600;s.events=[];s.notifs=[];s.settings.notifications=false;s.rel.riku.trust=20;s.rel.riku.interest=10;s.chats.riku=[];cloudToken='';cloudReady=false;save();go('kakao','chat','riku')});
+ await page.evaluate(()=>{s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=3;s.min=600;s.events=[];s.notifs=[];s.settings.notifications=false;s.rel.riku.trust=20;s.rel.riku.interest=10;s.chats.riku=[];cloudToken='test';cloudReady=true;cloudFlush=async()=>{};
+ gemRequest=async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:'그럼 잠깐 쉴게요. 말해 줘서 고마워요.',relationship:{kind:'space',target:'member',confidence:'high',evidence:'푹 쉬세요'}})}]}}]});
+ save();go('kakao','chat','riku')});
  await page.locator('#chatInput').fill('무리하지 말고 푹 쉬세요');await page.locator('#chatInput').press('Enter');
  await page.waitForFunction(()=>s.rel.riku.relationshipChanges?.length===1);
  const saved=await page.evaluate(()=>({event:s.rel.riku.relationshipChanges[0],score:memberScores(M.find(m=>m.id==='riku')),other:JSON.stringify(s.rel.sion)}));

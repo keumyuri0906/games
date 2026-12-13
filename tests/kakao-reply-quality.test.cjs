@@ -87,12 +87,20 @@ async function aiFailureFallback(browser){
  const result=await page.evaluate(async()=>{
   s=initial();s.playerName='루아';s.met=true;s.mode='manual';s.day=4;s.min=600;s.events=[];s.notifs=[];s.settings.notifications=false;
   s.chats.ryo=[];cloudToken='test';cloudReady=true;cloudFlush=async()=>{};
-  gemRequest=async()=>{throw new TypeError('network down')};
+  let calls=0;
+  gemRequest=async()=>{calls++;throw new TypeError('network down')};
+  // Rendering may also deliver a scheduled first-day message; it is not an AI reply.
+  go('kakao','chat','ryo');
+  const scheduled=s.chats.ryo.map(m=>({text:m.text,beat:m.monthBeat}));
   await reply('ryo','오늘 어땠어?','kakao');
-  return {messages:s.chats.ryo.map(message=>message.text),errors:[...replyErrors.keys()]};
+  return {scheduled,calls,messages:s.chats.ryo.map(m=>({text:m.text,beat:m.monthBeat})),errors:[...replyErrors.entries()]};
  });
- assert.equal(result.messages.length,0,'a failed request leaves no invented answer');
- assert.equal(result.errors.length,1,'the failed request is recorded for the chat banner');
+ assert.equal(result.calls,1,'the AI request actually reached the failing provider stub');
+ assert.equal(result.scheduled.length,1,'the independent story message is present in this fixture');
+ assert.equal(result.scheduled[0].beat,1);
+ assert.deepEqual(result.messages,result.scheduled,'a failed request leaves no invented answer');
+ assert.deepEqual(result.errors.map(([key])=>key),['kakao:ryo'],'the failed request is recorded only for this chat');
+ assert.match(result.errors[0][1].message,/AI 서버와 연결하지 못했어요/u);
  assert.deepEqual(errors,[]);await page.close();
  console.log('A failed AI request reports the failure instead of inventing a member reply.');
 }
