@@ -74,6 +74,18 @@ async function run(browser,file,width){
   await page.evaluate(()=>go('files'));
   await tap('staff-handoff');
   assert.match(await page.locator('.sheet').innerText(),/09:33 확인 완료/);
+  await page.locator('.sheet [data-close]').tap();
+  await page.evaluate(()=>{s.min=1410;s.fatigue=90;go('life')});
+  await tap('player-condition');
+  assert.match(await page.locator('.sheet').innerText(),/45\/100/);
+  await page.locator('.sheet [data-act="rest"]').tap();
+  assert.deepEqual(await page.evaluate(()=>[s.day,s.min,s.fatigue]),[2,30,45]);
+  await page.evaluate(()=>{delete s.flags.staffHandoff;go('kakao','chat','staff')});
+  await page.locator('#chatInput').fill('인수인계 자료 주세요');
+  await page.locator('#chatInput').press('Enter');
+  await tap('staff-handoff');
+  await tap('ack-handoff');
+  assert.deepEqual(await page.evaluate(()=>s.flags.staffHandoff),{day:2,min:30});
   assert.deepEqual(errors,[]);
   console.log('PASS',file,width,'private chat, arrival, greeting, legacy save, rest, schedule and reload');
  }catch(e){console.error(file,width,await page.locator('#phone').innerText().catch(()=>''));throw e}
