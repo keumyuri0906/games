@@ -12082,7 +12082,7 @@ function groundedPhoneRegister(id,room,text){
  return typeof normalizePrivateChatRegister==='function'?normalizePrivateChatRegister(text,id,room):everydayCallSpeak(id,text);
 }
 
-function wishCallHistoryFor(id){
+function wishCallHistoryFor(id,{limit=8}={}){
  if(!memberIds.has(id)||!Array.isArray(s.calls))return [];
  const now=everydayCallNow();
  return s.calls.flatMap(c=>{
@@ -12093,7 +12093,7 @@ function wishCallHistoryFor(id){
   if(day!==null&&day>s.day||day===s.day&&Number.isFinite(min)&&day*1440+min>now)return [];
   const status=c.kind==='incoming'?'answered':c.kind==='outgoing'?(c.dialogue?.length?'answered':'outgoing_unknown'):(c.declined||c.kind==='declined'?'declined':'missed');
   return [{direction:c.kind==='outgoing'?'player_to_member':'member_to_player',status,day,time:Number.isFinite(min)?c.t:null,source:['request','spontaneous'].includes(c.everydaySource)?c.everydaySource:null}];
- }).sort((a,b)=>(b.day??-1)-(a.day??-1)||String(b.time||'').localeCompare(String(a.time||''))).slice(0,8);
+ }).sort((a,b)=>(b.day??-1)-(a.day??-1)||String(b.time||'').localeCompare(String(a.time||''))).slice(0,limit);
 }
 function wishCallRecordQuery(raw){
  const line=relationshipOwnUtterance(String(raw||'')).trim();
@@ -12112,7 +12112,8 @@ function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  if(!memberIds.has(id)||!everydayCallChannels.includes(room))return '';
  const q=wishCallRecordQuery(raw);
  if(!q&&!operation)return '';
- const rows=wishCallHistoryFor(id),now=everydayCallNow();
+ // Match explicit call questions against retained history; AI context stays capped.
+ const rows=wishCallHistoryFor(id,{limit:Infinity}),now=everydayCallNow();
  const active=activeCall?.id===id?activeCall:null;
  const speaker=line=>groundedPhoneRegister(id,room,line);
  const direction=q?.outgoing?'player_to_member':'member_to_player';
