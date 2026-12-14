@@ -43,7 +43,7 @@ async function run(browser,file){
     accounts:M.map(m=>rows.filter(post=>post.privateMember===m.id).length),
     mismatch:[albumCaption('sion-10',false,'ryo'),albumCaption('sion-999',true),socialPostPhoto({privateMember:'ryo',photo:'sion-10'})]};
   });
-  assert.deepEqual(result.bad,[]);assert.equal(result.pack,78);assert.equal(result.rows,288);
+  assert.deepEqual(result.bad,[]);assert.equal(result.pack,81);assert.equal(result.rows,288);
   assert.deepEqual(result.accounts,Array(6).fill(16));assert.ok(result.group);assert.deepEqual(result.mismatch,['','','']);
   const repaired=await p.evaluate(()=>{
    s.day=5;s.min=1320;s.flags.xFanDay=s.day;
@@ -97,7 +97,7 @@ async function run(browser,file){
   assert.deepEqual(replies.x,[0,0,0,1]);assert.deepEqual(replies.ig,['fallback','fallback','시온 너무 잘 나왔네']);
   assert.equal(replies.count,2);assert.equal(replies.notice,'오늘 공연은 7시에 시작합니다');assert.equal(replies.saved,repaired.ig.text);
   assert.deepEqual(errors,[]);
-  console.log('PASS',engine,file,'78 decoded pack photos, 288 posts, legacy repair, group, reload, mocked replies');
+  console.log('PASS',engine,file,'81 decoded pack photos, 288 posts, legacy repair, group, reload, mocked replies');
  }finally{await p.close()}
 }
 (async()=>{
