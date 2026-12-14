@@ -48,14 +48,14 @@ async function typedMessageGetsAnAnswer(page,file){
  await openRikuChat(page);
  await page.evaluate(()=>{
   cloudToken='test';cloudReady=true;cloudFlush=async()=>{};
-  gemRequest=async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:'네, 조금 있으면 나갈게요.'})}]}}]});
+  gemRequest=async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:'10시 20분쯤이요.'})}]}}]});
  });
  await page.locator('#chatInput').fill('몇 시에 나와요?');
  await page.locator('#chatInput').press('Enter');
- await page.waitForFunction(()=>s.chats.riku.some(message=>message.from==='riku'&&message.text.includes('나갈게요')),{timeout:8000});
+ await page.waitForFunction(()=>s.chats.riku.some(message=>message.from==='riku'&&message.text.includes('10시 20분')),{timeout:8000});
  const texts=await page.evaluate(()=>s.chats.riku.slice(-3).map(message=>message.text));
  assert.ok(texts.includes('몇 시에 나와요?'),`${file}: the typed message is sent`);
- assert.ok(texts.includes('네, 조금 있으면 나갈게요.'),`${file}: the AI answer appears in the room`);
+ assert.ok(texts.includes('10시 20분쯤이요.'),`${file}: the AI answer appears in the room`);
 }
 async function storyAdvancesByTyping(page,file){
  await openRikuChat(page);

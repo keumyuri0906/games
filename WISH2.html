@@ -3556,6 +3556,93 @@ function wishChatPriority(id,room){
  return '[답장의 첫 기준] 보고나 상담이 아니라 '+((room==='scene'||room==='call')?'지금 바로 입으로 하는 말':'폰에서 바로 쓰는 말')+'이다.'+basis+
   ' 짧게 받으면 충분한 말에는 인사·공감·조언을 끼워 넣지 않고 마침표만 덧붙이기 위해 문장을 만들지도 않는다. 첫마디와 말끝이 앞 답장이랑 겹치면 그대로 반복하지 않는다. 갑자기 높임이나 친밀도를 바꾸지 않는다. 질문이 구체적이면 그 내용에는 제대로 답한다.\n';
 }
+// Keep a reply grounded in the current private turn, not just in the model's prose.
+const wishGroundTypes=[
+ ['photo',/사진|셀카|캡처|이미지/u,'사진'],['video',/영상|동영상|클립/u,'영상'],
+ ['file',/파일|첨부|자료/u,'파일'],['link',/링크|주소|URL/iu,'링크'],
+ ['song',/노래|음악|플리|멜로디|흥얼|곡(?:명|을|이|은|도|만|부터|에서|인데|\s|$)/u,'곡'],
+ ['place',/위치|입구|어디|어느\s*쪽|가는\s*길/u,'장소'],['time',/몇\s*시|시각|시간|언제/u,'시간'],
+ ['name',/이름|제목|뭐였/u,'이름']
+];
+const wishGroundShare=/보내|공유|첨부|전송|올려|못\s*왔|안\s*왔|열어/u;
+const wishGroundUnknown=/(?:모르|모르겠|기억.{0,8}(?:안\s*나|없)|못\s*(?:보내|보냈|찾|봤|봐|했)|아직.{0,12}(?:없|몰라|안\s*(?:나|정|보냈|열|떠))|확인.{0,7}(?:못|안\s*됐))/u;
+const wishGroundClarification=/^(?:(?:어|응|아니|그럼|그래|엥|보자|잠깐)[,\s]*)*(?:(?:뭐|머|먼|뭔)(?:야|데|예요|에요|냐|라고|였|\s|[!?？ㅋ\s]|$)|어떤|무슨|그게|그거|이거|보여|알려|말해|들어볼|듣고\s*싶|해\s*줘|보내\s*줘)/u;
+const wishGroundLink=/https:\/\/[^\s<>"'“”‘’]+/gu;
+const wishGroundCanon=t=>String(t||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const wishGroundClock=/(?:[01]?\d|2[0-3]):[0-5]\d|(?:\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열(?:한|두)?)\s*시(?:간|즌|작)?|정오|자정|지금|곧|아침|점심|저녁/u;
+const wishGroundCatalogTitle=line=>wishTracks.find(title=>{
+ const literal=title.replace(/[.*+?^$(){}|[]\\]/g,'\\$&').replace(/\s+/g,'\\s*');
+ if(title==='WISH'||title==='1000')return new RegExp("[\"'‘“]"+literal+"[\"'’”]",'iu').test(line);
+ return new RegExp('(?:^|[^a-z0-9])'+literal+'(?=$|[^a-z0-9])','iu').test(line);
+})||'';
+function wishGroundTurn(target,room,text,context){
+ const prior=context.previousTurn, own=prior?.speakerId===target?prior.text:'';
+ const line=String(text||'').trim();
+ const immediate=own||'';
+ const relevant=(context.history[context.activeHistoryKey]||[]).filter(turn=>turn.speakerId===target).slice(-4).map(turn=>turn.text);
+ if(room==='call')for(const turn of (context.currentCall||[]).slice(-6))if(turn.speaker===name(target))relevant.push(turn.text);
+ const kinds=wishGroundTypes.filter(([,rx])=>rx.test(immediate)).map(([kind])=>kind);
+ const direct=wishGroundTypes.filter(([,rx])=>rx.test(line)).map(([kind])=>kind);
+ const request=wishGroundClarification.test(line)||/제목|곡명|몇\s*시|어느\s*쪽|링크|안\s*왔|안\s*보여|추천해/u.test(line);
+ const topicChange=/(?:사진|영상|링크|노래|곡|파일|그거|그건|그\s*얘기)\s*말고\s*([^.!?？\n]+)/u.exec(line);
+ const correction=/(?:아니|그게\s*아니라).{0,10}(?:그거|아까|방금)?\s*(?:네가|니가|너가|네|너)\s*.+(?:했잖|말했|그랬|한\s*거)/u.test(line);
+ const groupReminder=/(?:너네|니네|너희|너희\s*팀|위시)\s*(?:팀\s*)?(?:노래|곡|멤버|팀)/u.test(line);
+ const kindsMedia=kinds.filter(k=>['photo','video','file','link'].includes(k));
+ const ambiguous=request&&kindsMedia.length>=2&&!direct.some(k=>kindsMedia.includes(k))&&/그거|이거|어느|어떤/u.test(line);
+ const rejectRecommendation=/(?:위시|너네|니네|너희|자기\s*팀).{0,10}(?:말고|빼고)|다른\s*(?:가수|그룹)/u.test(line);
+ const music=!topicChange&&!correction&&(direct.includes('song')||(kinds.includes('song')&&request));
+ const known=wishGroundCatalogTitle(immediate)||relevant.slice().reverse().map(wishGroundCatalogTitle).find(Boolean)||'';
+ const trackHint=music&&!rejectRecommendation?(known||((/추천|골라/u.test(line)||((wishGroundShare.test(immediate)||/이\s*곡|이거|틀어|듣/u.test(immediate))&&request))
+  ?wishTrackForDay(Math.max(1,Number(s.day)||1)):'')):'';
+ const kind=topicChange?'changed':correction?'correction':groupReminder&&known?'own_song':ambiguous?'ambiguous':music&&request?'song':
+  request?(direct.find(k=>k==='place'||k==='time')||direct.find(k=>['file','link','video','photo'].includes(k))||kinds[0]||''):'';
+ const playerLinks=(context.history[context.activeHistoryKey]||[]).filter(turn=>turn.speakerId==='me').slice(-4).map(turn=>turn.text);
+ const links=[...new Set([line,...playerLinks].flatMap(msg=>String(msg||'').match(wishGroundLink)||[]))];
+ return {target,room,line,immediate,kind,tracks:trackHint?[trackHint]:[],known,links,kindsMedia,
+  repeatedAsk:request&&(!!kind||/제목|그게\s*뭐|아니.{0,5}뭐/u.test(line))};
+}
+function wishGroundIssue(out,g){
+ const said=String(out||''), unknown=wishGroundUnknown.test(said);
+ const selfWrong=memberIds.has(g.target)&&/(?:저|제|나|내)(?:는|가)\s*(?:소속사\s*|회사의?\s*|신입\s*)*(?:매니저(?:\s*[가-힣]{1,6})?(?:예요|이에요|야|입니다|이고|고)|(?:그\s*)?(?:그룹|팀)\s*멤버(?:는|가)?\s*아니)/u.test(said);
+ if(selfWrong){g.identityRejected=true;return '자신은 NCT WISH 멤버이고 플레이어가 매니저다. 역할·말한 사람을 정확히 유지';}
+ const actualLinks=said.match(wishGroundLink)||[];
+ const ungroundedLink=actualLinks.some(url=>!g.links.includes(url));
+ const shareClaim=said.replace(/(?:아직\s*)?(?:못|안)\s*보냈(?:어요|습니다|어|죠|다)|(?:첨부|전송|공유)(?:를)?\s*(?:못\s*했|안\s*했|하지\s*못했)(?:어요|습니다|어|죠|다)/gu,'');
+ const fakeSend=/(?:보냈(?:어요|습니다|어|죠|다)|첨부했|전송했|공유했|올렸|(?:여기|이게|이거)[,.\s]*(?:링크|파일)(?:요|예요|이에요|야)|(?:파일|링크|영상|사진).{0,13}(?:열어\s*봐|눌러\s*봐)|(?:사진|영상|링크|파일|곡|자료).{0,13}(?:보내\s*(?:줄게|드릴게|볼게)|첨부할게))/u.test(shareClaim);
+ if(ungroundedLink||(fakeSend&&!actualLinks.length&&(wishGroundShare.test(g.immediate)||wishGroundShare.test(g.line)||g.kindsMedia.length||g.kind==='song')))return '보낼 수 없는 사진·영상·파일·링크를 보내거나 첨부했다고 말하지 말고, 확인된 링크만 인용하거나 아직 못 보냈다고 짧게 답하기';
+ if(g.kind==='own_song'&&!/(?:저희|우리|제|내)\s*(?:팀\s*)?(?:노래|곡|거|꺼|팀)/u.test(said))return '자기 팀 곡이라는 정정에 먼저 동의하고, 1인칭 소속으로 말하기';
+ if(g.kind==='changed'&&/사진|영상|파일|링크/u.test(said)&&/말고\s*(?:오늘\s*)?뭐\s*(?:했|해|하고)/u.test(g.line)&&!/(?:했|먹|연습|이동|쉬|있었)/u.test(said))return '이미 넘긴 화제를 반복하지 말고 방금 바꾼 질문부터 답하기';
+ if(g.kind==='correction'&&!/(?:제가|저는|내가|나는|저였|나였|그랬|맞다|맞아요|그렇죠)/u.test(said))return '플레이어가 방금 바로잡은 화자나 행동 주체를 반영하기';
+ if(g.kind==='ambiguous'&&!unknown&&(!/[?？]|(?:어느|어떤)\s*(?:거|쪽)/u.test(said)||!g.kindsMedia.every(k=>wishGroundTypes.find(row=>row[0]===k)[1].test(said))))
+  return '가리킨 대상이 여러 개이면 임의 선택 없이 두 후보만 짧게 되묻기';
+ if(g.repeatedAsk&&!(g.kind==='song'&&g.known&&wishGroundCatalogTitle(said)===g.known)&&wishGroundCanon(said).length>=8&&wishGroundCanon(said)===wishGroundCanon(g.immediate))return '후속 질문에 직전 문장을 재전송하지 않고 구체적으로 답하기';
+ if(!unknown&&g.kind==='song'){
+  const title=wishGroundCatalogTitle(said);
+  if(!title&&!actualLinks.length&&(g.tracks.length||!/["“‘][^"”’\n]{2,80}["”’]/u.test(said)||!/(?:노래|곡|제목|아티스트|앨범|추천)/u.test(said)))
+   return '곡명부터 한 번에 답하기. 지시어만 쓰지 말고 실제 제목을 모르겠으면 그대로 말하기';
+  if(title&&g.known&&title!==g.known)return '직전 대화의 곡 제목을 다른 곡으로 바꾸지 말기';
+  if(title&&!/(?:저희|우리|제|내)\s*(?:팀\s*)?(?:노래|곡|거|꺼|팀)/u.test(said))return '카탈로그의 곡은 내가 속한 NCT WISH 곡이므로 저희/우리 노래라고 표시하기';
+ }
+ if(!unknown&&g.kind==='time'&&!wishGroundClock.test(said))return '시간을 물으면 어느 시각인지 즉시 답하고, 모르면 확정하지 않기';
+ if(!unknown&&g.kind==='place'&&/^(?:(?:어|네|응)[,\s]*)?(?:그|이|저)(?:쪽|기|곳)(?:으?로|에서|예요|요|야|\s)/u.test(said))return '어디인지를 물었으니 지시어가 아니라 구체적으로 답하기';
+ if(!unknown&&['name','video','file','link','photo'].includes(g.kind)&&/^(?:(?:어|네|응)[,\s]*)?(?:그거|이거|저거|여기)(?:[,.\s]|예요|요|야)/u.test(said)&&!actualLinks.length)return '어떤 것인지 확인 가능한 이름을 답하거나 아직 모른다고 하기';
+ return '';
+}
+function wishGroundFallback(g){
+ const casual=g.room!=='group'&&wishAgreedRegister(g.target,g.callTurns)==='casual';
+ if(g.kind==='ambiguous'){
+  const labels=g.kindsMedia.map(k=>wishGroundTypes.find(row=>row[0]===k)[2]);return casual?labels.join(', ')+' 중에 어떤 거?':labels.join(', ')+' 중에 어떤 거요?';
+ }
+ if(g.kind==='own_song')return casual?'맞아. 우리 노래잖아.':'맞아요. 저희 노래잖아요.';
+ if(g.identityRejected&&/누구|멤버|너네|너희|니네/u.test(g.line))return (casual?'나 ':'저 ')+name(g.target)+(casual?' 맞아.':' 맞아요.');
+ if(g.kind==='song'&&g.tracks[0]&&memberIds.has(g.target))return (casual?'우리 노래 ':'저희 노래 ')+g.tracks[0]+(casual?'야.':'요.');
+ if(g.kind==='changed')return casual?'아, 오늘 얘기하는 거지?':'아, 오늘 뭐 했는지 물어본 거죠?';
+ if(g.kind==='correction')return casual?'아 맞아, 내가 한 말이었지.':'아 맞다, 제가 한 말이었죠.';
+ if(['link','file','photo','video'].includes(g.kind)&&wishGroundShare.test(g.immediate+' '+g.line))return casual?'아직 못 보냈어.':'아직 못 보냈어요.';
+ if(g.kind||wishGroundShare.test(g.immediate+' '+g.line))return casual?'정확히는 모르겠어.':'정확히는 모르겠어요.';
+ return '';
+}
+
 async function characterGem(target,text,room,callTurns=[],onAssessment){
  const rememberedPlan=wishPlanReadReply(target,room,text);
  if(rememberedPlan)return rememberedPlan;
@@ -3576,6 +3663,8 @@ async function characterGem(target,text,room,callTurns=[],onAssessment){
   }
  }
  if(room==='call')context.currentCall=callTurns.slice(-18).map(x=>({speaker:x.role==='user'?playerName():name(target),text:x.parts[0]?.text||''}));
+ const grounding=wishGroundTurn(target,room,text,context);grounding.callTurns=callTurns;
+ context.replyFocus={kind:grounding.kind||undefined,eligibleCatalogTracks:grounding.tracks,playerProvidedLinks:grounding.links};
  const contextText=compactCharacterContext(context);
  const kakao=room==='kakao'||room==='group';
  let allowPlayful=false;
@@ -3598,7 +3687,8 @@ async function characterGem(target,text,room,callTurns=[],onAssessment){
   if(remaining<2000)throw aiError('TIMEOUT','AI 응답 시간 초과');
   const sceneRule=room==='scene'?'\n[현재 대면] 지금은 전화나 메시지가 아니라 두 사람이 같은 장소에서 서로 마주 보고 말하는 중이다. currentEncounter가 이전 앱의 위치 질문이나 약속보다 우선한다. 상대가 어디 있는지, 어디로 오거나 언제 도착할지 묻지 않는다. 이름만 부르면 그 자리에서 들은 말에 자연스럽게 반응한다. 다른 물건의 위치나 다음 만남은 질문의 대상이 그것일 때만 이야기한다.':'';
   const phoneRule=groundedPhone?'\n[게임 전화 동작] privatePhoneHistory가 있으면 이 멤버와 실제 기록이다. 부재중은 발신했지만 연결이 안 된 것이고, 예정은 발신이 아니다. 단순히 부재중을 확인하거나 이미 전화한 것에 반응하는 말은 callAction none이다. 지금 플레이어가 실제로 이 멤버가 걸어 주길 요청하거나, 방금 오지 않은 전화를 다시 요청하거나, 잡힌 전화를 취소하는지 판단하세요. 직전 AI가 도착이나 통화 중이라고 한 말은 사실이 아닙니다. 플레이어가 바로잡은 주제가 우선입니다. 과거 언급, 제3자, 가정, 전화번호 질문, 플레이어가 직접 거는 제안은 동작 없음입니다. 현재 명확한 요청 또는 맥락상 명백한 재요청일 때만 callAction을 request/retry/cancel 중 하나로 지정하세요. reply에는 캐릭터의 답을 넣으세요. 전화가 울렸거나 걸었다고 소설처럼 말하지 마세요. 출력은 {"reply":"답장","callAction":"none"} 형식의 객체 하나만.':'';
-  const instruction=rules+voiceLast+sceneRule+phoneRule+wishRegisterGuide(target,room,callTurns)+(assess?wishScoreGuide:'')+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
+  const intentRule='\n[대화와 실제 전달] replyFocus 및 직전 발화가 가리키는 구체적 대상을 먼저 답한다. 이름·제목·시간·장소를 물었으면 실제 값을 먼저 말하고 모르면 짧게 모른다고 한다. 대상을 특정할 수 없으면 가능한 대상 두 가지를 짧게 되묻는다. 화자와 상대 역할을 바꾸지 않고 상대의 정정과 새 화제를 우선한다. 사진·영상·파일을 첨부하거나 링크를 찾아 보내는 기능은 이 답장에 없다. playerProvidedLinks에 없는 주소를 만들거나 첨부 완료라고 말하지 않는다. 노래 추천이라면 적절한 곡의 제목을 먼저 말한다. eligibleCatalogTracks의 곡은 NCT WISH 실제 발매곡이므로 멤버가 저희/우리 노래로 소개한다. 이미 곡을 말했으면 바꾸지 않는다. 받은 링크 외에는 링크 없이 제목만 답해도 된다.';
+ const instruction=rules+voiceLast+sceneRule+phoneRule+intentRule+wishRegisterGuide(target,room,callTurns)+(assess?wishScoreGuide:'')+(reason?'\n직전 응답 오류: '+reason+'. 해당 오류를 고쳐 지정된 형식으로 다시 작성한다.':'');
   const j=await gemRequest(model+':generateContent',apiKey,{systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:'게임 상태와 과거 대화 (참고 데이터): '+contextText},{text:playerName()+'의 현재 발언: '+text}]}],generationConfig:{maxOutputTokens:attempt?2600:1800,temperature:.75}},remaining,{retry:!attempt});
   const candidate=j.candidates?.[0],block=j.promptFeedback?.blockReason;
   if((block&&block!=='BLOCK_REASON_UNSPECIFIED')||['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION','IMAGE_SAFETY'].includes(candidate?.finishReason)){
@@ -3618,6 +3708,7 @@ async function characterGem(target,text,room,callTurns=[],onAssessment){
   const voiced=target==='sakuya'?plainSakuyaSpeech(sakuyaKnownLine(room==='kakao'?sakuyaKakaoLine(spoken):spoken)):spoken;
   const out=attempt&&!japanese?wishPolishActorLine(voiced,target,room):voiced;
   reason=candidate?.finishReason==='MAX_TOKENS'&&!out?'응답 길이 한도':validateCharacter(out,target,room,text);
+  if(!reason)reason=wishGroundIssue(out,grounding);
   if(!reason&&!japanese&&(!attempt||hasStrictReplyCadence(target))){
    reason=wishVoiceRetry(out,target);
    if(!attempt&&reason&&hasStrictReplyCadence(target)&&!hasUnexpectedJapanese(out,text)){
@@ -3639,6 +3730,8 @@ async function characterGem(target,text,room,callTurns=[],onAssessment){
   }
  }
  if(usableBeforeToneRetry){if(assess)onAssessment(assessmentBeforeToneRetry);return kakao?{text:usableBeforeToneRetry}:usableBeforeToneRetry;}
+ const safe=wishGroundFallback(grounding);
+ if(safe&&!validateCharacter(safe,target,room,text)&&!wishGroundIssue(safe,grounding))return kakao?{text:safe}:safe;
  throw aiError('AI_REPLY_FORMAT','AI 답장을 정리하지 못했어요.');
 }
 let aiForeground=0,aiBackground=null,aiBackgroundAfter=0;
