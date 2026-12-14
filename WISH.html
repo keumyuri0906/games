@@ -61,6 +61,10 @@
 .ios-cc{background:#555;backdrop-filter:none;touch-action:none}.cc-ref-image{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.ios-cc .cc-ref-hit{position:absolute;z-index:1;border:0;background:transparent;box-shadow:none;outline:none;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.cc-ref-hit.round{border-radius:50%}.cc-ref-hit.pill{border-radius:100px}.cc-ref-hit.changed-on{backdrop-filter:brightness(1.25) saturate(1.5);box-shadow:inset 0 0 0 2px #ffffffab}.cc-ref-hit.changed-off{backdrop-filter:grayscale(1) brightness(.75)}.cc-ref-hit:active{backdrop-filter:brightness(1.15)}.cc-ref-hit:focus-visible{outline:2px solid white;outline-offset:-3px}.ios-cc .cc-ref-slider{position:absolute;z-index:1;background:transparent;box-shadow:none;border:0;overflow:hidden;border-radius:100px}.cc-ref-adjust{position:absolute;left:0;right:0;bottom:0;pointer-events:none;backdrop-filter:brightness(1.65);background:#ffffff45}.cc-ref-adjust.lower{backdrop-filter:brightness(.64);background:#0002}.cc-ref-slider input{z-index:2;cursor:ns-resize}.cc-ref-slider:focus-within{outline:1px solid #ffffffa0;outline-offset:-1px}
 /* Sender avatar for banners and Notification Center. */
 .notification-person{position:relative;display:inline-flex;flex:0 0 40px;width:40px;height:40px;align-items:center;justify-content:center;margin-right:3px}.notification-person>img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.notification-app-badge{position:absolute;bottom:-2px;right:-2px;width:17px;height:17px;display:block;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px #fff8}.notification-app-badge .native-icon,.ios-notification .notification-app-badge .native-icon{display:block;width:100%;height:100%;border-radius:5px}.notification-toast{display:flex;align-items:center;gap:10px}.notification-toast>.native-icon{width:36px;height:36px;flex:none;border-radius:9px}.notification-toast-text{display:flex;flex-direction:column;min-width:0;gap:2px;overflow-wrap:anywhere}.notification-toast-text strong{font-weight:650}.notification-toast-text>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+img[data-ig-post-image][hidden],.ig-image-fallback[hidden]{display:none!important}
+.ig-image-fallback-detail{display:block;text-align:center;padding:22px 12px;color:var(--muted,#667085);background:var(--soft,#f2f2f7);font-size:13px}
+.ig-profile-actions{gap:8px;flex-wrap:wrap}
 </style>
 <style>
 /* Name setup overlays the existing lock wallpaper. */
@@ -8131,7 +8135,7 @@ const socialContent=(html,cls='')=>`<div class="social-body ${cls}">${html}</div
 const socialBlank=(icon,title,desc='')=>`<div class="social-empty">${sg(icon)}<b>${esc(title)}</b>${esc(desc)}</div>`;
 const socialBack=()=>sb('back','data-back','뒤로');
 function socialTabs(kind,items,active=view){return `<div class="social-tabs">${items.map(([v,k,t])=>`<button type="button" data-view="${v}" class="${active===v?'active':''}" aria-label="${esc(t)}">${k==='me'?socialMe(kind):sg(k,active===v&&['home','heart','person'].includes(k))}${kind==='instagram'?'':`<span>${esc(t)}</span>`}</button>`).join('')}</div>`}
-const igTabs=()=>socialTabs('instagram',[['','home','홈'],['search','search','검색'],['compose','create','새 게시물'],['dm','send','메시지'],['profile','me','내 프로필']],view==='detail'?'profile':view);
+const igTabs=()=>socialTabs('instagram',[['','home','홈'],['search','search','검색'],['compose','create','새 게시물'],['dm','send','메시지'],['profile','me','내 프로필']],view==='detail'||view==='saved'?'profile':view);
 const xTabs=()=>socialTabs('x',[['','home','홈'],['search','search','검색'],['notifications','bell','알림'],['dm','mail','메시지'],['profile','me','내 프로필']]);
 const socialLabel=()=>'';
 const socialMe=(kind,big=false)=>s.profile[kind]?.photo?av('me',kind,big):`<span class="avatar ${big?'lg':''}" aria-label="내 프로필 사진 없음">${sg('person')}</span>`;
@@ -8304,11 +8308,23 @@ function igEntries(){
  return s.ig.map((post,index)=>({post,index})).filter(({post})=>canViewSocialPost('instagram',post))
   .sort((a,b)=>newerSocialPost(a.post,b.post));
 }
+const igImageFallbackLabel='사진을 불러올 수 없어요';
+function igPostImage(photo,{tile=false,text=''}={}){
+ const fallback=tile?'ig-text-tile ig-image-fallback':'ig-image-fallback ig-image-fallback-detail';
+ return `<img data-ig-post-image ${tile?'':'class="social-detail-img" '}src="${esc(photo)}" alt="${tile?'':'게시물 사진'}"><span class="${fallback}" hidden>${tile?`<span>${esc(text||igImageFallbackLabel)}</span>`:esc(igImageFallbackLabel)}</span>`;
+}
+$('phone').addEventListener('error',e=>{
+ const img=e.target;
+ if(!img.matches?.('img[data-ig-post-image]'))return;
+ const fallback=img.nextElementSibling;
+ if(!fallback?.matches('.ig-image-fallback'))return;
+ img.hidden=true;fallback.hidden=false;
+},true);
 function igGrid(entries){
  return `<div class="ig-grid">${entries.map(({post,index},i)=>{
   const photo=socialPostPhoto(post);
   const text=socialCaption(post);
-  return `<button data-sub="detail" data-id="${index}" aria-label="게시물 ${i+1}">${photo?`<img src="${esc(photo)}" alt="">`:`<span class="ig-text-tile">${esc(text)}</span>`}</button>`;
+  return `<button data-sub="detail" data-id="${index}" aria-label="게시물 ${i+1}">${photo?igPostImage(photo,{tile:true,text}):`<span class="ig-text-tile">${esc(text)}</span>`}</button>`;
  }).join('')}</div>`;
 }
 function igCard(p,i,detail=false){
@@ -8323,7 +8339,7 @@ function igCard(p,i,detail=false){
  const menu=account?'':sb('more',`data-social="ig-menu" data-index="${i}"`,'게시물 메뉴');
  return `<article class="ig-post" data-scroll-anchor="${scrollAnchorId(p)}">
   <div class="ig-post-head">${author}${menu}</div>
-  ${photo?`<img class="social-detail-img" src="${esc(photo)}" alt="게시물 사진">`:''}
+  ${photo?igPostImage(photo):''}
   <div class="ig-post-actions">
    ${sb('heart',`data-social="ig-like" data-index="${i}"`,'좋아요',p.liked?'selected-like':'')}
    ${sb('chat',`data-social="ig-comments" data-index="${i}"`,'댓글')}
@@ -8340,7 +8356,7 @@ function igProfile(){
   socialContent(`<div class="ig-profile-main">
    <div class="ig-profile-top">${socialMe('instagram',true)}<div class="ig-profile-stats"><div><strong>${posts.length}</strong>게시물</div>${socialFollowStats('instagram','me')}</div></div>
    <div class="ig-profile-bio"><b>${esc(playerName())}</b>${p.private?'<small> · 비공개</small>':''}${p.bio?`<p>${esc(p.bio)}</p>`: ''}</div>
-   <div class="ig-profile-actions"><button class="social-pill" data-view="editprofile">프로필 편집</button></div>
+   <div class="ig-profile-actions"><button class="social-pill" data-view="editprofile">프로필 편집</button><button type="button" class="social-pill" data-view="saved">저장한 게시물</button></div>
   </div>${posts.length?`<div class="ig-grid-head">${sg('grid')}</div>${igGrid(posts)}`:socialBlank('image','게시물 없음')}`)+igTabs();
 }
 const igGallery=()=>gameAlbumPhotos().filter(photo=>!memberPackIdentity(photo.id)).slice(0,24).map(p=>p.src);
@@ -8423,7 +8439,7 @@ function igAccountProfile(id,official=false){
    ${!official&&following?`<button class="social-pill" ${directMessageLink(id)}>메시지</button>`:''}</div>
  </div><div class="ig-grid-head">${sg('grid')}</div>${body}`)+igTabs();
 }
-function renderInstagramNew(){if(view==='followers'||view==='following')return socialFollowList('instagram',selected,view);if(view==='editprofile')return socialEdit('instagram');if(view==='profile')return igProfile();if(view==='compose'||view==='story-compose')return igCompose();if(view==='story')return igStoryViewer();if(view==='detail'){const p=visibleIgPost(Number(selected));return sn('게시물',socialBack())+socialContent(p?igCard(p,Number(selected),true):socialBlank('image','게시물 없음'))+(p?renderSocialCommentForm('instagram',p):'')}
+function renderInstagramNew(){if(view==='followers'||view==='following')return socialFollowList('instagram',selected,view);if(view==='editprofile')return socialEdit('instagram');if(view==='profile')return igProfile();if(view==='saved'){const saved=igEntries().filter(({post})=>post.bookmarked);return sn('저장한 게시물',socialBack())+socialContent(saved.length?igGrid(saved):socialBlank('bookmark','저장한 게시물이 없어요'))+igTabs();}if(view==='compose'||view==='story-compose')return igCompose();if(view==='story')return igStoryViewer();if(view==='detail'){const p=visibleIgPost(Number(selected));return sn('게시물',socialBack())+socialContent(p?igCard(p,Number(selected),true):socialBlank('image','게시물 없음'))+(p?renderSocialCommentForm('instagram',p):'')}
 if(view==='member'||view==='official')return igAccountProfile(selected,view==='official');
 if(view==='search')return sn('검색',socialBack())+socialContent(`<div class="social-search">${sg('search')}<input id="socialSearch" type="search" placeholder="계정 검색" aria-label="계정 검색"></div><div data-social-results>${officialAccountRow('instagram')}${s.met?M.map(m=>socialMemberRow(m,'instagram')).join(''):''}</div>`)+igTabs();
 if(view==='dm')return renderDirectInbox('instagram');
@@ -11616,8 +11632,18 @@ function wishCallRecordQuery(raw){
  /^(?:어|오|아|응|엇|헉)*(?:전화|통화)(?:왔|했|걸었|못받았|했네)/u.test(txt)||
  /(?:왜|언제).{0,8}(?:전화했|전화걸었|전화왔)/u.test(txt));
  if(!query)return null;
- const day=/그제|그저께/u.test(line)?s.day-2:/어제|전날/u.test(line)?s.day-1:/오늘|아까|방금/u.test(line)?s.day:null;
- return {day,previous:day!==null&&day<s.day,recent:/아까|방금/u.test(line),outgoing:/(?:내가|제가|저쪽에서|내쪽에서).{0,8}(?:전화|통화)/u.test(line),why:/왜|무슨\s*일/u.test(line),missed:/부재중|못\s*받/u.test(line),answered:!/부재중|못\s*받/u.test(line)&&/통화.{0,5}(?:했|한|하셨)/u.test(line)};
+ const elapsed=/([0-9]+)\s*일\s*전|(?:^|[^가-힣])(하루|이틀|사흘|나흘|닷새|엿새|이레|여드레|아흐레|열흘)\s*(?:전|전에)/u.exec(line);
+ const named={하루:1,이틀:2,사흘:3,나흘:4,닷새:5,엿새:6,이레:7,여드레:8,아흐레:9,열흘:10};
+ const specific=/\bDAY\s*([0-9]+)|([0-9]+)\s*일\s*차/iu.exec(line);
+ const week=/(?:지난|저번)\s*주/u.test(line);
+ const day=specific?Number(specific[1]||specific[2]):elapsed?s.day-(elapsed[1]?Number(elapsed[1]):named[elapsed[2]]):/그제|그저께/u.test(line)?s.day-2:/어제|전날/u.test(line)?s.day-1:/오늘|아까|방금/u.test(line)?s.day:null;
+ let range=null;
+ if(week){const monday=s.day-(cal27Date(s.day).getUTCDay()+6)%7;range=[monday-7,monday-1];}
+ const missed=/부재중|못\s*받/u.test(line),answered=!missed&&/통화.{0,5}(?:했|한|하셨)/u.test(line);
+ const outgoing=!missed&&/(?:내가|제가|저쪽에서|내\s*쪽에서).{0,8}(?:전화|통화)/u.test(line);
+ const incoming=missed||/(?:네가|너가|니가|당신이|네\s*쪽에서).{0,8}(?:전화|통화)/u.test(line)||/(?:전화|통화).{0,8}(?:왔|거셨)/u.test(line);
+ const direction=outgoing?'player_to_member':incoming||!answered?'member_to_player':null;
+ return {day,range,when:week?'지난주':specific?'DAY '+day:null,previous:range!==null||day!==null&&day<s.day,recent:/아까|방금/u.test(line),direction,why:/왜|무슨\s*일/u.test(line),missed,answered};
 }
 function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  if(!memberIds.has(id)||!everydayCallChannels.includes(room))return '';
@@ -11627,15 +11653,16 @@ function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  const rows=wishCallHistoryFor(id,{limit:Infinity}),now=everydayCallNow();
  const active=activeCall?.id===id?activeCall:null;
  const speaker=line=>groundedPhoneRegister(id,room,line);
- const direction=q?.outgoing?'player_to_member':'member_to_player';
- const liveMatches=active&&(!q||!q.missed&&!q.previous&&!q.recent&&(!q.outgoing||!active.incoming));
+ const direction=q?q.direction:'member_to_player';
+ const liveDirection=active?.incoming?'member_to_player':'player_to_member';
+ const liveMatches=active&&(!q||!q.missed&&!q.previous&&!q.recent&&(q.day===null||q.day===s.day)&&(!direction||direction===liveDirection));
  if(liveMatches&&active.connected)return speaker('응, 지금 통화 중이에요.');
  if(liveMatches&&active.incoming&&!active.connected&&document.getElementById('gameIncomingCall'))return speaker('응, 지금 전화 걸었어요. 위에 뜬 화면에서 받으면 돼요.');
- const matched=rows.filter(c=>c.direction===direction&&(q?.day==null||c.day===q.day)&&(!q?.missed||c.status==='missed'||c.status==='declined')&&(!q?.answered||c.status==='answered'));
+ const matched=rows.filter(c=>(!direction||c.direction===direction)&&(q?.day==null||c.day===q.day)&&(!q?.range||c.day!==null&&c.day>=q.range[0]&&c.day<=q.range[1])&&(!q?.missed||c.status==='missed'||c.status==='declined')&&(!q?.answered||c.status==='answered'));
  const newest=matched[0];
  if(newest){
   const when=newest.day===s.day?'오늘':newest.day===s.day-1?'어제':newest.day===s.day-2?'그저께':newest.day!==null?(s.day-newest.day)+'일 전':'전에';
-  if(newest.direction==='player_to_member')return speaker(newest.status==='answered'?'응, '+when+' 통화했어요.':'응, '+when+' 저한테 걸었던 기록은 있어요. 통화 연결은 확인이 안 돼요.');
+  if(newest.direction==='player_to_member'||!direction&&newest.status==='answered')return speaker(newest.status==='answered'?'응, '+when+' 통화했어요.':'응, '+when+' 저한테 걸었던 기록은 있어요. 통화 연결은 확인이 안 돼요.');
   const reason=q?.why&&newest.source==='request'?' 전화해 달라고 해서':' 제가';
   if(newest.status==='answered')return speaker('응, '+when+reason+' 걸었어요. 잠깐 통화했잖아요.');
   return speaker('응, '+when+reason+' 걸었는데 통화는 안 됐어요.');
@@ -11643,7 +11670,7 @@ function wishCallHistoryAnswer(id,room,raw,{operation=false}={}){
  const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
  if(queued&&!q?.previous&&!q?.missed&&!q?.answered&&q?.day==null&&queued.at>=now)return speaker(everydayCallStamp(queued.at)+'에 전화하기로 했어요. 아직 안 걸었어요.');
  if(operation)return '';
- const when=q?.day===s.day?'오늘':q?.day===s.day-1?'어제':q?.day===s.day-2?'그저께':'최근';
+ const when=q?.when||(q?.day===s.day?'오늘':q?.day===s.day-1?'어제':q?.day===s.day-2?'그저께':q?.day!=null&&q.day<s.day?(s.day-q.day)+'일 전':'최근');
  return speaker(when+' '+(q?.missed?'부재중 전화':q?.answered?'연결된 통화':'전화')+' 기록은 없어요.');
 }
 
@@ -11654,6 +11681,11 @@ function groundedCallSafeReply(result,id,room,turn){
  const fake=/(?:전화|통화|수신).{0,18}(?:걸게|걸었|걸고\s*있|갈게|울리고|연결됐|연결된|중이라고|중인데|건\s*거)|(?:지금|바로|이따|다시|잠깐\s*뒤).{0,9}걸(?:게|었|고\s*있|어볼게)|(?:통화|전화)\s*(?:중이라고|중이야|중이에요|화면에\s*뜨)/u.test(old);
  const offTopic=groundedCallTopic(id,turn,room)&&/(?:거의|진짜|이제|벌써|금방|지금|바로|곧).{0,12}(?:다\s*왔|가고\s*있|도착|갈\s*거|갈게|보일\s*거|눈앞)|문\s*열(?:게|어)/u.test(old);
  if(!fake&&!offTopic)return result;
+ const query=wishCallRecordQuery(turn);
+ if(!offTopic&&query&&(query.day!==null||query.range!==null)){
+  const scoped=wishCallHistoryAnswer(id,room,turn);
+  if(scoped)return typeof result==='string'?scoped:{...(result||{}),text:scoped};
+ }
  if(!offTopic&&/(?:어제|지난번|전날|며칠 전)/u.test(old)&&!/(?:지금|방금|다시)/u.test(old)&&s.calls.some(c=>c.id===id&&c.day<s.day))return result;
  const live=activeCall?.id===id&&activeCall.everydayIncoming&&!activeCall.connected&&document.getElementById('gameIncomingCall');
  const queued=s.everydayCalls?.pending?.find(x=>x.id===id);
@@ -11836,7 +11868,8 @@ function everydayCallsTick(live,spontaneous=true){
 const everydayBeforeScript=scriptedDialogue;
 scriptedDialogue=function(id,text,channel,currentIncluded=true){
  const archiveCall=/지난\s*주|지난\s*달|몇\s*일\s*전|\d+\s*일\s*전|\bDAY\s*\d|\d+\s*일\s*차|처음\s*(?:전화|통화)/iu.test(text);
- const fact=archiveCall?'':wishCallHistoryAnswer(id,channel,text);
+ const query=wishCallRecordQuery(text);
+ const fact=!archiveCall||query&&(query.day!==null||query.range!==null)?wishCallHistoryAnswer(id,channel,text):'';
  if(fact)return fact;
  const call=everydayCallRequest(id,text,channel);
  return call||everydayBeforeScript(id,text,channel,currentIncluded);

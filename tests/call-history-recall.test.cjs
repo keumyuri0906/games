@@ -12,24 +12,25 @@ for(const file of ['WISH.html','WISH2.html']){
  const recent=(n,kind='incoming',id='riku')=>Array.from({length:n},(_,i)=>row(kind,4,'09:'+String(i).padStart(2,'0'),id));
  for(const n of [7,8,9])test(file+' yesterday after '+n+' newer calls',()=>{
   const a=setup([row('incoming',3),...recent(n)]);
-  assert.match(a.ask('어제 통화했어?'),/어제.*잠깐 통화/);
+  assert.match(a.ask('어제 통화했어?'),/어제 통화했어요/);
   assert.equal(a.lookup().length,Math.min(8,n+1));
  });
  test(file+' other members and future rows do not match',()=>{
   const a=setup([row('incoming',3),...recent(10,'incoming','ryo'),row('incoming',4,'14:00'),row('incoming',5)]);
-  assert.match(a.ask('어제 통화했어?'),/어제.*잠깐 통화/);
+  assert.match(a.ask('어제 통화했어?'),/어제 통화했어요/);
   assert.match(a.ask('오늘 통화했어?'),/기록은 없어요/);
   assert.equal(a.lookup().length,1);
  });
  test(file+' answered and missed today are distinct after more than eight calls',()=>{
   const a=setup([row('incoming',4,'08:00'),...recent(10,'missed')]);
-  assert.match(a.ask('오늘 통화했어?'),/오늘.*잠깐 통화/);
+  assert.match(a.ask('오늘 통화했어?'),/오늘 통화했어요/);
   assert.match(a.ask('오늘 부재중전화 왔어?'),/통화는 안 됐어요/);
   assert.match(setup(recent(10,'missed')).ask('오늘 통화했어?'),/기록은 없어요/);
  });
- test(file+' own prior outgoing call does not match incoming rows',()=>{
+ test(file+' neutral recall matches connected calls in both directions',()=>{
   const a=setup([row('outgoing',3,'08:00','riku',{dialogue:[{}]}),...recent(10),row('missed',3,'09:00')]);
   assert.match(a.ask('어제 내가 전화했어?'),/어제 통화했어요/);
-  assert.match(a.ask('어제 통화했어?'),/기록은 없어요/);
+  assert.match(a.ask('어제 통화했어?'),/어제 통화했어요/);
+  assert.match(a.ask('어제 네가 전화했어?'),/통화는 안 됐어요/);
  });
 }
