@@ -46,6 +46,7 @@ const scenarios=[
    },[late,bad]);
    await page.locator('#sceneInput').fill(question);await page.locator('#sceneInput').press('Enter');
    await page.waitForFunction(()=>chatMessages('sakuya','scene').length>=4&&!busy.has('sakuya'),null,{timeout:12000});
+   await page.locator('#screen').getByText(/기다리게 해서 미안/u).waitFor({timeout:12000});
    const screen=await page.locator('#screen').innerText();assert.match(screen,/기다리게/u);assert.doesNotMatch(screen,/같이 가려고 기다리고/u);
    assert.deepEqual(errors,[]);console.log(width+'px: '+scenarios.length+' dialogue cases + scene submit passed');await page.close();
   }
