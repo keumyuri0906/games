@@ -3575,6 +3575,17 @@ const wishGroundCatalogTitle=line=>wishTracks.find(title=>{
  if(title==='WISH'||title==='1000')return new RegExp("[\"'‘“]"+literal+"[\"'’”]",'iu').test(line);
  return new RegExp('(?:^|[^a-z0-9])'+literal+'(?=$|[^a-z0-9])','iu').test(line);
 })||'';
+// Tie an arrival acknowledgement to the current face-to-face turn, not to old private plans.
+function wishSceneArrivalWait(target,room,line,prior){
+ if(room!=='scene'||prior?.speakerId!==target||Number(prior.day)!==Number(s.day))return false;
+ const last=String(prior.text||'');
+ const arrival=last.split(/[.!?。！？\n]+/u).some(part=>
+  !/아직|안\s*(?:왔|갔)|못\s*(?:왔|갔)|오지\s*않|도착하지\s*않/u.test(part)&&
+  /오느라.{0,16}걸렸|오는\s*데.{0,16}걸렸|(?:방금|이제|드디어|늦게)\s*(?:왔|도착했)|늦었(?:어요|어|습니다|네요|죠)/u.test(part));
+ const roleWait=/(?:스태프|스텝|매니저|직원|우리\s*팀).{0,35}(?:멤버|너희|너네).{0,12}기다[리려렸]|(?:멤버|너희|너네).{0,12}기다[리려렸].{0,35}(?:스태프|스텝|매니저|직원)/u.test(line);
+ const asksNewFact=/(?:네가|너가|니가|네\s*쪽이|너는|제가|내가).{0,16}기다렸(?:어|어요|나요)|같이\s*(?:가|이동).{0,10}(?:까요|갈래|가요|\?)/u.test(line);
+ return arrival&&roleWait&&!asksNewFact;
+}
 function wishGroundTurn(target,room,text,context){
  const prior=context.previousTurn, own=prior?.speakerId===target?prior.text:'';
  const line=String(text||'').trim();
@@ -3598,11 +3609,18 @@ function wishGroundTurn(target,room,text,context){
   request?(direct.find(k=>k==='place'||k==='time')||direct.find(k=>['file','link','video','photo'].includes(k))||kinds[0]||''):'';
  const playerLinks=(context.history[context.activeHistoryKey]||[]).filter(turn=>turn.speakerId==='me').slice(-4).map(turn=>turn.text);
  const links=[...new Set([line,...playerLinks].flatMap(msg=>String(msg||'').match(wishGroundLink)||[]))];
- return {target,room,line,immediate,kind,tracks:trackHint?[trackHint]:[],known,links,kindsMedia,
+ const arrivalWait=wishSceneArrivalWait(target,room,line,prior);
+ const hasTodayPlan=arrivalWait&&bookedPlan(target)?.day===s.day;
+ return {target,room,line,immediate,kind,arrivalWait,hasTodayPlan,tracks:trackHint?[trackHint]:[],known,links,kindsMedia,
   repeatedAsk:request&&(!!kind||/제목|그게\s*뭐|아니.{0,5}뭐/u.test(line))};
 }
 function wishGroundIssue(out,g){
  const said=String(out||''), unknown=wishGroundUnknown.test(said);
+ if(g.arrivalWait){
+  const reverse=/(?:같이|함께).{0,12}(?:려고|가려고|이동하려고).{0,14}기다(?:리|렸)|(?:먼저|미리)\s*(?:와서|도착해서).{0,16}기다(?:리|렸)|(?:제가|저는|내가|나는)\s*(?:먼저\s*)?(?:유리(?:를)?\s*|널\s*|너를\s*|매니저(?:님)?을?\s*)?기다(?:리고\s*있었|렸|리고\s*있어)|(?:^|[.!?]\s*)(?:아까\s*|여기서\s*)?기다(?:리고\s*있었|렸)(?:어요|어|습니다)[.!~\s]*$/u.test(said);
+  const inventedPlan=!g.hasTodayPlan&&/(?:같이|함께).{0,20}(?:기로\s*(?:했|한)|약속했)/u.test(said);
+  if(reverse||inventedPlan)return '현재 대면에서 늦게 도착한 사람은 답하는 멤버이고 기다린 쪽은 상대 스태프다. 누가 기다렸는지 뒤집거나 없던 동행 약속을 만들지 말고 상대의 말에 짧게 반응하기';
+ }
  const selfWrong=memberIds.has(g.target)&&/(?:저|제|나|내)(?:는|가)\s*(?:소속사\s*|회사의?\s*|신입\s*)*(?:매니저(?:\s*[가-힣]{1,6})?(?:예요|이에요|야|입니다|이고|고)|(?:그\s*)?(?:그룹|팀)\s*멤버(?:는|가)?\s*아니)/u.test(said);
  if(selfWrong){g.identityRejected=true;return '자신은 NCT WISH 멤버이고 플레이어가 매니저다. 역할·말한 사람을 정확히 유지';}
  const actualLinks=said.match(wishGroundLink)||[];
@@ -3630,6 +3648,7 @@ function wishGroundIssue(out,g){
 }
 function wishGroundFallback(g){
  const casual=g.room!=='group'&&wishAgreedRegister(g.target,g.callTurns)==='casual';
+ if(g.arrivalWait)return casual?'기다리게 해서 미안해.':'기다리게 해서 미안해요.';
  if(g.kind==='ambiguous'){
   const labels=g.kindsMedia.map(k=>wishGroundTypes.find(row=>row[0]===k)[2]);return casual?labels.join(', ')+' 중에 어떤 거?':labels.join(', ')+' 중에 어떤 거요?';
  }
@@ -3664,7 +3683,7 @@ async function characterGem(target,text,room,callTurns=[],onAssessment){
  }
  if(room==='call')context.currentCall=callTurns.slice(-18).map(x=>({speaker:x.role==='user'?playerName():name(target),text:x.parts[0]?.text||''}));
  const grounding=wishGroundTurn(target,room,text,context);grounding.callTurns=callTurns;
- context.replyFocus={kind:grounding.kind||undefined,eligibleCatalogTracks:grounding.tracks,playerProvidedLinks:grounding.links};
+ context.replyFocus={kind:grounding.kind||undefined,eligibleCatalogTracks:grounding.tracks,playerProvidedLinks:grounding.links,sceneArrivalContext:grounding.arrivalWait?'멤버가 방금 늦게 도착했고 기다린 쪽은 상대 스태프다. 현재 발언은 업무상 대기 얘기이지 동행 약속이 아니다.':undefined};
  const contextText=compactCharacterContext(context);
  const kakao=room==='kakao'||room==='group';
  let allowPlayful=false;
