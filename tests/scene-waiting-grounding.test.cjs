@@ -19,11 +19,12 @@ const scenarios=[
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),args:['--no-sandbox']});
  try{
+  for(const file of (process.env.WISH_TEST_FILE?[process.env.WISH_TEST_FILE]:['WISH.html','WISH2.html']))
   for(const width of (process.env.WISH_WIDTHS||'393,1280').split(',').map(Number)){
    const page=await browser.newPage({viewport:{width,height:852},isMobile:width<500,hasTouch:width<500});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/*',r=>{const u=new URL(r.request().url());return u.origin==='http://audit.test'&&(u.pathname==='/WISH2.html'||/^\/(?:assets|vendor)\/[\w./-]+\.js$/.test(u.pathname))?r.fulfill({path:path.join(root,u.pathname)}):r.abort()});
-   await page.goto('http://audit.test/WISH2.html');await page.waitForFunction(()=>typeof characterGem==='function');
+   await page.route('**/*',r=>{const u=new URL(r.request().url());return u.origin==='http://audit.test'&&(u.pathname==='/'+file||/^\/(?:assets|vendor)\/[\w./-]+\.js$/.test(u.pathname))?r.fulfill({path:path.join(root,u.pathname)}):r.abort()});
+   await page.goto('http://audit.test/'+file);await page.waitForFunction(()=>typeof characterGem==='function');
    for(const [label,id,room,prior,query,reply,blocked,day=9] of scenarios){
     const res=await page.evaluate(async ([id,room,prior,query,reply,day])=>{
      s=initial();Object.assign(s,{playerName:'유리',met:true,mode:'manual',day:9,min:650,events:[],notifs:[],loc:'연습실'});s.settings.notifications=false;cloudToken='test';cloudReady=true;cloudFlush=async()=>{};
@@ -48,7 +49,7 @@ const scenarios=[
    await page.waitForFunction(()=>chatMessages('sakuya','scene').length>=4&&!busy.has('sakuya'),null,{timeout:12000});
    await page.locator('#screen').getByText(/기다리게 해서 미안/u).waitFor({timeout:12000});
    const screen=await page.locator('#screen').innerText();assert.match(screen,/기다리게/u);assert.doesNotMatch(screen,/같이 가려고 기다리고/u);
-   assert.deepEqual(errors,[]);console.log(width+'px: '+scenarios.length+' dialogue cases + scene submit passed');await page.close();
+   assert.deepEqual(errors,[]);console.log(file+' '+width+'px: '+scenarios.length+' dialogue cases + scene submit passed');await page.close();
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
